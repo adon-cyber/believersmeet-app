@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: M2.4-A, M2.4-B and M2.4-C candidate migrations and read-only acceptance scripts committed on `work/m2-organization-branch-foundation-20261229`. No M2.4 SQL has been applied to Staging or Production; M2.4-D onward remains pending.
+Status: M2.4-A through M2.4-D2 candidate migrations and read-only acceptance scripts are committed on `work/m2-organization-branch-foundation-20261229`. No M2.3/M2.4 SQL has been applied to Staging or Production; M2.4-E onward remains pending.
 
 ## Goal
 
@@ -93,36 +93,67 @@ Multi-branch role changes must use explicit branch-role assignment RPCs. Do not 
 
 ## M2.4-D — Make subscription and entitlement paths organization-aware
 
-### Subscription creation
+**Candidate implemented in two slices; not applied or PostgreSQL-executed.**
 
-Add a protected `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscription guard that:
+- D1 migration: \`20261229210000_m2_organization_billing_entitlement.sql\`
+- D1 read-only acceptance: \`supabase/tests/m2_organization_billing_entitlement.sql\`
+- D2 migration: \`20261229220000_m2_organization_billing_access.sql\`
+- D2 read-only acceptance: \`supabase/tests/m2_organization_billing_access.sql\`
 
-- Resolves the church's existing organization/branch mapping.
-- Populates `organization_id` when an old caller inserts a subscription without that column.
-- Rejects a supplied `organization_id` that does not own the `church_id` bill-to branch.
-- Does not change currency, pricing snapshots, billing interval, historic invoices or payment references.
+### D1 — Organization entitlement and billing count
 
-The `approve_church_application` function must also be updated or tested with the guard. PostgreSQL runs BEFORE row triggers before NOT NULL checks, but the approval path still needs an explicit regression test for both the first insert and its existing `ON CONFLICT (church_id) DO UPDATE` behavior. Confirm trigger ordering alongside the existing `trg_snapshot_church_subscription_pricing_version` trigger.
+\`private.church_has_subscription_entitlement(p_church_id,p_as_of)\` now resolves a branch through \`church_organization_branches\`, then loads the single organization subscription. It returns false if the organization is not active or there is no subscription. The branch-specific approval check remains in the authenticated member entitlement RPC / feature helpers.
 
+For \`past_due\`, the grace-period query matches invoices and completed payments against \`church_subscriptions.church_id\`, the subscription's original bill-to branch, not the requesting secondary branch. Subscription currency and invoice/payment composite foreign keys remain unchanged.
 
-**M2.4-A candidate dependency:** the subscription mapping guard described above is already included in the M2.4-A candidate migration. It has not been applied or PostgreSQL-executed. Keep the approval-path regression in the release gate, including the existing `ON CONFLICT (church_id) DO UPDATE` behavior.
+\`public.get_billable_member_count(p_church_id)\` now returns a distinct organization-wide active account count across branch memberships. It preserves the helper's prior all-active-profile semantics (including its existing restricted execution grants). The invoice scheduler deliberately uses the stricter billing rule: count distinct users whose branch membership is active, \`is_billable_member=true\` (the legacy \`profiles.role='member'\` mirror), account status snapshot is active, and block snapshot is false. \`is_approved\` remains a separate snapshot and is not silently conflated with global account status.
 
-### Entitlement
+The scheduler locks and processes one organization subscription, uses the deduplicated member count across all branches, and issues one invoice. It preserves:
+- original \`church_subscriptions.church_id\` as the invoice bill-to branch;
+- invoice currency, pricing version, billing interval and existing 20% annual discount;
+- the composite church/subscription/currency invoice FK and invoice/payment settlement FK;
+- checkout attempts, payment records, Pesapal provider references and historic settlement records.
 
-Update `private.church_has_subscription_entitlement(p_church_id,p_as_of)` so a branch resolves its owning organization and then the unique organization subscription. For `past_due`, grace-period invoices must still match the unchanged bill-to `church_id` stored on the organization subscription, subscription ID and currency—not the requesting secondary branch ID. A branch must not inherit entitlement from an unrelated organization.
+Before and during invoice issuance, the subscription's bill-to ID must equal \`organization_billing_accounts.bill_to_church_id\`. The D1 replacement for the M2.4-A subscription guard rejects a write that tries to move the subscription to another branch, even if that branch belongs to the same organization.
 
-Keep entitlement separate from authorization:
-- An active subscription does not make a user a branch member.
-- Branch membership does not make an organization subscription active.
-- Organization-wide reports must still apply an explicit report permission and aggregation boundary.
+Invoice alerts continue to go to platform administrators and now go to the configured organization billing contact plus active Organization Owners. Duplicate recipient notices are removed. Branch Admin or \`profiles.role='church_admin'\` alone does not authorize or receive organization billing notifications.
 
-### Billing count
+### D2 — Organization billing-contact and Owner authorization
 
-Keep the current invoice rule initially: eligible `member` profiles only, active and unblocked. M2.4 must maintain `branch_memberships.is_billable_member` and compute `count(DISTINCT user_id)` across all active billable branch memberships in the organization. The automated scheduler must invoice once per organization, preserve the primary-branch bill-to anchor, and notify the configured billing contact/authorized organization billing roles. Checkout and billing-interval changes must authorize the organization billing contact/Owner, not assume that every branch Church Admin may pay the organization's invoice. Do not enable consolidated network invoices until the new count and membership lifecycle are transactionally synchronized.
+The private billing authorization helper grants subscription management only when the user is active and unblocked, has an active eligible organization membership, and is either:
+- the configured \`organization_billing_accounts.billing_contact_user_id\`; or
+- an active, non-revoked \`organization_role_assignments.role_code='owner'\`.
 
-### Organization vs branch lifecycle
+Branch Admin, \`profiles.role='church_admin'\`, Treasurer, Accountant, Financial Approver and other branch-scoped financial roles do not confer organization billing authority. No organization-level financial role bypass has been introduced.
 
-The organization and each branch have separate lifecycle states. In a multi-branch organization, resubmitting or suspending one branch must not automatically suspend other approved branches or the organization-wide subscription. Organization-level billing entitlement is resolved once per organization; operational authorization always checks the selected branch's own approval state, explicit membership and permission. An owner can still manage the organization and resolve a branch application while that branch is blocked from operational features.
+New organization-scoped RPCs:
+- \`get_my_organization_subscription_overview(p_organization_id)\`
+- \`set_my_organization_subscription_billing_interval(p_organization_id,p_billing_interval)\`
+- \`begin_organization_subscription_checkout(p_organization_id,p_request_id,p_billing_interval,p_invoice_id)\`
+- \`set_my_organization_billing_contact(p_organization_id,p_billing_contact_user_id)\`
+
+The billing-contact transfer is Owner-only, requires the new contact to be an active eligible member of that organization, and records the change in \`private.organization_audit_log\`. It does not change the original bill-to branch, subscription, invoice, currency or payment history.
+
+The existing no-organization-ID billing RPCs remain as compatibility wrappers. They resolve to the caller's current primary-branch organization if the caller has billing authority there. Otherwise, they resolve a single billing association; when the caller manages multiple organizations with no unambiguous primary context, the wrapper fails and the explicit organization-ID RPC must be used.
+
+The new checkout path preserves the existing idempotency/reconciliation safeguards. It selects invoices, payments and checkout attempts only under the subscription's original \`church_id\`, and retains the invoice currency, exact amount, request ID and provider tracking references. A Branch Admin cannot create a subscription payment solely because they administer a branch.
+
+\`get_my_subscription_entitlement()\` continues to verify that the caller's current branch is approved, then reads the organization's subscription and checks grace against the original bill-to invoice. \`get_my_church_subscription()\` keeps returning the caller's branch identity while reading subscription status/trial dates from the organization subscription.
+
+An after-write subscription trigger synchronizes the legacy \`churches.subscription_status\` and trial-end display snapshot for all organization branches when the shared subscription is inserted or changes status/trial end. It does not change \`churches.status\` (the branch application/approval state).
+
+### D1/D2 release gates
+
+- The D1/D2 SQL remains candidate-only. Static lexical/source checks are not a PostgreSQL execution result.
+- Run both read-only acceptance scripts after all prerequisites on an isolated Staging/Preview database.
+- Add an isolated integration fixture with at least two branches and one member in both branches; confirm the invoice member count deduplicates that user.
+- Confirm a past-due invoice on the original bill-to branch keeps the secondary approved branch entitled during grace, while an expired/paid grace invoice does not.
+- Confirm Branch Admin without billing-contact/Owner status cannot view invoices, change billing interval or start checkout.
+- Confirm an active billing contact and active Organization Owner can use the new organization-scoped RPCs, but an inactive/blocked member cannot.
+- Confirm Owner contact transfer is audited, only targets an active organization member, and never changes the bill-to church.
+- Confirm a multi-organization billing Owner must choose an explicit organization when the legacy wrapper cannot resolve one.
+- Confirm successful Pesapal settlement updates the shared subscription status display across branches without reassigning invoice/payment/checkout records.
+- Do not enable consolidated billing until these integration checks pass. Complete the exact 146-entry Staging migration-source manifest before any Staging migration application.
 
 ## M2.4-E — Preserve branch-specific financial and pastoral cleanup
 
