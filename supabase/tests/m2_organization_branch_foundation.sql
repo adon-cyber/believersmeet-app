@@ -169,6 +169,36 @@ BEGIN
         RAISE EXCEPTION 'M2.3 acceptance failed: an organization is missing its billing account.';
     END IF;
 
+    -- The initial backfill must preserve the profile's approval/status
+    -- fields and the current scheduler's member-role billable rule as
+    -- branch-level snapshots. No legacy profile column is rewritten.
+    IF EXISTS (
+        SELECT 1
+        FROM public.branch_memberships AS bm
+        JOIN public.profiles AS p ON p.id = bm.user_id
+        WHERE bm.membership_source = 'migration_backfill'
+          AND (
+              bm.membership_status IS DISTINCT FROM COALESCE(p.status, 'pending')
+              OR bm.is_approved IS DISTINCT FROM COALESCE(p.is_approved, false)
+              OR bm.is_billable_member IS DISTINCT FROM (p.role = 'member')
+          )
+    ) THEN
+        RAISE EXCEPTION 'M2.3 acceptance failed: a migration-backfilled branch membership does not preserve its legacy status/approval/billing snapshots.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.organization_memberships AS om
+        JOIN public.profiles AS p ON p.id = om.user_id
+        JOIN public.church_organization_branches AS b
+          ON b.organization_id = om.organization_id
+        WHERE om.membership_source = 'migration_backfill'
+          AND b.church_id = p.church_id
+          AND om.membership_status IS DISTINCT FROM COALESCE(p.status, 'pending')
+    ) THEN
+        RAISE EXCEPTION 'M2.3 acceptance failed: a migration-backfilled organization membership does not preserve the legacy profile status.';
+    END IF;
+
     -- Initial Organization Owners must come only from approved churches
     -- and the same-branch active, unblocked Church Admin applicant.
     IF EXISTS (
