@@ -191,10 +191,6 @@ INSERT INTO public.event_registrations(event_id,profile_id,amount_paid,coupon_nu
 CREATE TRIGGER trg_test_event_registration_eat_guard
 BEFORE INSERT ON public.event_registrations
 FOR EACH ROW EXECUTE FUNCTION public.check_event_active_before_registration();
-CREATE TRIGGER trg_test_event_registration_eat_guard
-BEFORE INSERT ON public.event_registrations
-FOR EACH ROW EXECUTE FUNCTION public.check_event_active_before_registration();
-
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 
 DO $forward_eat_tests$
