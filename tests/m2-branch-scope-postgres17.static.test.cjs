@@ -8,9 +8,9 @@ const workflow=fs.readFileSync(path.join(__dirname,'../.github/workflows/m2-bran
 
 test('M2.4-E migrations execute in dependency order in the isolated runtime fixture',()=>{
  for(const migration of [
-  String.raw\`\ir ../supabase/migrations/20261229230000_m2_finance_branch_scope.sql\`,
-  String.raw\`\ir ../supabase/migrations/20261229240000_m2_pastoral_care_branch_scope.sql\`,
-  String.raw\`\ir ../supabase/migrations/20261229250000_m2_preserve_explicit_branch_access.sql\`
+  '\\ir ../supabase/migrations/20261229230000_m2_finance_branch_scope.sql',
+  '\\ir ../supabase/migrations/20261229240000_m2_pastoral_care_branch_scope.sql',
+  '\\ir ../supabase/migrations/20261229250000_m2_preserve_explicit_branch_access.sql'
  ]) assert.ok(sql.includes(migration),'missing migration include: '+migration);
  assert.ok(sql.includes('DO $m2_branch_scope_tests$'));
  assert.ok(sql.includes('ROLLBACK;'));

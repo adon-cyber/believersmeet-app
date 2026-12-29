@@ -366,9 +366,22 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.branch_memberships WHERE user_id=pastor_id AND church_id=alpha AND membership_status='left') THEN
   RAISE EXCEPTION 'Old legacy Alpha membership was not retired on pointer move.';
  END IF;
- IF NOT private.m2_pastoral_care_user_has_branch_role(pastor_id,beta,'pastor')
-    OR NOT public.can_view_assigned_pastoral_care_request(request_beta) THEN
-  RAISE EXCEPTION 'Primary pointer move terminated explicit Beta Pastoral Care access.';
+ RAISE NOTICE 'Pastor Beta move diagnostic: profile status=%, blocked=%, branch membership=%, snapshot status=%, snapshot blocked=%, explicit branch role status=%, revoked_at=%, requester case status=%, pastoral assignment status=%',
+   (SELECT p.status FROM public.profiles p WHERE p.id=pastor_id),
+   (SELECT p.is_blocked FROM public.profiles p WHERE p.id=pastor_id),
+   (SELECT bm.membership_status FROM public.branch_memberships bm WHERE bm.user_id=pastor_id AND bm.church_id=beta),
+   (SELECT bm.profile_status_snapshot FROM public.branch_memberships bm WHERE bm.user_id=pastor_id AND bm.church_id=beta),
+   (SELECT bm.profile_is_blocked_snapshot FROM public.branch_memberships bm WHERE bm.user_id=pastor_id AND bm.church_id=beta),
+   (SELECT bra.assignment_status FROM public.branch_role_assignments bra WHERE bra.user_id=pastor_id AND bra.church_id=beta AND bra.role_code='pastor' AND bra.assignment_source='branch_invitation'),
+   (SELECT bra.revoked_at FROM public.branch_role_assignments bra WHERE bra.user_id=pastor_id AND bra.church_id=beta AND bra.role_code='pastor' AND bra.assignment_source='branch_invitation'),
+   (SELECT r.status FROM public.pastoral_care_requests r WHERE r.id=request_beta),
+   (SELECT a.assignment_status FROM public.pastoral_care_assignments a WHERE a.request_id=request_beta AND a.recipient_profile_id=pastor_id);
+
+ IF NOT private.m2_pastoral_care_user_has_branch_role(pastor_id,beta,'pastor') THEN
+  RAISE EXCEPTION 'Primary pointer move invalidated the explicit Beta Pastor role or membership.';
+ END IF;
+ IF NOT public.can_view_assigned_pastoral_care_request(request_beta) THEN
+  RAISE EXCEPTION 'Primary pointer move invalidated access to the assigned Beta case.';
  END IF;
  IF NOT EXISTS(SELECT 1 FROM public.pastoral_care_appointments WHERE id=appointment_id AND status='proposed') THEN
   RAISE EXCEPTION 'Primary pointer move cancelled an appointment in the retained Beta branch.';
