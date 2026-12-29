@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3 additive schema candidate. **Do not apply this migration alone.** It has not been applied to Staging or Production.
+Status: M2.3 and M2.4-A additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **Neither has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -95,3 +95,19 @@ The live Staging ledger contains 146 migration records through `20261229072418`.
 The historical `20261209104148_optimize_rls_initplans_and_remove_duplicate_journal_line_key` discrepancy was resolved against the original December 9 source commit `a16aef56ec93d73ebdc29959e7f65fec85b1d5c2`: the applied SQL and original source have the same 930 SQL tokens. The later December 23 replay-safety edit is a subsequent source change and must not be substituted into the historical migration.
 
 No M2.3 DDL has been applied to Staging or Production.
+
+
+## M2.4-A candidate implementation — December 29, 2026
+
+Candidate migration: `20261229180000_m2_organization_provisioning_compatibility.sql`.
+
+- Adds `church_organizations.status_control`. The default `branch_derived` mode follows all mapped branch statuses: any approved branch keeps the organization active; all rejected/closed branches close it; otherwise suspension/pending is derived from the remaining branch states.
+- An explicit organization-wide suspension/override must set `status_control='administrator'`. Branch updates cannot silently reactivate or replace an administrator-controlled organization status.
+- A private `AFTER INSERT ON churches` trigger provisions one organization, its primary branch and billing account for each newly inserted church. It pre-provisions only the applicant's organization/branch membership rows, using `legacy_profile_link` provenance, so the existing guarded profile-link flow can complete in the same transaction.
+- The church status trigger updates that branch's lifecycle and recomputes the organization aggregate. When approval transitions to `approved`, it assigns the initial `owner` role only after confirming the applicant is an active, unblocked `church_admin` linked to that same branch and that both membership rows exist.
+- A private `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscription trigger fills the organization's ID from the bill-to branch, or rejects a mismatch. Its name sorts before the existing pricing-version snapshot trigger. This preserves the current approval RPC's subscription insert and its 60-day trial dates without rewriting that RPC in this phase.
+- All four functions live in the private schema, use `SECURITY DEFINER` with an empty search path, and have direct client execution revoked.
+
+Acceptance script: `supabase/tests/m2_organization_provisioning_compatibility.sql`.
+
+M2.4-A is a candidate, not a release-ready migration. It has not been executed against PostgreSQL. The full new-church approval path still needs the M2.4-B profile lifecycle synchronizer to keep membership approval/billable snapshots current after the approval function's profile updates. Feature-specific branch authorization, finance/pastoral compatibility, and organization billing-count/entitlement changes remain later gates.
