@@ -145,7 +145,8 @@ BEGIN
        AND bra.role_code = v_target_role
        AND bra.assignment_source = 'legacy_profile_role'
        AND bra.assignment_status IN ('active', 'suspended')
-     ORDER BY bra.granted_at, bra.id
+     ORDER BY CASE WHEN bra.assignment_status = 'active' THEN 0 ELSE 1 END,
+              bra.granted_at, bra.id
      LIMIT 1
      FOR UPDATE;
 
@@ -154,7 +155,18 @@ BEGIN
         -- selected here and therefore cannot be silently restored by unblock.
         UPDATE public.branch_role_assignments
            SET assignment_status = CASE
-                   WHEN v_account_eligible THEN 'active'
+                   WHEN v_account_eligible
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM public.branch_role_assignments AS other_assignment
+                        WHERE other_assignment.church_id = NEW.church_id
+                          AND other_assignment.user_id = NEW.id
+                          AND other_assignment.role_code = v_target_role
+                          AND other_assignment.assignment_status = 'active'
+                          AND other_assignment.revoked_at IS NULL
+                          AND other_assignment.id <> v_existing_assignment_id
+                    )
+                       THEN 'active'
                    ELSE 'suspended'
                END,
                revoked_at = NULL,
