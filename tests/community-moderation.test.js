@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readProjectFile = relativePath => readFileSync(join(projectRoot, relativePath), 'utf8');
 import { classifyCommunityText, findProfanity, getBlockedCategories } from '../lib/community-moderation-policy.js';
-import { parseSubmittedFields } from '../api/moderate-community-content.js';
+import { parseSubmittedFields } from '../lib/community-moderation-handler.js';
 
 test('common explicit profanity is detected after punctuation normalization', () => {
     assert.equal(findProfanity('That is f.u.c.k.e.d up'), true);
