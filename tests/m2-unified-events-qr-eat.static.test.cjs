@@ -101,7 +101,7 @@ test('branch EAT RPCs retain the selected-branch authorization boundary', () => 
     assert.match(branchMigration, /public\.save_event_draft_for_branch_secure\(p_church_id,p_draft_id,p_payload\)/);
     assert.match(branchMigration, /draft\.church_id IS NOT DISTINCT FROM p_church_id/);
     assert.match(branchMigration, /draft\.created_by=auth\.uid\(\)/);
-    assert.match(branchMigration, /draft\.church_id IS DISTINCT FROM p_church_id/);
+    assert.match(branchMigration, /v_draft_church_id IS DISTINCT FROM p_church_id/);
     assert.match(branchMigration, /public\.publish_event_draft_for_branch_secure\(p_church_id,p_draft_id\)/);
     assert.match(branchMigration, /SET capacity=v_capacity,[\s\S]*event_end_time=v_end_time/);
     assert.match(branchMigration, /Africa\/Kampala/);
