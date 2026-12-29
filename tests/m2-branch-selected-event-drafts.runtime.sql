@@ -7,7 +7,7 @@ CREATE SCHEMA private;
 CREATE SCHEMA storage;
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE
-AS $ SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid $;
+AS $$ SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE TABLE storage.buckets(
  id text PRIMARY KEY,name text NOT NULL,public boolean NOT NULL DEFAULT false,
  file_size_limit bigint,allowed_mime_types text[]
