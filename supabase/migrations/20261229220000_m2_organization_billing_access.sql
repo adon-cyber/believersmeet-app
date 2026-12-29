@@ -956,7 +956,7 @@ AS $function$
 BEGIN
     UPDATE public.churches AS c
        SET subscription_status = NEW.status,
-           trial_ends_at = NEW.trial_ends_at
+           trial_ends_at = COALESCE(NEW.trial_ends_at, c.trial_ends_at)
       FROM public.church_organization_branches AS b
      WHERE b.organization_id = NEW.organization_id
        AND b.church_id = c.id;
