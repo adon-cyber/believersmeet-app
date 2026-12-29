@@ -363,6 +363,7 @@ BEGIN
 
  PERFORM set_config('request.jwt.claim.sub',admin_id::text,false);
  UPDATE public.profiles SET church_id=beta WHERE id=pastor_id;
+ PERFORM set_config('request.jwt.claim.sub',pastor_id::text,false);
  IF NOT EXISTS(SELECT 1 FROM public.branch_memberships WHERE user_id=pastor_id AND church_id=alpha AND membership_status='left') THEN
   RAISE EXCEPTION 'Old legacy Alpha membership was not retired on pointer move.';
  END IF;
