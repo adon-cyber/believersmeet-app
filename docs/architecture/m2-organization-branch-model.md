@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3, M2.4-A and M2.4-B additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **None has been applied to Staging or Production.**
+Status: M2.3, M2.4-A, M2.4-B and M2.4-C additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **None has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -102,8 +102,9 @@ No M2.3 DDL has been applied to Staging or Production.
 
 - M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
 - M2.4-B backfills and synchronizes global profile account-eligibility snapshots across organization/branch memberships. It retires only the old legacy primary-branch mirror and preserves explicit invitations and revoked/removed branch membership states.
+- M2.4-C mirrors only legacy `church_admin`, `pastor` and `deacon` profile roles to the user's current primary branch. It never copies finance roles and does not alter explicit invitation/administrator branch-role grants. A suspended legacy role may resume after account reactivation; a revoked grant is not silently restored.
 - Read-only acceptance scripts are present for M2.4-A and M2.4-B. Neither script has been executed against PostgreSQL.
-- M2.4-C role mirrors, M2.4-D consolidated entitlement/billing count, M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates.
+- M2.4-D consolidated entitlement/billing count, M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates.
 - The selected branch still uses the Preview integration base. Complete the exact 146-entry Staging migration-source manifest before migration replay or Staging application.
 
 
