@@ -29,6 +29,15 @@ BEGIN
         RAISE EXCEPTION 'M2.4-D1 acceptance failed: subscription organization_id is missing.';
     END IF;
 
+    IF pg_catalog.pg_get_functiondef(
+        'private.m2_map_church_subscription_organization()'::regprocedure
+    ) NOT LIKE '%v_expected_bill_to_church_id%' OR
+       pg_catalog.pg_get_functiondef(
+        'private.m2_map_church_subscription_organization()'::regprocedure
+    ) NOT LIKE '%NEW.church_id IS DISTINCT FROM v_expected_bill_to_church_id%' THEN
+        RAISE EXCEPTION 'M2.4-D1 acceptance failed: subscription writes do not preserve the billing-account bill-to anchor.';
+    END IF;
+
     SELECT pg_catalog.pg_get_functiondef(
         'private.church_has_subscription_entitlement(uuid,timestamptz)'::regprocedure
     ) INTO v_entitlement_definition;
