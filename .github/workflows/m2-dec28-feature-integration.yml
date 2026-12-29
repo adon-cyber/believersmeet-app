@@ -28,6 +28,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install project dependencies
+        run: npm ci
       - name: Check syntax of tracked JavaScript files
         shell: bash
         run: |
@@ -55,10 +57,6 @@ jobs:
           tests/member-block-report.static.test.cjs
           tests/profile-privacy-controls.static.test.cjs
           tests/community-moderation.test.js
-          tests/fellowship-connect-profile-details.static.test.cjs
-          tests/fellowship-stories.static.test.cjs
-          tests/member-block-report.static.test.cjs
-          tests/profile-privacy-controls.static.test.cjs
 
   postgres17-branch-events:
     name: PostgreSQL 17 selected-branch Events and banner acceptance
