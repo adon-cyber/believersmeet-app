@@ -88,9 +88,9 @@ DECLARE
     v_old_organization_id uuid;
     v_pointer_changed boolean := false;
 BEGIN
-    v_pointer_changed :=
-        TG_OP = 'UPDATE'
-        AND OLD.church_id IS DISTINCT FROM NEW.church_id;
+    IF TG_OP = 'UPDATE' THEN
+        v_pointer_changed := OLD.church_id IS DISTINCT FROM NEW.church_id;
+    END IF;
 
     -- Resolve the previous organization before retiring a legacy branch link.
     IF v_pointer_changed AND OLD.church_id IS NOT NULL THEN
