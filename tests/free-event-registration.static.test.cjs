@@ -22,7 +22,8 @@ test('Events inline scripts parse after adding Free registration confirmation', 
 test('only explicitly Free unregistered events open the confirmation dialog', () => {
   const html = read('events.html');
   assert.match(html, /pricingType === 'free'/);
-  assert.match(html, /function buildEventRegistrationAction\\(evt\\)/);\n  assert.match(html, /openFreeEventRegistration/);
+  assert.ok(html.includes('function buildEventRegistrationAction(evt)'));
+  assert.ok(html.includes('openFreeEventRegistration'));
   assert.match(html, /if \(registered && pricingType === 'free'\)/);
   assert.match(html, /else if \(pricingType === 'paid'\)/);
   assert.match(html, /Only events explicitly marked Free can use free registration/);
