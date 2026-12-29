@@ -283,7 +283,7 @@ SELECT
     b.organization_id,
     p.id,
     COALESCE(p.status, 'pending'),
-    'migration_backfill',
+    'legacy_profile_link',
     NULL,
     COALESCE(p.created_at, pg_catalog.statement_timestamp()),
     pg_catalog.statement_timestamp()
@@ -309,7 +309,7 @@ SELECT
     p.church_id,
     p.id,
     COALESCE(p.status, 'pending'),
-    'migration_backfill',
+    'legacy_profile_link',
     COALESCE(p.is_approved, false),
     (p.role = 'member'),
     NULL,
