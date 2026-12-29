@@ -169,6 +169,48 @@ BEGIN
         RAISE EXCEPTION 'M2.3 acceptance failed: an organization is missing its billing account.';
     END IF;
 
+    -- Initial Organization Owners must come only from approved churches
+    -- and the same-branch active, unblocked Church Admin applicant.
+    IF EXISTS (
+        SELECT 1
+        FROM public.organization_role_assignments AS ora
+        JOIN public.churches AS c
+          ON c.applicant_user_id = ora.user_id
+        JOIN public.church_organization_branches AS b
+          ON b.organization_id = ora.organization_id
+         AND b.church_id = c.id
+        JOIN public.profiles AS p
+          ON p.id = ora.user_id
+        WHERE ora.role_code = 'owner'
+          AND ora.assignment_status = 'active'
+          AND (
+              c.status IS DISTINCT FROM 'approved'
+              OR p.church_id IS DISTINCT FROM c.id
+              OR p.role IS DISTINCT FROM 'church_admin'
+              OR p.status IS DISTINCT FROM 'active'
+              OR COALESCE(p.is_blocked, false) IS TRUE
+          )
+    ) THEN
+        RAISE EXCEPTION 'M2.3 acceptance failed: an active Organization Owner does not meet the initial approved-applicant gate.';
+    END IF;
+
+    -- Active branch-role assignments require an approved branch and an
+    -- active, unblocked profile; legacy is_approved remains independent.
+    IF EXISTS (
+        SELECT 1
+        FROM public.branch_role_assignments AS bra
+        JOIN public.churches AS c ON c.id = bra.church_id
+        JOIN public.profiles AS p ON p.id = bra.user_id
+        WHERE bra.assignment_status = 'active'
+          AND (
+              c.status IS DISTINCT FROM 'approved'
+              OR p.status IS DISTINCT FROM 'active'
+              OR COALESCE(p.is_blocked, false) IS TRUE
+          )
+    ) THEN
+        RAISE EXCEPTION 'M2.3 acceptance failed: an active branch role is attached to an unapproved branch or ineligible profile.';
+    END IF;
+
     -- Branch-role assignments must stay inside the branch-role catalogue.
     IF EXISTS (
         SELECT 1
