@@ -27,6 +27,17 @@ test('an active Finance assignment preserves its branch membership after a prima
  assert.match(fn,/finance_assignment\.user_id = bm\.user_id/);
  assert.match(fn,/finance_assignment\.revoked_at IS NULL/);
 });
+test('explicit branch membership departure revokes branch roles only for the affected user and branch',()=>{
+ const at=migration.indexOf('CREATE OR REPLACE FUNCTION private.m2_revoke_branch_roles_on_membership_departure');
+ const marker=migration.indexOf('AS $function$',at),end=migration.indexOf('$function$;',marker);
+ const fn=migration.slice(marker+13,end);
+ assert.match(fn,/assignment\.organization_id = NEW\.organization_id/);
+ assert.match(fn,/assignment\.church_id = NEW\.church_id/);
+ assert.match(fn,/assignment\.user_id = NEW\.user_id/);
+ assert.match(fn,/assignment_status = 'revoked'/);
+ assert.match(migration,/AFTER UPDATE OF membership_status ON public\.branch_memberships/);
+ assert.match(migration,/AFTER DELETE ON public\.branch_memberships/);
+});
 test('global account status and block snapshots still synchronize across every branch',()=>{
  assert.match(fn,/UPDATE public\.branch_memberships AS bm\s+SET profile_status_snapshot = COALESCE\(NEW\.status/);
  assert.match(fn,/profile_is_blocked_snapshot = COALESCE\(NEW\.is_blocked/);

@@ -271,7 +271,64 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.m2_revoke_branch_roles_on_membership_departure()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        UPDATE public.branch_role_assignments AS assignment
+           SET assignment_status = 'revoked',
+               revoked_at = pg_catalog.statement_timestamp(),
+               revoked_by = auth.uid(),
+               revocation_reason = 'Branch membership removed; branch roles revoked by M2.4-E3.'
+         WHERE assignment.organization_id = OLD.organization_id
+           AND assignment.church_id = OLD.church_id
+           AND assignment.user_id = OLD.user_id
+           AND assignment.assignment_status IN ('active', 'suspended')
+           AND assignment.revoked_at IS NULL;
+        RETURN OLD;
+    END IF;
+
+    IF NEW.membership_status IS DISTINCT FROM 'active'
+       AND OLD.membership_status IS DISTINCT FROM NEW.membership_status THEN
+        UPDATE public.branch_role_assignments AS assignment
+           SET assignment_status = 'revoked',
+               revoked_at = pg_catalog.statement_timestamp(),
+               revoked_by = auth.uid(),
+               revocation_reason = 'Branch membership ended; branch roles revoked by M2.4-E3.'
+         WHERE assignment.organization_id = NEW.organization_id
+           AND assignment.church_id = NEW.church_id
+           AND assignment.user_id = NEW.user_id
+           AND assignment.assignment_status IN ('active', 'suspended')
+           AND assignment.revoked_at IS NULL;
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS m2_branch_membership_revoke_roles_update
+    ON public.branch_memberships;
+CREATE TRIGGER m2_branch_membership_revoke_roles_update
+AFTER UPDATE OF membership_status ON public.branch_memberships
+FOR EACH ROW
+EXECUTE FUNCTION private.m2_revoke_branch_roles_on_membership_departure();
+
+DROP TRIGGER IF EXISTS m2_branch_membership_revoke_roles_delete
+    ON public.branch_memberships;
+CREATE TRIGGER m2_branch_membership_revoke_roles_delete
+AFTER DELETE ON public.branch_memberships
+FOR EACH ROW
+EXECUTE FUNCTION private.m2_revoke_branch_roles_on_membership_departure();
+
 ALTER FUNCTION private.m2_sync_profile_membership_lifecycle() OWNER TO postgres;
+ALTER FUNCTION private.m2_revoke_branch_roles_on_membership_departure() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.m2_revoke_branch_roles_on_membership_departure()
+    FROM PUBLIC, anon, authenticated, service_role;
+
 REVOKE ALL ON FUNCTION private.m2_sync_profile_membership_lifecycle()
     FROM PUBLIC, anon, authenticated, service_role;
 
