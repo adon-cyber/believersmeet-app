@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3, M2.4-A, M2.4-B and M2.4-C additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **None has been applied to Staging or Production.**
+Status: M2.3 and M2.4-A through M2.4-D2 additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **None has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -44,11 +44,16 @@ The M2.4-B candidate also adds `profile_status_snapshot` and `profile_is_blocked
 
 For a multi-branch organization, the authoritative count must be the number of distinct users with an eligible active billable branch membership across all of the organization's branches. A person in multiple branches is counted once. Do not switch invoice generation to this new count until the synchronization trigger/RPC and acceptance tests are in place.
 
+The M2.4-D1 candidate implements this rule. The scheduler counts distinct users only where the branch membership is active, `is_billable_member=true` (profile role mirror is `member`), global profile status snapshot is active and the block snapshot is false. The branch-level `is_approved` snapshot remains separate; it is not used as a substitute for global account eligibility. The existing `get_billable_member_count` helper retains its previous all-active-profile semantics, but now deduplicates users across the organization; the scheduler uses the stricter member-only count.
+
+Invoices continue to be issued against the subscription's original `church_id`, which must match `organization_billing_accounts.bill_to_church_id`. The D1 candidate tightens the subscription-write guard so the subscription cannot be reassigned to another branch, even within the same organization. Invoice/payment composite foreign keys, pricing snapshots, currency, Pesapal references and settlement history remain unchanged.
+
 The current `private.church_has_subscription_entitlement()` helper resolves subscriptions by branch `church_id`. M2.4 must update this helper to resolve the organization's subscription for every branch. Until that compatibility change is deployed, no additional branch should be enabled for live operations.
 
 ## Permission boundaries
 
 - Organization Owner: organization identity, branch setup, organization membership, owner/admin assignments and billing contact.
+- Organization billing: only the configured billing contact or an active Organization Owner can view invoices, change billing frequency or start subscription checkout. Branch Admin and branch finance roles do not grant organization billing authority. An Owner may transfer the billing contact to an active organization member, with an audit entry.
 - Organization Administrator: organization setup and only explicitly delegated branch operations.
 - Organization Auditor: explicitly authorized consolidated aggregate reporting, read-only.
 - Organization Finance Viewer: explicitly authorized aggregate financial reporting only; no raw journals, posting, approvals or payment actions.
@@ -102,9 +107,11 @@ No M2.3 DDL has been applied to Staging or Production.
 
 - M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
 - M2.4-B backfills and synchronizes global profile account-eligibility snapshots across organization/branch memberships. It retires only the old legacy primary-branch mirror and preserves explicit invitations and revoked/removed branch membership states.
+- M2.4-D1 makes subscription entitlement and invoice generation organization-aware, deduplicates active billable member users across branches, and preserves the original bill-to branch/currency for all invoices and payments.
+- M2.4-D2 adds billing-contact/Owner authorization, organization-scoped billing overview/interval/checkout endpoints, compatibility wrappers for the existing RPC names, audited billing-contact transfer, and shared legacy subscription-status display synchronization.
 - M2.4-C mirrors only legacy `church_admin`, `pastor` and `deacon` profile roles to the user's current primary branch. It never copies finance roles and does not alter explicit invitation/administrator branch-role grants. A suspended legacy role may resume after account reactivation; a revoked grant is not silently restored.
 - Read-only acceptance scripts are present for M2.4-A and M2.4-B. Neither script has been executed against PostgreSQL.
-- M2.4-D consolidated entitlement/billing count, M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates.
+- M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates. M2.4-D1/D2 acceptance scripts are committed but have not been run against PostgreSQL.
 - The selected branch still uses the Preview integration base. Complete the exact 146-entry Staging migration-source manifest before migration replay or Staging application.
 
 
