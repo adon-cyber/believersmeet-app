@@ -343,7 +343,9 @@ BEGIN
 
     IF NOT v_can_manage AND NOT COALESCE(v_can_bootstrap, false) THEN
         RAISE EXCEPTION 'You are not authorized to assign financial roles for this branch' USING ERRCODE = '42501';
-    END IF; During initial setup,
+    END IF;
+
+    -- During initial setup,
     -- a Branch Admin may bootstrap themselves as the first Finance
     -- Administrator only when no other active, unblocked church member is
     -- available to receive the role. This exception is still fully audited.
