@@ -1,0 +1,44 @@
+name: December 28 feature batch Preview guard
+on:
+  push:
+    branches:
+      - work/dec28-feature-batch-preview-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  feature-batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check changed application JavaScript
+        run: |
+          node --check js/fellowship-connect.js
+          node --check js/feed.js
+      - name: Verify QR coupons and Events
+        run: |
+          node --test \
+            tests/events-coupon-qr-member-listing.static.test.cjs \
+            tests/event-ticket-checkin.static.test.cjs \
+            tests/events-my-tickets.static.test.cjs \
+            tests/events-ticket-pass.static.test.cjs \
+            tests/giving-receipt-and-event-coupon-print.static.test.cjs
+      - name: Verify Fellowship Connect privacy, blocking and Stories
+        run: |
+          node --test \
+            tests/fellowship-connect-profile-details.static.test.cjs \
+            tests/profile-privacy-controls.static.test.cjs \
+            tests/member-block-report.static.test.cjs \
+            tests/fellowship-stories.static.test.cjs
+      - name: Verify branded email OTP and workspace guide
+        run: |
+          node --test \
+            tests/password-recovery-branded-otp.static.test.cjs \
+            tests/workspace-guide-enhancements.static.test.cjs
