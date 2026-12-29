@@ -176,7 +176,7 @@ BEGIN
         SELECT 1
         FROM public.branch_memberships AS bm
         JOIN public.profiles AS p ON p.id = bm.user_id
-        WHERE bm.membership_source = 'migration_backfill'
+        WHERE bm.membership_source = 'legacy_profile_link'
           AND (
               bm.membership_status IS DISTINCT FROM COALESCE(p.status, 'pending')
               OR bm.is_approved IS DISTINCT FROM COALESCE(p.is_approved, false)
@@ -192,7 +192,7 @@ BEGIN
         JOIN public.profiles AS p ON p.id = om.user_id
         JOIN public.church_organization_branches AS b
           ON b.organization_id = om.organization_id
-        WHERE om.membership_source = 'migration_backfill'
+        WHERE om.membership_source = 'legacy_profile_link'
           AND b.church_id = p.church_id
           AND om.membership_status IS DISTINCT FROM COALESCE(p.status, 'pending')
     ) THEN
