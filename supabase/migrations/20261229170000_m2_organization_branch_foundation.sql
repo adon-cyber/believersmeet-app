@@ -103,6 +103,8 @@ CREATE TABLE public.organization_memberships (
     user_id uuid NOT NULL
         REFERENCES public.profiles(id) ON DELETE CASCADE,
     membership_status text NOT NULL DEFAULT 'active',
+    membership_source text NOT NULL DEFAULT 'migration_backfill'
+        CHECK (membership_source IN ('legacy_profile_link', 'branch_invitation', 'administrator_assignment', 'migration_backfill')),
     invited_by uuid
         REFERENCES public.profiles(id) ON DELETE SET NULL,
     joined_at timestamptz,
@@ -119,6 +121,8 @@ CREATE TABLE public.branch_memberships (
     user_id uuid NOT NULL
         REFERENCES public.profiles(id) ON DELETE CASCADE,
     membership_status text NOT NULL DEFAULT 'pending',
+    membership_source text NOT NULL DEFAULT 'migration_backfill'
+        CHECK (membership_source IN ('legacy_profile_link', 'branch_invitation', 'administrator_assignment', 'migration_backfill')),
     is_approved boolean NOT NULL DEFAULT false,
     is_billable_member boolean NOT NULL DEFAULT false,
     joined_at timestamptz,
@@ -266,6 +270,7 @@ INSERT INTO public.organization_memberships (
     organization_id,
     user_id,
     membership_status,
+    membership_source,
     joined_at,
     created_at,
     updated_at
@@ -274,6 +279,7 @@ SELECT
     b.organization_id,
     p.id,
     COALESCE(p.status, 'pending'),
+    'migration_backfill',
     NULL,
     COALESCE(p.created_at, pg_catalog.statement_timestamp()),
     pg_catalog.statement_timestamp()
@@ -287,6 +293,7 @@ INSERT INTO public.branch_memberships (
     church_id,
     user_id,
     membership_status,
+    membership_source,
     is_approved,
     is_billable_member,
     joined_at,
@@ -298,6 +305,7 @@ SELECT
     p.church_id,
     p.id,
     COALESCE(p.status, 'pending'),
+    'migration_backfill',
     COALESCE(p.is_approved, false),
     (p.role = 'member'),
     NULL,
@@ -330,8 +338,7 @@ SELECT
         WHEN 'deacon' THEN 'deacon'
     END,
     CASE
-        WHEN c.status = 'approved'
-         AND p.status = 'active'
+        WHEN p.status = 'active'
          AND COALESCE(p.is_blocked, false) IS FALSE
             THEN 'active'
         ELSE 'suspended'
