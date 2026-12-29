@@ -36,19 +36,22 @@ The existing church application status-history, moderation, currency and identit
 
 ## M2.4-B — Synchronize legacy profile membership
 
-Add an `AFTER INSERT OR UPDATE` profile lifecycle synchronizer for the relevant columns: `church_id`, `role`, `status`, `is_blocked`, and `is_approved`.
+**Candidate implemented; not applied.** Migration: `20261229190000_m2_profile_membership_lifecycle.sql`. Read-only acceptance script: `supabase/tests/m2_profile_membership_lifecycle.sql`.
 
-Rules:
+The candidate adds global account-eligibility snapshots to both organization and branch memberships: `profile_status_snapshot` and `profile_is_blocked_snapshot`. These are deliberately distinct from organization/branch `membership_status`, so a global account block can deny access without overwriting a separate invitation's branch state. It backfills the snapshots from existing profiles before installing the profile lifecycle trigger.
 
-- A profile's non-null legacy `church_id` represents its legacy primary-branch membership. M2.3 labels both backfilled membership rows `legacy_profile_link`; a second-branch invitation uses separate provenance.
-- When that pointer changes, close or retire only a membership whose provenance is `legacy_profile_link`. Do not remove a separately invited or administrator-granted branch membership.
-- Create or update the target primary-branch membership only after the existing guarded profile-link operation has passed its `prevent_admin_role_change` trigger.
-- Preserve separate snapshots for `membership_status`, `is_approved`, and `is_billable_member`; do not equate them.
-- Ensure the matching organization membership exists. If it is only a branch-derived membership, mark it inactive only when the user has no remaining active branch memberships. Do not disable an independent organization invitation/assignment.
-- A status/block transition to ineligible suspends membership and billable status across the user's branches. Re-enabling the profile must not silently restore revoked role grants.
-- A profile with `church_id IS NULL` may still have explicit second-branch memberships.
+The private `AFTER INSERT OR UPDATE OF church_id, role, status, is_blocked, is_approved` trigger:
 
-**Important:** this synchronizer must not set the profile's `church_id` when a user accepts a second-branch invitation.
+- Ensures a profile's non-null legacy `church_id` has its organization and branch membership rows, using `legacy_profile_link` provenance.
+- When the legacy pointer changes, retires only the old `legacy_profile_link` branch membership. A separate `branch_invitation` or `administrator_assignment` row is preserved.
+- Synchronizes `is_approved` only on the legacy primary-branch mirror. Explicitly invited branch approvals remain branch-specific.
+- Synchronizes `is_billable_member` from the current legacy profile role and account-level status/block snapshots across all memberships.
+- Preserves `left`, `revoked`, and `removed` branch membership states on ordinary profile updates; an authorized legacy primary-branch pointer change can re-establish only the corresponding legacy mirror.
+- Retires a branch-derived organization membership only when the user has no remaining non-retired branch memberships and no active organization role assignment.
+
+The trigger does not change `profiles.church_id` or any profile field. It runs after the existing profile-link authorization guard. It does not yet change branch role assignments, financial roles, Pastoral Care routes, or feature authorization helpers.
+
+**Important:** a second-branch invitation workflow must insert its explicit branch membership without changing the user's legacy primary `profiles.church_id`. All branch feature helpers must later check the account snapshots as well as branch membership, approval, branch status, entitlement and permission.
 
 ## M2.4-C — Synchronize only legacy role mirrors
 
