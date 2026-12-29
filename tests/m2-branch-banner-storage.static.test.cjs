@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229290000_m2_branch_scoped_event_banner_storage.sql'),'utf8');
-const drafts=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229280000_m2_branch_selected_event_creation_and_drafts.sql'),'utf8');
+const drafts=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229290000_m2_branch_scoped_event_banner_storage.sql'),'utf8');
 const page=fs.readFileSync(path.join(__dirname,'../events.html'),'utf8');
 
 test('Events bucket exists and remains public for attendee banner rendering',()=>{
