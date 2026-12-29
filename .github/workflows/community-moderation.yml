@@ -13,7 +13,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: node --check api/moderate-community-content.js
+      - run: node --check api/believersmeet-ai.js
+      - run: node --check lib/community-moderation-handler.js
       - run: node --check lib/community-moderation-policy.js
       - run: node --check js/community-moderation.js
       - run: node --test tests/community-moderation.test.js
