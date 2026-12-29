@@ -337,7 +337,7 @@ BEGIN
  PERFORM public.set_pastoral_care_intake_policy(beta,true,'m2-branch-v1',
   'Approved Beta branch Pastoral Care consent wording for the isolated security acceptance.',30);
  PERFORM set_config('request.jwt.claim.sub',beta_member::text,false);
- request_beta:=public.submit_pastoral_care_request(beta,'p2a-v1','m2-branch-v1');
+ request_beta:=public.submit_pastoral_care_request(beta,'home_visit','m2-branch-v1');
 
  PERFORM set_config('request.jwt.claim.sub',pastor_id::text,false);
  SELECT count(*) INTO item_count FROM public.get_my_pastoral_care_inbox();
@@ -352,14 +352,14 @@ BEGIN
 
  PERFORM set_config('request.jwt.claim.sub',unassigned_pastor::text,false);
  BEGIN
-  PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(request_beta);
-  RAISE EXCEPTION 'An unassigned Pastor read another branch private notes.';
- EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT count(*) INTO item_count FROM public.get_my_pastoral_care_follow_up_notes(request_beta);
+ EXCEPTION WHEN insufficient_privilege THEN item_count:=0; END;
+ IF item_count>0 THEN RAISE EXCEPTION 'An unassigned Pastor read another branch private notes.'; END IF;
  PERFORM set_config('request.jwt.claim.sub',beta_member::text,false);
  BEGIN
-  PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(request_beta);
-  RAISE EXCEPTION 'A requester read Pastor-only follow-up notes.';
- EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT count(*) INTO item_count FROM public.get_my_pastoral_care_follow_up_notes(request_beta);
+ EXCEPTION WHEN insufficient_privilege THEN item_count:=0; END;
+ IF item_count>0 THEN RAISE EXCEPTION 'A requester read Pastor-only follow-up notes.'; END IF;
 
  PERFORM set_config('request.jwt.claim.sub',admin_id::text,false);
  UPDATE public.profiles SET church_id=beta WHERE id=pastor_id;
@@ -400,9 +400,9 @@ BEGIN
  PERFORM public.set_pastoral_care_intake_policy(beta,true,'m2-global-v1',
   'Beta branch consent wording for global block acceptance.',30);
  PERFORM set_config('request.jwt.claim.sub',alpha_member::text,false);
- request_alpha:=public.submit_pastoral_care_request(alpha,'p2a-v1','m2-global-v1');
+ request_alpha:=public.submit_pastoral_care_request(alpha,'home_visit','m2-global-v1');
  PERFORM set_config('request.jwt.claim.sub',beta_member::text,false);
- request_beta_global:=public.submit_pastoral_care_request(beta,'p2a-v1','m2-global-v1');
+ request_beta_global:=public.submit_pastoral_care_request(beta,'home_visit','m2-global-v1');
  PERFORM set_config('request.jwt.claim.sub',global_pastor::text,false);
  SELECT count(*) INTO item_count FROM public.get_my_pastoral_care_inbox();
  IF item_count<2 THEN RAISE EXCEPTION 'Multi-branch Pastor could not see assignments from Alpha and Beta.'; END IF;

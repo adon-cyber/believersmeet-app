@@ -24,7 +24,7 @@ jobs:
           node --test \
             tests/m2-finance-branch-scope.static.test.cjs \
             tests/m2-pastoral-care-branch-scope.static.test.cjs \
-            tests/m2-preserve-explicit-branch-access.static.test.cjs
+            tests/m2-preserve-explicit-branch-access.static.test.cjs \\\n            tests/m2-branch-scope-postgres17.static.test.cjs
   postgres17-runtime:
     name: Two-branch Finance and Pastoral Care runtime
     runs-on: ubuntu-latest
