@@ -295,7 +295,7 @@ BEGIN
  END;
 
  v_payload:=pg_catalog.jsonb_build_object(
-  'title','Beta Draft Event','category','Conference','event_date',(now()+interval '9 days')::text,
+  'title','Beta Draft Event','category','Conference','event_date',v_event_start::text,'event_end_time','18:45',
   'location','Beta Hall','description','A private event draft for Beta.',
   'coupon_color','#2563eb','image_url','','image_path','',
   'pricing_type','paid','ticket_price','1500','currency_code','UGX','capacity','75'
