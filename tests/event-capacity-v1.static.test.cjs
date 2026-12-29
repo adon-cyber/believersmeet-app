@@ -57,9 +57,10 @@ test('direct event creation and private draft save/publish preserve capacity thr
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.publish_event_draft_with_capacity_secure[\s\S]*TO authenticated/);
     assert.match(html, /id="event-capacity"/);
     assert.match(html, /capacity:\s*document\.getElementById\('event-capacity'\)/);
-    assert.match(html, /rpc\('create_event_with_capacity_secure'/);
-    assert.match(html, /rpc\('save_event_draft_with_capacity_secure'/);
-    assert.match(html, /rpc\('publish_event_draft_with_capacity_secure'/);
+    assert.match(html, /rpc\('create_event_with_capacity_for_branch_secure'/);
+    assert.match(html, /rpc\('save_event_draft_with_capacity_for_branch_secure'/);
+    assert.match(html, /rpc\('publish_event_draft_with_capacity_for_branch_secure'/);
+    assert.match(html, /p_event_end_time: eventEndTime/);
 });
 
 test('capacity status returns only aggregate counts for events the authenticated user can view', () => {
