@@ -204,7 +204,7 @@ BEGIN
         -- membership keeps its own branch membership status and approval.
         UPDATE public.organization_memberships AS om
            SET membership_status = CASE
-                   WHEN om.membership_status IN ('left', 'revoked', 'removed')
+                   WHEN om.membership_status = 'left'
                        AND v_pointer_changed
                        THEN COALESCE(NEW.status, 'pending')
                    WHEN om.membership_status IN ('left', 'revoked', 'removed')
@@ -239,7 +239,7 @@ BEGIN
            AND bm.membership_source = 'legacy_profile_link'
            AND (
                bm.membership_status NOT IN ('left', 'revoked', 'removed')
-               OR v_pointer_changed
+               OR (bm.membership_status = 'left' AND v_pointer_changed)
            );
 
         -- If the user left their previous organization, retire only the
