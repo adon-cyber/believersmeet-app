@@ -180,6 +180,7 @@ INSERT INTO public.accounting_settings(church_id,functional_currency) VALUES
 
 \ir ../supabase/migrations/20261229280000_m2_branch_selected_event_creation_and_drafts.sql
 \ir ../supabase/migrations/20261229290000_m2_branch_scoped_event_banner_storage.sql
+\ir ../supabase/migrations/20261229300000_m2_branch_event_eat_schedule.sql
 
 GRANT USAGE ON SCHEMA storage TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
@@ -256,6 +257,7 @@ DECLARE
  v_legacy uuid:='10000000-0000-0000-0000-000000000003';
  v_super uuid:='10000000-0000-0000-0000-000000000004';
  v_event uuid; v_legacy_event uuid; v_global_event uuid;
+  v_event_start timestamptz;
  v_draft uuid; v_global_draft uuid; v_image text; v_rows bigint; v_price_count bigint;
  v_payload jsonb;
 BEGIN
@@ -278,7 +280,8 @@ BEGIN
   'paid',2000,'UGX',125
  );
  IF NOT EXISTS(SELECT 1 FROM public.events e WHERE e.id=v_event AND e.church_id=v_beta
-  AND e.created_by=v_manager AND e.capacity=125 AND e.currency_code='UGX') THEN
+  AND e.created_by=v_manager AND e.capacity=125 AND e.currency_code='UGX'
+   AND e.event_end_time=time '18:30') THEN
   RAISE EXCEPTION 'Published event did not retain the explicitly selected Beta branch and capacity.';
  END IF;
 
@@ -299,7 +302,8 @@ BEGIN
  );
  v_draft:=public.save_event_draft_with_capacity_for_branch_secure(v_beta,NULL,v_payload);
  IF NOT EXISTS(SELECT 1 FROM private.event_drafts d WHERE d.id=v_draft AND d.church_id=v_beta
-  AND d.created_by=v_manager AND d.payload->>'capacity'='75') THEN
+  AND d.created_by=v_manager AND d.payload->>'capacity'='75'
+   AND d.payload->>'event_end_time'='18:45:00') THEN
   RAISE EXCEPTION 'Draft was not stored against the selected Beta branch with validated capacity.';
  END IF;
  SELECT pg_catalog.count(*) INTO v_rows FROM public.list_event_drafts_for_branch_secure(v_beta)
@@ -324,7 +328,8 @@ BEGIN
 
  v_event:=public.publish_event_draft_with_capacity_for_branch_secure(v_beta,v_draft);
  IF NOT EXISTS(SELECT 1 FROM public.events e WHERE e.id=v_event AND e.church_id=v_beta
-  AND e.created_by=v_manager AND e.capacity=75 AND e.currency_code='UGX') THEN
+  AND e.created_by=v_manager AND e.capacity=75 AND e.currency_code='UGX'
+   AND e.event_end_time=time '18:45') THEN
   RAISE EXCEPTION 'Published draft did not remain in Beta with its capacity and currency.';
  END IF;
  IF EXISTS(SELECT 1 FROM private.event_drafts WHERE id=v_draft) THEN
