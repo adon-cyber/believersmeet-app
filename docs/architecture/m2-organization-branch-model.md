@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3 additive schema candidate. This migration has not been applied to Staging or Production.
+Status: M2.3 additive schema candidate. **Do not apply this migration alone.** It has not been applied to Staging or Production.
 
 ## Non-negotiable identity rules
 
@@ -55,6 +55,14 @@ The current `private.church_has_subscription_entitlement()` helper resolves subs
 - Pastoral Care: remains branch- and assigned-caregiver-scoped. Organization membership never grants access to confidential case notes.
 - Giving, event ticket payments, refunds and merchant settlement remain receiving-branch-specific.
 - Platform Super Admin remains governed by the private platform administrator allowlist.
+
+### Deployment dependency — do not apply M2.3 alone
+
+The live `public.approve_church_application(p_church_id)` function inserts a `church_subscriptions` row without an `organization_id`. M2.3 makes that column non-null, so the existing approval function would fail when approving a new church unless M2.4 updates the function or installs a trusted subscription trigger first.
+
+New church records also do not yet automatically create a corresponding organization and primary-branch mapping. M2.4 must provide this before a new application can be approved. It must also synchronize profile-to-branch membership changes and the role/approval lifecycle, without granting cross-branch membership implicitly.
+
+Therefore, M2.3 schema and backfill must be released together with the compatible church-application/subscription path, or remain unapplied. The existing application flow must pass acceptance tests before any Staging application.
 
 ## Required M2.4 compatibility work
 
