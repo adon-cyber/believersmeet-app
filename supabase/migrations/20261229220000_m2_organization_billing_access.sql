@@ -25,7 +25,8 @@ BEGIN
        OR to_regclass('public.organization_role_assignments') IS NULL
        OR to_regclass('public.organization_billing_accounts') IS NULL
        OR to_regclass('public.church_subscriptions') IS NULL
-       OR to_regclass('private.church_subscription_checkout_attempts') IS NULL THEN
+       OR to_regclass('private.church_subscription_checkout_attempts') IS NULL
+       OR to_regclass('private.organization_audit_log') IS NULL THEN
         RAISE EXCEPTION 'M2.4-D2 requires the organization, billing and checkout foundation.';
     END IF;
 
