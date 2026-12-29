@@ -157,7 +157,7 @@ CREATE TABLE public.organization_role_assignments (
     CONSTRAINT organization_role_assignments_membership_fkey
         FOREIGN KEY (organization_id, user_id)
         REFERENCES public.organization_memberships (organization_id, user_id)
-        ON DELETE RESTRICT,
+        ON DELETE CASCADE,
     CONSTRAINT organization_role_assignments_revocation_state
         CHECK ((assignment_status = 'revoked') = (revoked_at IS NOT NULL))
 );
@@ -186,7 +186,7 @@ CREATE TABLE public.branch_role_assignments (
     CONSTRAINT branch_role_assignments_membership_fkey
         FOREIGN KEY (organization_id, church_id, user_id)
         REFERENCES public.branch_memberships (organization_id, church_id, user_id)
-        ON DELETE RESTRICT,
+        ON DELETE CASCADE,
     CONSTRAINT branch_role_assignments_revocation_state
         CHECK ((assignment_status = 'revoked') = (revoked_at IS NOT NULL))
 );
