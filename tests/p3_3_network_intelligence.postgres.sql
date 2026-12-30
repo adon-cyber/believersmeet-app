@@ -353,15 +353,15 @@ SELECT
     'COMPLETED',
     'ISSUED',
     pg_catalog.statement_timestamp() - interval '10 days'
-FROM pg_catalog.generate_series(5, 8) AS series(member_no);
+FROM pg_catalog.generate_series(13, 16) AS series(member_no);
 
 INSERT INTO public.event_ticket_orders (
     id, event_id, payment_status, ticket_status, ticket_issued_at
 )
 VALUES
-('81000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000001', 'PENDING', 'NOT_ISSUED', NULL),
-('81000000-0000-0000-0000-000000000014', '80000000-0000-0000-0000-000000000001', 'REVERSED', 'REVOKED', NULL),
-('81000000-0000-0000-0000-000000000015', '80000000-0000-0000-0000-000000000006', 'PENDING', 'NOT_ISSUED', NULL);
+('81000000-0000-0000-0000-000000000017', '80000000-0000-0000-0000-000000000002', 'PENDING', 'NOT_ISSUED', NULL),
+('81000000-0000-0000-0000-000000000018', '80000000-0000-0000-0000-000000000002', 'REVERSED', 'REVOKED', NULL),
+('81000000-0000-0000-0000-000000000019', '80000000-0000-0000-0000-000000000005', 'PENDING', 'NOT_ISSUED', NULL);
 
 -- Confirmed free registrations and valid issued paid registrations.
 INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
@@ -380,7 +380,7 @@ SELECT
     ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
     false,
     ('81000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid
-FROM pg_catalog.generate_series(5, 8) AS series(member_no);
+FROM pg_catalog.generate_series(13, 16) AS series(member_no);
 
 INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
 SELECT
@@ -395,8 +395,8 @@ FROM pg_catalog.generate_series(9, 12) AS series(member_no);
 -- not be counted as confirmed eligible member registrations.
 INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
 VALUES
-('82000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000013', false, '81000000-0000-0000-0000-000000000013'),
-('82000000-0000-0000-0000-000000000014', '80000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000014', false, '81000000-0000-0000-0000-000000000014'),
+('82000000-0000-0000-0000-000000000017', '80000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000017', false, '81000000-0000-0000-0000-000000000017'),
+('82000000-0000-0000-0000-000000000018', '80000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000018', false, '81000000-0000-0000-0000-000000000018'),
 ('82000000-0000-0000-0000-000000000015', '80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', true, NULL);
 
 -- Ten eligible member registrations in the upcoming window. A pending paid
@@ -410,15 +410,24 @@ SELECT
     ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
     true,
     NULL
-FROM pg_catalog.generate_series(1, 10) AS series(member_no);
+FROM pg_catalog.generate_series(1, 5) AS series(member_no);
+
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+SELECT
+    ('82000000-0000-0000-0000-' || pg_catalog.lpad((5000 + member_no)::text, 12, '0'))::uuid,
+    '80000000-0000-0000-0000-000000000005',
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    true,
+    NULL
+FROM pg_catalog.generate_series(13, 17) AS series(member_no);
 
 INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
 VALUES (
-    '82000000-0000-0000-0000-000000000016',
-    '80000000-0000-0000-0000-000000000006',
-    'a0000000-0000-0000-0000-000000000011',
+    '82000000-0000-0000-0000-000000000019',
+    '80000000-0000-0000-0000-000000000005',
+    'a0000000-0000-0000-0000-000000000019',
     false,
-    '81000000-0000-0000-0000-000000000015'
+    '81000000-0000-0000-0000-000000000019'
 );
 
 -- Programme records include dated future items, one undated recurring item,
@@ -433,16 +442,22 @@ INSERT INTO public.programmes (id, church_id, programme_date, created_at) VALUES
 INSERT INTO public.rsvps (id, programme_id, user_id, status)
 SELECT
     ('84000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
-    CASE WHEN member_no <= 6
-         THEN '83000000-0000-0000-0000-000000000001'::uuid
-         ELSE '83000000-0000-0000-0000-000000000002'::uuid END,
+    '83000000-0000-0000-0000-000000000001',
     ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
     'attending'
-FROM pg_catalog.generate_series(1, 12) AS series(member_no);
+FROM pg_catalog.generate_series(1, 6) AS series(member_no);
+
+INSERT INTO public.rsvps (id, programme_id, user_id, status)
+SELECT
+    ('84000000-0000-0000-0000-' || pg_catalog.lpad((100 + member_no)::text, 12, '0'))::uuid,
+    '83000000-0000-0000-0000-000000000002',
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    'attending'
+FROM pg_catalog.generate_series(13, 18) AS series(member_no);
 
 INSERT INTO public.rsvps (id, programme_id, user_id, status) VALUES
-('84000000-0000-0000-0000-000000000013', '83000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000013', 'declined'),
-('84000000-0000-0000-0000-000000000014', '83000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'attending');
+('84000000-0000-0000-0000-000000000019', '83000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000019', 'declined'),
+('84000000-0000-0000-0000-000000000020', '83000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'attending');
 
 INSERT INTO public.rsvps (id, programme_id, user_id, status)
 SELECT
