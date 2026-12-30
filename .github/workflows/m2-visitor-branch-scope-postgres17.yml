@@ -41,9 +41,9 @@ jobs:
           node-version: 24
 
       - name: Verify Visitor branch-scope static security contracts
-        run: node --test tests/m2-visitor-branch-scope.static.test.cjs tests/p1-visitor-backend.static.test.cjs tests/p1-visitor-ui.static.test.cjs
+        run: node --test tests/m2-visitor-branch-scope.static.test.cjs tests/p1-visitor-backend.static.test.cjs tests/p1-visitor-ui.static.test.cjs tests/p1-reporting.static.test.cjs
 
-      - name: Run the P1 plus M2.4-G2 Visitor PostgreSQL 17 acceptance
+      - name: Run the P1 plus M2.4-G2 Visitor CRM and aggregate reporting PostgreSQL 17 acceptance
         env:
           PGPASSWORD: postgres
         run: |

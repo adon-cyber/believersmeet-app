@@ -12,6 +12,7 @@ const visitorHtml = read('visitors.html');
 const runtime = read('tests/m2-visitor-branch-scope.runtime.sql');
 const reportingMigration = read('supabase/migrations/20261230140000_m2_visitor_branch_reporting.sql');
 const reportingUi = read('js/p1-reporting.js');
+const reportingUi = read('js/p1-reporting.js');
 
 test('Visitor Branch Admin authorization is exact-branch and excludes platform admins', () => {
   assert.match(migration, /private\.m2_finance_user_has_branch_role\(\s*auth\.uid\(\),\s*p_church_id,\s*'branch_admin'\s*\)/);
@@ -113,6 +114,22 @@ test('Visitor aggregate reports and export audit use the selected branch without
   assert.match(reportingUi, /p_church_id:\s*reportChurchId/);
   assert.match(runtime, /M2\.4-G2 reports failed: worker report included the wrong branch or another worker/);
   assert.match(runtime, /aggregate visitor export audit did not record the explicitly selected branch/);
+});
+
+test('Visitor aggregate reports use the selected branch and server-authorized Branch Admin or worker options', () => {
+  assert.match(reportingUi, /BelieversMeetBranchContextReady/);
+  assert.match(reportingUi, /get_my_visitor_admin_branch_options/);
+  assert.match(reportingUi, /get_my_visitor_followup_branch_options/);
+  assert.match(reportingUi, /p_church_id:\\s*reportChurchId/);
+  assert.match(reportingUi, /record_visitor_report_export/);
+  assert.match(reportingUi, /branchAwareReporting/);
+  assert.doesNotThrow(() => new vm.Script(reportingUi, { filename: 'p1-reporting.js' }));
+});
+
+test('Attendance aggregate reporting follows the shared active branch', () => {
+  assert.match(reportingUi, /const sharedBranchContext = await/);
+  assert.match(reportingUi, /if \\(attendanceSurface && churchId\\)/);
+  assert.match(reportingUi, /p_church_id:\\s*churchId/);
 });
 
 test('Visitor migration never grants direct access to private PII tables or browser execution to helpers', () => {

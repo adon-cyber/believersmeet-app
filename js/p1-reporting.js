@@ -198,13 +198,18 @@
         const { data: profile, error: profileError } = await client.from('profiles')
             .select('id,church_id,role,status,is_blocked')
             .eq('id', user.id).maybeSingle();
-        if (profileError || !profile || profile.status !== 'active' || profile.is_blocked === true || !profile.church_id) return;
+        if (profileError || !profile || profile.status !== 'active' || profile.is_blocked === true) return;
 
-        const churchId = profile.church_id;
-        const { data: church } = await client.from('churches').select('name').eq('id', churchId).maybeSingle();
+        const sharedBranchContext = await (window.BelieversMeetBranchContextReady || Promise.resolve(null));
+        const churchId = sharedBranchContext
+            ? (sharedBranchContext.getSelectedBranchId?.() || null)
+            : (profile.church_id || null);
+        const { data: church } = churchId
+            ? await client.from('churches').select('name').eq('id', churchId).maybeSingle()
+            : { data: null };
         const churchName = church?.name || 'Your church';
 
-        if (attendanceSurface) {
+        if (attendanceSurface && churchId) {
             attendanceSurface.classList.remove('hidden');
             const from = localDateString(new Date(Date.now() - 29 * 86400000));
             const to = localDateString();
