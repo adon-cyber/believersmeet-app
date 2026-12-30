@@ -42,6 +42,16 @@ Finance Viewer and branch-only roles do not receive this organization-wide analy
 - Static privacy/UI contract: \`tests/p3-3-network-intelligence.static.test.cjs\`
 - CI workflow: \`.github/workflows/p3-3-network-intelligence-postgres17.yml\`
 
+## Workspace
+
+The P3.3-A dashboard is implemented in:
+
+- `organization-intelligence.html`
+- `js/organization-intelligence.js`
+- `js/workspace-nav.js` (separate server-backed navigation gate)
+
+The workspace calls only the two read-only analytics RPCs. It does not query profile, group, branch or attendance tables directly. The UI displays people-based results as ten-person bands and marks all suppressed cells explicitly. Attendance mark share is displayed rounded to five percentage points.
+
 ## Next release gates
 
 1. Pass static and PostgreSQL 17 tests on GitHub Actions.
