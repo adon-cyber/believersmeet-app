@@ -11,7 +11,9 @@ CREATE INDEX IF NOT EXISTS organization_audit_log_governance_history_idx
     ON private.organization_audit_log (organization_id, created_at DESC, id DESC)
     WHERE action LIKE 'organization_role_%'
        OR action = 'organization_owner_transferred'
-       OR action LIKE 'branch_role_%';
+       OR action LIKE 'branch_role_%'
+       OR action LIKE 'organization_invitation_%'
+       OR action LIKE 'branch_invitation_%';
 
 CREATE OR REPLACE FUNCTION public.list_my_organization_audit_options()
 RETURNS jsonb
@@ -190,6 +192,8 @@ BEGIN
               audit.action LIKE 'organization_role_%'
               OR audit.action = 'organization_owner_transferred'
               OR audit.action LIKE 'branch_role_%'
+              OR audit.action LIKE 'organization_invitation_%'
+              OR audit.action LIKE 'branch_invitation_%'
           )
           AND (
               p_before IS NULL
