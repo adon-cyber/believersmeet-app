@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3 and M2.4-A through M2.4-D2 candidate migrations are committed on `work/m2-organization-branch-foundation-20261229`; their combined migration chain and stage-specific acceptance scripts passed in a disposable PostgreSQL 17 integration run on 30 December 2026. M2.4-E/F candidate slices also pass their separate feature-level CI workflows. M2.4-G UI/API compatibility and the complete Staging release preflight remain open. **No M2 migration has been applied to Staging or Production.**
+Status: M2.3 through M2.4-G1 candidate migrations are committed on `work/m2-organization-branch-foundation-20261229`; the full ordered candidate chain through G1 and its integrated membership/revocation assertions passed in disposable PostgreSQL 17 on 30 December 2026. All eight M2 CI workflows passed on commit `593a29ba386fbb6b2469c6f267e5971b03a9976a`. The shared active-branch selector is wired into Accounting, Attendance, Groups and Pastoral Care, with feature-specific server authorization retained. M2.4-G browser acceptance, remaining workspace adoption and complete Staging release preflight remain open. **No M2 migration has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -118,24 +118,53 @@ All eight M2 workflows passed on the same branch head. This includes the integra
 
 ## M2.4-G compatibility audit — 30 December 2026
 
-The following single-branch navigation compatibility fixes are committed on the stacked P3 branches and have passing PostgreSQL 17/static checks:
+### Completed: single-branch organization navigation compatibility
 
-- P3.1 Governance and Governance History options return only when at least two approved branches exist.
-- P3.2 Collaboration options return no workspace for a one-branch organization, where no partner branch can exist.
-- P3.3 Network Intelligence options hide the new navigation for a one-branch organization. The underlying role-authorized aggregate RPC remains independently callable; the single-branch cohort-suppression tests continue to cover that behavior.
-- The existing single-branch church dashboard and legacy church-specific navigation remain unchanged. No change was made to profiles.church_id or to branch-membership grants.
+The stacked P3.1/P3.2/P3.3/Reports candidate branches now suppress new organization workspaces for organizations with fewer than two approved branches:
 
-Verified checks:
-- P3.1 Governance PostgreSQL 17 push and PR runs [52802122870](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802122870) and [52802133832](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802133832) passed on branch head bfd8443ba38890b0a65a561f8871d004b0a65a561.
-- P3.2 Collaboration PostgreSQL 17 push and PR runs [52801870928](https://github.com/adon-cyber/believersmeet-app/actions/runs/52801870928) and [52801881546](https://github.com/adon-cyber/believersmeet-app/actions/runs/52801881546) passed on branch head f166d5a45197b604f01fff69cf7020cfa3006dcd.
-- P3.3 Network Intelligence PostgreSQL 17 push and PR runs [52802337290](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802337290) and [52802346150](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802346150) passed on branch head a9dd4565dcb312b8a53920e0cd7cfaf043e83dd9.
-- P3.3-C Reports stack, including the copied P3.1/P3.2/P3.3 navigation gates, passed push and PR runs [52802523820](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802523820) and [52802532725](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802532725) on branch head 2c38a6041d803d0e55f711476847644f806bd544.
+- P3.1 Governance and Governance History options require at least two approved branches.
+- P3.2 Collaboration options require at least two approved branches.
+- P3.3 Network Intelligence options require at least two approved branches. The underlying aggregate RPC retains its role and privacy checks.
 
-Outstanding M2.4-G work:
-- There is no shared active-branch selector/context provider in the workspace shell. Governance selects an organization; Collaboration chooses a host branch for collaboration actions; Network Intelligence selects an organization. These controls do not establish one global active branch context for other admin pages.
-- Do not implement branch switching by changing profiles.church_id or by treating Organization Owner/Administrator status as branch membership.
-- Design a shared, server-authorized branch-context/options contract that returns only explicit active branch memberships and eligible branch-role scope; then migrate branch-specific workspaces incrementally and test that stale/revoked selections fail closed.
-- Browser acceptance is still required to prove existing branch workspaces read and write only the selected/authorized branch. No M2/P3 migration or deployment has been applied to Staging or Production.
+These changes preserve the existing single-branch church dashboard and legacy church navigation. They do not modify the legacy primary-branch pointer or grant branch membership.
+
+### Completed: M2.4-G1 server-authorized branch context and first workspace consumers
+
+Candidate migration: `20261230080000_m2_active_branch_context_options.sql`.
+
+The new `public.list_my_active_branch_context_options()` RPC returns only the caller's explicit, active, approved, entitled branch memberships and their own branch role codes. It is SECURITY DEFINER with an empty search path and authenticated-only execution. It does not create membership, change the legacy primary-branch pointer, or authorize feature data access.
+
+The shared shell in `js/workspace-nav.js` and `css/workspace-nav.css` provides a top-bar branch selector to opted-in workspaces. It re-fetches options before accepting a change, rejects stale/revoked choices and reloads the page so the consumer repeats its own authorization checks. The chosen branch ID is a user-interface preference, not a credential.
+
+The selector is currently enabled for:
+- Accounting — each financial permission is checked against the selected branch before accounting data is shown.
+- Attendance — management/roster operations use the selected branch through branch-aware RPCs; member history remains caller-scoped.
+- Groups — branch-specific listing and management use the selected branch and server permission checks.
+- Pastoral Care Setup — the selected branch must pass `can_manage_pastoral_care_configuration(p_church_id)`; policy, route and Pastor-roster RPCs are called with the same branch ID. A legacy fallback is allowed only for the original primary church when branch-scoped services are unavailable.
+
+Fail-closed behavior: once the new context RPC is available, an empty option list does not fall back to `profiles.church_id`. Legacy fallback is reserved for older installations where the RPC itself is unavailable. No user membership is created, no role is copied, and the profile's primary church pointer is not updated.
+
+Events retains its own feature-specific `list_my_event_management_branches()` selector because event-management eligibility is narrower than general branch membership. Visitors, Church Dashboard and the central Admin Console are not opted into the generic selector: their existing APIs/data paths still derive church scope from the legacy profile pointer or caller context and need their own branch-aware authorization changes first.
+
+### Verified candidate CI
+
+All eight M2 workflows passed on the same M2 branch head `593a29ba386fbb6b2469c6f267e5971b03a9976a` on 30 December 2026:
+- [Integrated M2.3 through M2.4-G1 PostgreSQL 17 migration chain](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814176).
+- [Groups and Attendance two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814087).
+- [Events and Volunteers two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814208).
+- [Finance and Pastoral Care two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814118).
+- [Branch-selected Event and draft lifecycle](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807813991).
+- [Pastoral Care branch-scope security contract](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814020).
+- [Finance branch-scope security contract](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814124).
+- [Explicit branch-access preservation](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814009).
+
+### Remaining M2.4-G and release gates
+
+- Complete the Visitors, Church Dashboard and central Admin Console branch-aware API/data-scope migrations before showing them the generic selector.
+- Keep Events on its feature-specific event-manager branch picker unless its event-role options are safely unified with the shared context contract.
+- Perform browser acceptance for a single-branch church, a user with two explicit branch memberships, an Organization Owner without secondary-branch membership, a revoked branch selection, and the four opted-in workspaces.
+- Complete the 146-entry Staging migration-source replay preflight and ordered migration review before any Staging application.
+- Keep Production untouched. No M2 migration or UI deployment has been applied to Staging or Production.
 
 ## M2.4 candidate status — December 29, 2026
 
