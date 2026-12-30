@@ -9,6 +9,10 @@ const migration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261230150000_p33_network_intelligence_foundation.sql'),
   'utf8'
 );
+const activityMigration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261230160000_p33_event_programme_intelligence.sql'),
+  'utf8'
+);
 const fixture = fs.readFileSync(
   path.join(root, 'tests/p3_3_network_intelligence.postgres.sql'),
   'utf8'
@@ -23,6 +27,14 @@ function functionBody(name) {
   const end = migration.indexOf('$function$;', start);
   assert.notEqual(end, -1, 'expected function body terminator for ' + name);
   return migration.slice(start, end + '$function$;'.length);
+}
+
+function activityFunctionBody(name) {
+  const start = activityMigration.indexOf('CREATE OR REPLACE FUNCTION ' + name + '(');
+  assert.notEqual(start, -1, 'expected activity function ' + name + ' to exist');
+  const end = activityMigration.indexOf('$function$;', start);
+  assert.notEqual(end, -1, 'expected activity function body terminator for ' + name);
+  return activityMigration.slice(start, end + '$function$;'.length);
 }
 
 test('P3.3 preflight requires the existing M2, Groups and private Attendance objects', () => {
@@ -148,6 +160,110 @@ test('shared navigation is gated by the dedicated server-backed options RPC', ()
   assert.match(navigation, /canAccessNetworkIntelligence/);
   assert.match(navigation, /organization-intelligence\.html/);
   assert.match(navigation, /canAccessNetworkIntelligence = false/);
+});
+
+
+test('P3.3-B preflight verifies the existing Event and Programme source schemas', () => {
+  assert.match(activityMigration, /private\.can_view_organization_intelligence/);
+  assert.match(activityMigration, /private\.organization_intelligence_eligible_branch_members/);
+  assert.match(activityMigration, /private\.organization_intelligence_cohort_band/);
+  for (const table of [
+    'public\.events',
+    'public\.event_registrations',
+    'public\.event_ticket_orders',
+    'public\.programmes',
+    'public\.rsvps'
+  ]) {
+    assert.match(activityMigration, new RegExp(table));
+  }
+  assert.match(activityMigration, /event_ticket_order_id/);
+  assert.match(activityMigration, /programme_date/);
+  assert.match(activityMigration, /status/);
+});
+
+test('P3.3-B activity RPC enforces the same Owner, Administrator and Auditor authorization', () => {
+  const body = activityFunctionBody('public.get_my_organization_activity_intelligence');
+  assert.match(body, /SECURITY DEFINER/);
+  assert.match(body, /SET search_path = ''/);
+  assert.match(body, /auth\.uid\(\)/);
+  assert.match(body, /private\.can_view_organization_intelligence\(p_organization_id\)/);
+  assert.match(body, /p_months NOT BETWEEN 3 AND 12/);
+  assert.match(activityMigration, /REVOKE ALL ON FUNCTION public\.get_my_organization_activity_intelligence\(uuid, integer\)[\s\S]*?FROM PUBLIC, anon, authenticated/);
+  assert.match(activityMigration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_activity_intelligence\(uuid, integer\)[\s\S]*?TO authenticated/);
+});
+
+test('event registrants require an eligible exact-branch member and a confirmed free or issued paid registration', () => {
+  const body = activityFunctionBody('public.get_my_organization_activity_intelligence');
+  assert.match(body, /eligible_member\.church_id = event_row\.church_id/);
+  assert.match(body, /eligible_member\.user_id = registration\.profile_id/);
+  assert.match(body, /registration\.is_free IS TRUE/);
+  assert.match(body, /ticket_order\.payment_status = 'COMPLETED'/);
+  assert.match(body, /ticket_order\.ticket_status = 'ISSUED'/);
+  assert.match(body, /ticket_order\.ticket_issued_at IS NOT NULL/);
+  assert.match(body, /event_date >= v_now - interval '90 days'/);
+  assert.match(body, /event_date < v_now \+ interval '90 days'/);
+});
+
+test('programme participation uses only attending RSVPs from eligible exact-branch members', () => {
+  const body = activityFunctionBody('public.get_my_organization_activity_intelligence');
+  assert.match(body, /rsvp\.status = 'attending'/);
+  assert.match(body, /eligible_member\.church_id = ministry_programme\.church_id/);
+  assert.match(body, /eligible_member\.user_id = rsvp\.user_id/);
+  assert.match(body, /programme_date IS NULL/);
+  assert.match(body, /programme_date >= v_now/);
+  assert.match(body, /count\(DISTINCT rsvp\.user_id\)/);
+});
+
+test('P3.3-B suppresses small people cohorts and small activity counts', () => {
+  assert.match(activityMigration, /v_minimum_cohort integer := 10/);
+  assert.match(activityMigration, /v_minimum_activity_count integer := 3/);
+  assert.match(activityMigration, /organization_intelligence_cohort_band/);
+  assert.match(activityMigration, /events_past_90d_suppressed/);
+  assert.match(activityMigration, /events_upcoming_90d_suppressed/);
+  assert.match(activityMigration, /member_registrants_past_90d_suppressed/);
+  assert.match(activityMigration, /programme_rsvp_participants_suppressed/);
+  assert.match(activityMigration, /events_suppressed/);
+  assert.match(activityMigration, /registrants_suppressed/);
+});
+
+test('P3.3-B response contains only aggregate event and programme fields', () => {
+  const body = activityFunctionBody('public.get_my_organization_activity_intelligence');
+  assert.match(body, /'events'/);
+  assert.match(body, /'programmes'/);
+  assert.match(body, /'event_trend'/);
+  assert.match(body, /'programme_trend'/);
+  assert.doesNotMatch(body, /'branch_name'|'church_id'|'event_id'|'programme_id'|'user_id'|'email'|'title'/i);
+  assert.doesNotMatch(body, /'amount'|'currency'|'merchant_reference'|'transaction_id'/i);
+});
+
+test('P3.3 UI parses and calls both read-only analytics RPCs without direct table reads', () => {
+  assert.doesNotThrow(() => new vm.Script(uiScript, { filename: 'organization-intelligence.js' }));
+  assert.match(uiScript, /get_my_organization_intelligence/);
+  assert.match(uiScript, /get_my_organization_activity_intelligence/);
+  assert.match(uiScript, /renderActivityOverview/);
+  assert.match(uiScript, /intelligence-event-trend/);
+  assert.match(uiScript, /intelligence-programme-trend/);
+  assert.doesNotMatch(uiScript, /state\.client\.from\s*\(/);
+});
+
+test('P3.3 event and programme panels explain confirmation and RSVP semantics', () => {
+  assert.match(uiPage, /Events & Ministry Programmes/);
+  assert.match(uiPage, /completed and issued paid tickets/i);
+  assert.match(uiPage, /attending.*RSVP/i);
+  assert.match(uiPage, /id="intelligence-activity-overview"/);
+  assert.match(uiPage, /id="intelligence-event-trend"/);
+  assert.match(uiPage, /id="intelligence-event-registrant-trend"/);
+  assert.match(uiPage, /id="intelligence-programme-trend"/);
+});
+
+test('P3.3-B runtime fixture covers confirmed ticket lifecycle, RSVP and small-network suppression', () => {
+  assert.match(fixture, /P3\.3-B/);
+  assert.match(fixture, /confirmed eligible registrants/);
+  assert.match(fixture, /distinct attending RSVPs/);
+  assert.match(fixture, /monthly event trend/);
+  assert.match(fixture, /monthly programme trend/);
+  assert.match(fixture, /small organization programme counts and RSVP cohorts are suppressed/);
+  assert.match(fixture, /P3\.3-A\/B PostgreSQL 17/);
 });
 
 test('PostgreSQL fixture covers privacy, roles, aggregate metrics and small-network suppression', () => {
