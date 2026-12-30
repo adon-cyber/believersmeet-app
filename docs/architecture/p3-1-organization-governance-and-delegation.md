@@ -14,6 +14,19 @@ Implemented in this candidate:
 
 Validation: P3.1 Organization Governance PostgreSQL 17 workflow passed on the candidate commit `3ee8140840dd6b2c1e85810b2f0ed8acf681d8cf`. This is isolated disposable test data only; it is not a Staging database test.
 
+## P3.1-E implementation status — permission-filtered Governance History
+
+The candidate migration `20261230120000_p31_governance_audit_read_model.sql` introduces:
+- `public.list_my_organization_audit_options()`, which returns only organizations where the signed-in person has an active, eligible Owner, Administrator or Auditor role.
+- `public.get_my_organization_governance_audit(uuid, timestamptz, uuid, integer)`, a cursor-paginated, read-only history RPC limited to organization-role, Owner-handover and branch-role events.
+- Owner/Administrator reason visibility is calculated separately from history authorization. Auditors may view governance activity but the RPC returns a null reason for every event. Finance Viewers and other roles are not authorized.
+- The response is a safe projection: event type, actor and target display names, branch name, allow-listed role code and timestamp. It does not return raw audit JSON, email addresses, financial event payloads, donor information, Pastoral Care records or private messages.
+- The history query filters out all non-governance audit actions and uses bounded page sizes (1–100), deterministic timestamp/ID ordering and a continuation cursor. A supporting partial index is added for the governance event stream.
+- `governance-audit.html` is a separate read-only page. It uses only the audit-options and audit-history RPCs, displays timestamps in Kampala/EAT, and reveals the reason section only when the server sets `can_view_reasons` to true.
+- `js/workspace-nav.js` exposes Governance History to eligible Owners, Administrators and Auditors through the separate audit-options permission gate. Auditor access does not reveal the Organization Governance membership directory or role-management controls.
+
+Validation: candidate commit `f5bdb9aaea3686f75c33ecca38cfd286e9cf8f2d` passed the P3.1 PostgreSQL 17 workflow and Staging backup-helper static validation workflow. The PostgreSQL fixture verifies Owner reason visibility, Auditor reason redaction, Finance Viewer/ordinary member/blocked/stale/branch-only denial, cross-organization isolation, non-governance event exclusion, deterministic cursor pagination and empty-page behavior. Static tests compile the page script and validate that it uses only the secured audit RPCs.
+
 ## P3.1-D implementation status — explicit branch-role delegation
 
 The candidate migration `20261230110000_p31_branch_role_lifecycle.sql` adds `public.manage_my_branch_role_assignment(uuid, uuid, uuid, text, text, text)` and reuses the existing M2 `branch_memberships` and `branch_role_assignments` records.
@@ -64,7 +77,7 @@ The following candidate functions are now implemented in `20261230100000_p31_org
 
 Validation: the latest P3.1 PostgreSQL 17 workflow passed on commit `c9172e8b23f71badad0b3c1aa772316566c71062`. Its disposable fixture now exercises role grant, duplicate-grant idempotency, suspend/reactivate/revoke, Owner/Admin authority differences, self-escalation denial, cross-organization target denial, blocked-target Owner handover denial, atomic ownership transfer, organization selector visibility after transfer, final assignment state, and audit-row counts. Static contracts and PostgreSQL 17 runtime tests both passed.
 
-Still not included in P3.1-A/B/C: member invitation/onboarding workflow, branch-role delegation UI/actions, billing-contact transfer, audit-history UI, and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices.
+Still not included in P3.1-A/B/C/D/E: member invitation/onboarding workflow, billing-contact transfer, and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices. Those require separate acceptance contracts and implementation slices.
 
 
 Release dependency remains unchanged: M2.3/M2.4 must first pass their full release gates, and the exact Staging-applied migration-source manifest must be reconciled before any migration replay/application. Do not apply the P3.1-A migration to Staging by itself.
