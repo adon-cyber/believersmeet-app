@@ -49,13 +49,24 @@ test('all public collaboration RPCs are SECURITY DEFINER with an empty search pa
     'public.create_my_branch_collaboration',
     'public.list_my_branch_collaborations',
     'public.respond_to_my_branch_collaboration',
-    'public.finish_my_branch_collaboration'
+    'public.finish_my_branch_collaboration',
+    'public.list_my_branch_collaboration_options'
   ]) {
     const body = functionBody(name);
     assert.match(body, /SECURITY DEFINER/);
     assert.match(body, /SET search_path = ''/);
     assert.match(body, /auth\.uid\(\)/);
   }
+});
+
+test('collaboration options are permission-filtered and distinguish host branches', () => {
+  const body = functionBody('public.list_my_branch_collaboration_options');
+  assert.match(body, /private\.can_manage_branch_collaboration/);
+  assert.match(body, /'organization_id'/);
+  assert.match(body, /'organization_name'/);
+  assert.match(body, /'branches'/);
+  assert.match(body, /'can_host'/);
+  assert.match(body, /branch\.branch_status = 'approved'/);
 });
 
 test('invited branch responses require that exact branch membership and an active branch role', () => {
@@ -102,4 +113,6 @@ test('fixture covers branch isolation, role denial, lifecycle, RLS and audit', (
   assert.match(fixture, /can cancel a pending collaboration/);
   assert.match(fixture, /forced RLS/);
   assert.match(fixture, /branch_collaboration_%/);
+  assert.match(fixture, /collaboration options distinguish host-eligible branches/);
+  assert.match(fixture, /blocked user receives no collaboration workspace options/);
 });
