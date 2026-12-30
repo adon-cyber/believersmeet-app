@@ -77,6 +77,15 @@ CREATE TABLE public.organization_role_assignments (
     revoked_at timestamptz
 );
 
+CREATE TABLE public.branch_role_assignments (
+    organization_id uuid NOT NULL,
+    church_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    role_code text NOT NULL,
+    assignment_status text NOT NULL,
+    revoked_at timestamptz
+);
+
 CREATE TABLE public.groups (
     id uuid PRIMARY KEY,
     church_id uuid NOT NULL,
@@ -232,6 +241,27 @@ SELECT
     false
 FROM pg_catalog.generate_series(1, 5) AS series(member_no);
 
+INSERT INTO public.branch_memberships (
+    organization_id, church_id, user_id, membership_status, is_approved,
+    joined_at, profile_status_snapshot, profile_is_blocked_snapshot
+)
+VALUES (
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000101',
+    '10000000-0000-0000-0000-000000000005',
+    'active', true, pg_catalog.statement_timestamp(), 'active', false
+);
+
+INSERT INTO public.branch_role_assignments (
+    organization_id, church_id, user_id, role_code, assignment_status, revoked_at
+)
+VALUES (
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000101',
+    '10000000-0000-0000-0000-000000000005',
+    'branch_admin', 'active', NULL
+);
+
 INSERT INTO public.organization_role_assignments (
     organization_id, user_id, role_code, assignment_status, revoked_at
 )
@@ -240,7 +270,7 @@ VALUES
 ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'administrator', 'active', NULL),
 ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'auditor', 'active', NULL),
 ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', 'finance_viewer', 'active', NULL),
-('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'owner', 'active', NULL),
+('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000006', 'owner', 'active', NULL),
 ('20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000007', 'owner', 'active', NULL);
 
 INSERT INTO public.groups (id, church_id, name) VALUES
@@ -438,7 +468,7 @@ SELECT pg_temp.expect_denied(
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000007', false);
-SELECT (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000002')->'overview') AS small_overview \gset small_
+SELECT (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000002')->'overview') AS overview \gset small_
 
 SELECT pg_temp.assert_true(
     small_overview->'active_members' = 'null'::jsonb
