@@ -52,6 +52,37 @@ The P3.3-A dashboard is implemented in:
 
 The workspace calls only the two read-only analytics RPCs. It does not query profile, group, branch or attendance tables directly. The UI displays people-based results as ten-person bands and marks all suppressed cells explicitly. Attendance mark share is displayed rounded to five percentage points.
 
+## P3.3-B — Event and Ministry Programme activity
+
+The second slice extends the same read-only dashboard through a separate RPC and additive migration:
+
+- Migration: `supabase/migrations/20261230160000_p33_event_programme_intelligence.sql`
+- RPC: `public.get_my_organization_activity_intelligence(uuid, integer)`
+
+### Event measures
+
+- Event records scheduled in the previous 90 days and the upcoming 90 days.
+- Distinct currently eligible network members with confirmed registrations for those events.
+- Monthly event volume and confirmed member registrants.
+
+A registration counts only when it is a free registration (`is_free = true`) or when its linked ticket order is authoritatively `COMPLETED` and `ISSUED` with an issue timestamp. Pending, failed, reversed, refunded, revoked or otherwise unissued ticket orders are excluded. Registrants must be active, unblocked, currently eligible members of the exact approved branch that owns the event. Guest rows and organization-only users without that branch membership are not included.
+
+These are registration measures, not check-in attendance. Event payment amounts, currency, transaction data, ticket references and attendee identities are never returned.
+
+### Programme measures
+
+- Count of dated upcoming and undated/recurring programmes across approved branches.
+- Distinct eligible network members with an `attending` RSVP for those programmes.
+- Monthly programme publication volume.
+
+Only a current `attending` RSVP from an active eligible member of the exact programme branch is included. RSVP participant counts are ten-person bands; activity counts below three are suppressed.
+
+The current `rsvps` schema does not contain an RSVP timestamp. The dashboard therefore does not fabricate a monthly RSVP trend from programme creation dates; it reports a separate programme publication trend instead. RSVP counts indicate expressed interest, not proof of attendance.
+
+### Output and privacy
+
+No event or programme IDs, titles, branch IDs/names, member IDs/names/emails, individual registrations, individual RSVPs, payment details or free-text data appear in the RPC response. All output remains organization-wide aggregate data and uses the same Owner/Administrator/Auditor permission check as P3.3-A.
+
 ## Next release gates
 
 1. Pass static and PostgreSQL 17 tests on GitHub Actions.
