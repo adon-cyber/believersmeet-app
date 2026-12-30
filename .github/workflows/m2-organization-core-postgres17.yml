@@ -1,0 +1,56 @@
+name: M2 organization core PostgreSQL 17 integration
+
+on:
+  push:
+    branches:
+      - 'work/m2-organization-branch-foundation-20261229'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-organization-core-postgres17
+  cancel-in-progress: true
+
+jobs:
+  static-contracts:
+    name: M2.3-D2 integrated fixture contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify migration order and integration assertions
+        run: node --test tests/m2-organization-core-postgres17.static.test.cjs
+
+  postgres17-runtime:
+    name: M2.3 through M2.4-D2 migration chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: static-contracts
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_core_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_core_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the real M2.3-D2 candidate migrations and run integrated assertions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/believersmeet_m2_core_test" \
+            --set ON_ERROR_STOP=1 \
+            --file tests/m2-organization-core-postgres17.runtime.sql
