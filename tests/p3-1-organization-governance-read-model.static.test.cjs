@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const migration = read('supabase/migrations/20261230090000_p31_organization_governance_read_model.sql');
 const roleMigration = read('supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql');
+const branchRoleMigration = read('supabase/migrations/20261230110000_p31_branch_role_lifecycle.sql');
 const runtime = read('tests/p3_1_organization_governance_read_model.postgres.sql');
 const design = read('docs/architecture/p3-1-organization-governance-and-delegation.md');
 
@@ -139,4 +140,36 @@ test('P3.1-B runtime fixtures cover role actions, escalation denial, owner conti
     '$owner_transfer_visibility$'
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-B runtime scenario: ' + scenario);
   assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230100000_p31_organization_role_lifecycle\.sql/);
+});
+
+
+test('P3.1-D branch role lifecycle is exact-branch scoped and uses explicit Branch Admin delegation', () => {
+  assert.match(branchRoleMigration, /CREATE OR REPLACE FUNCTION public\.manage_my_branch_role_assignment\(/);
+  assert.match(branchRoleMigration, /v_actor_id uuid := auth\.uid\(\)/);
+  assert.match(branchRoleMigration, /SECURITY DEFINER/);
+  assert.match(branchRoleMigration, /SET search_path = ''/);
+  assert.match(branchRoleMigration, /branch\.organization_id = p_organization_id/);
+  assert.match(branchRoleMigration, /branch\.church_id = p_church_id/);
+  assert.match(branchRoleMigration, /branch_role\.church_id = p_church_id/);
+  assert.match(branchRoleMigration, /branch_role\.role_code = 'branch_admin'/);
+  assert.match(branchRoleMigration, /IF p_role_code = 'branch_admin'/);
+  assert.match(branchRoleMigration, /branch_membership\.is_approved IS TRUE/);
+  assert.match(branchRoleMigration, /branch_membership\.profile_status_snapshot = 'active'/);
+  assert.match(branchRoleMigration, /INSERT INTO private\.organization_audit_log/);
+  assert.match(branchRoleMigration, /branch_church_id,\s+actor_user_id/);
+  assert.match(branchRoleMigration, /GRANT EXECUTE ON FUNCTION public\.manage_my_branch_role_assignment/);
+  assert.doesNotMatch(branchRoleMigration, /UPDATE public\.profiles|UPDATE public\.church_financial_user_roles/);
+});
+
+test('P3.1-D PostgreSQL fixture proves Owner scope, Administrator branch delegation and branch isolation', () => {
+  for (const scenario of [
+    '$admin_wrong_branch_denied$',
+    '$admin_cannot_grant_branch_admin$',
+    '$admin_delegated_branch_lifecycle$',
+    '$branch_admin_without_org_role_denied$',
+    '$ordinary_member_branch_denied$',
+    '$owner_branch_role_lifecycle$'
+  ]) assert.ok(runtime.includes(scenario), 'missing P3.1-D runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230110000_p31_branch_role_lifecycle\.sql/);
+  assert.match(runtime, /v_branch_audit_count <> 7/);
 });
