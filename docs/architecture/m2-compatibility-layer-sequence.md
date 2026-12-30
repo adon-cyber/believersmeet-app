@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: M2.4-A through M2.4-D2 candidate migrations and read-only acceptance scripts are committed on `work/m2-organization-branch-foundation-20261229`. No M2.3/M2.4 SQL has been applied to Staging or Production; M2.4-E onward remains pending.
+Status: The combined M2.3 through M2.4-D2 candidate migration sequence and all six stage-specific acceptance scripts passed in disposable PostgreSQL 17 on 30 December 2026. M2.4-E1/E2/E3 and M2.4-F1/F2A/F2B/F2C candidate slices also passed their separate feature-level CI checks. M2.4-G UI/API compatibility and full Staging release preflight remain pending. No M2.3/M2.4 SQL has been applied to Staging or Production.
 
 ## Goal
 
@@ -157,6 +157,8 @@ An after-write subscription trigger synchronizes the legacy \`churches.subscript
 
 ## M2.4-E — Preserve branch-specific financial and pastoral cleanup
 
+Implementation status: M2.4-E1 (Finance), E2 (Pastoral Care) and E3 (preserve explicit branch access) are committed candidate migrations. Their static security contracts and the two-branch Finance/Pastoral Care PostgreSQL 17 runtime passed in separate CI workflows on M2 branch head `61755c456f4c503119bd6c705e3c97bdd4f7abe6`. These feature fixtures are not yet part of one combined M2.3-E runtime chain, and no E migration has been applied to Staging or Production.
+
 ### Financial roles
 
 The current trigger `accounting_revoke_financial_roles_on_eligibility_change` revokes a user's financial roles when `profiles.church_id` changes. That is incompatible with explicit multi-branch memberships.
@@ -183,6 +185,8 @@ Preserve:
 Organization Owner, Administrator, Auditor or Finance Viewer must not gain pastoral-care note access through organization membership.
 
 ## M2.4-F — Feature-by-feature branch authorization helpers
+
+Implementation status: M2.4-F1 (Groups/Attendance), F2A (Events/Volunteers), F2B (branch-selected event creation/drafts) and F2C (branch-scoped banner storage) are committed candidate migrations. Their separate PostgreSQL 17/static CI workflows passed on M2 branch head `61755c456f4c503119bd6c705e3c97bdd4f7abe6`. A combined M2.3-F migration-chain runtime and real Staging/browser acceptance are still required before multi-branch operations are enabled.
 
 M2.4 should update helpers in small, testable groups, not one global rewrite.
 
@@ -224,7 +228,10 @@ The public event directory must preserve the current exclusion of invite-only ev
 
 ## Release gates
 
-- Do not apply M2.3 before M2.4-A and M2.4-D make new-church approval and subscription insertion compatible.
-- Do not enable multi-branch operations until the relevant M2.4-F helper group is deployed and passes cross-branch tests.
-- Complete the 146-entry Staging migration-source manifest before any migration replay.
+- M2.3 through M2.4-D2 passed together in disposable PostgreSQL 17, with a checkpoint after each migration stage. Apply them only as one reviewed, ordered Staging release sequence; do not apply M2.3 alone.
+- M2.4-E/F feature slices passed their individual PostgreSQL/static workflows, but the full migration chain including E/F and real cross-branch Staging/browser acceptance remain required before enabling multi-branch operations.
+- Complete the M2.4-G UI/API compatibility audit: preserve single-branch UI, explicit branch membership, active-branch data scoping and platform Super Admin isolation.
+- Preserve the 146-entry Staging migration-source manifest and complete the migration replay preflight before any Staging migration application.
 - Keep Production untouched throughout the Staging/Preview acceptance cycle.
+
+The successful M2.3-D2 integrated run is recorded at https://github.com/adon-cyber/believersmeet-app/actions/runs/52800477951. All eight M2 workflows passed on branch head `61755c456f4c503119bd6c705e3c97bdd4f7abe6`.
