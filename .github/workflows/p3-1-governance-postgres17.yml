@@ -34,8 +34,8 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Check P3.1-A static security contracts
-        run: node --test tests/p3-1-organization-governance-read-model.static.test.cjs
+      - name: Check P3.1 governance and invitation static contracts
+        run: node --test tests/p3-1-organization-governance-read-model.static.test.cjs tests/member-invitation-otp.static.test.cjs tests/member-signup-join-code-persistence.static.test.cjs
 
       - name: Exercise governance directory and access boundaries in PostgreSQL 17
         env:
