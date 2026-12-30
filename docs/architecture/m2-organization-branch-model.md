@@ -116,6 +116,27 @@ The workflow applies M2.3, M2.4-A, M2.4-B, M2.4-C, M2.4-D1 and M2.4-D2 in depend
 
 All eight M2 workflows passed on the same branch head. This includes the integrated M2.3-D2 run and separate disposable-database/static checks for M2.4-E1/E2/E3, Groups/Attendance, Events/Volunteers and branch-selected event drafts/banner storage. E/F have not yet been combined with M2.3-D2 in one full migration-chain runtime. No live migration, deployment or browser acceptance was performed.
 
+## M2.4-G compatibility audit — 30 December 2026
+
+The following single-branch navigation compatibility fixes are committed on the stacked P3 branches and have passing PostgreSQL 17/static checks:
+
+- P3.1 Governance and Governance History options return only when at least two approved branches exist.
+- P3.2 Collaboration options return no workspace for a one-branch organization, where no partner branch can exist.
+- P3.3 Network Intelligence options hide the new navigation for a one-branch organization. The underlying role-authorized aggregate RPC remains independently callable; the single-branch cohort-suppression tests continue to cover that behavior.
+- The existing single-branch church dashboard and legacy church-specific navigation remain unchanged. No change was made to profiles.church_id or to branch-membership grants.
+
+Verified checks:
+- P3.1 Governance PostgreSQL 17 push and PR runs [52802122870](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802122870) and [52802133832](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802133832) passed on branch head bfd8443ba38890b0a65a561f8871d004b0a65a561.
+- P3.2 Collaboration PostgreSQL 17 push and PR runs [52801870928](https://github.com/adon-cyber/believersmeet-app/actions/runs/52801870928) and [52801881546](https://github.com/adon-cyber/believersmeet-app/actions/runs/52801881546) passed on branch head f166d5a45197b604f01fff69cf7020cfa3006dcd.
+- P3.3 Network Intelligence PostgreSQL 17 push and PR runs [52802337290](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802337290) and [52802346150](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802346150) passed on branch head a9dd4565dcb312b8a53920e0cd7cfaf043e83dd9.
+- P3.3-C Reports stack, including the copied P3.1/P3.2/P3.3 navigation gates, passed push and PR runs [52802523820](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802523820) and [52802532725](https://github.com/adon-cyber/believersmeet-app/actions/runs/52802532725) on branch head 2c38a6041d803d0e55f711476847644f806bd544.
+
+Outstanding M2.4-G work:
+- There is no shared active-branch selector/context provider in the workspace shell. Governance selects an organization; Collaboration chooses a host branch for collaboration actions; Network Intelligence selects an organization. These controls do not establish one global active branch context for other admin pages.
+- Do not implement branch switching by changing profiles.church_id or by treating Organization Owner/Administrator status as branch membership.
+- Design a shared, server-authorized branch-context/options contract that returns only explicit active branch memberships and eligible branch-role scope; then migrate branch-specific workspaces incrementally and test that stale/revoked selections fail closed.
+- Browser acceptance is still required to prove existing branch workspaces read and write only the selected/authorized branch. No M2/P3 migration or deployment has been applied to Staging or Production.
+
 ## M2.4 candidate status — December 29, 2026
 
 - M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
@@ -125,7 +146,7 @@ All eight M2 workflows passed on the same branch head. This includes the integra
 - M2.4-D2 adds billing-contact/Owner authorization, organization-scoped billing overview/interval/checkout endpoints, compatibility wrappers for the existing RPC names, audited billing-contact transfer, and shared legacy subscription-status display synchronization.
 - The six M2.3-D2 read-only acceptance scripts have now passed stage-by-stage in the combined disposable PostgreSQL 17 workflow linked above.
 - M2.4-E1/E2/E3 and M2.4-F1/F2A/F2B/F2C candidate migrations are committed, and their corresponding feature-level CI checks passed separately. They still require integrated release sequencing and real Staging cross-branch acceptance before multi-branch operations are enabled.
-- M2.4-G UI/API compatibility and browser acceptance remain pending. In particular, confirm the single-branch experience remains unchanged, branch context never grants membership, and existing admin workspaces always read/write only their authorized branch.
+- M2.4-G is partially validated: P3.1 Governance/Governance History, P3.2 Collaboration and P3.3 Network Intelligence navigation options now require at least two approved branches. Their PostgreSQL 17/static tests passed on the latest stacked P3.1/P3.2/P3.3/Reports candidate branches. A shared active-branch selector/context is not implemented; existing feature workspaces still rely on legacy profiles.church_id unless their own feature-specific branch RPC is used. Full M2.4-G browser acceptance and migration-wide branch-context integration remain open.
 - The selected branch still uses the Preview integration base. Preserve the exact 146-entry Staging migration-source manifest and complete the migration replay preflight before any Staging application.
 
 
