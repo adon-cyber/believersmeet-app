@@ -254,16 +254,33 @@ SELECT pg_temp.assert_true(
             pg_catalog.bool_or(
                 branch_entry.value->>'branch_name' = 'North Branch'
                 AND (branch_entry.value->>'can_host')::boolean
+                AND (branch_entry.value->>'can_respond')::boolean
             )
             AND pg_catalog.bool_or(
                 branch_entry.value->>'branch_name' = 'East Branch'
                 AND NOT (branch_entry.value->>'can_host')::boolean
+                AND NOT (branch_entry.value->>'can_respond')::boolean
             )
         FROM pg_catalog.jsonb_array_elements(
             public.list_my_branch_collaboration_options()->0->'branches'
         ) AS branch_entry(value)
     ),
     'collaboration options distinguish host-eligible branches from other branches'
+);
+
+-- Organization Owner can oversee all approved branches but does not receive
+-- branch-response authority without explicit branch membership and a branch role.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+SELECT pg_temp.assert_true(
+    (
+        SELECT
+            pg_catalog.bool_and((branch_entry.value->>'can_host')::boolean)
+            AND pg_catalog.bool_and(NOT (branch_entry.value->>'can_respond')::boolean)
+        FROM pg_catalog.jsonb_array_elements(
+            public.list_my_branch_collaboration_options()->0->'branches'
+        ) AS branch_entry(value)
+    ),
+    'Organization Owner oversight does not imply partner branch response authority'
 );
 
 -- Branch A administrator creates a joint initiative for Branches B and C.
