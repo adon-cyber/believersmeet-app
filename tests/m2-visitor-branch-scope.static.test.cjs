@@ -12,7 +12,6 @@ const visitorHtml = read('visitors.html');
 const runtime = read('tests/m2-visitor-branch-scope.runtime.sql');
 const reportingMigration = read('supabase/migrations/20261230140000_m2_visitor_branch_reporting.sql');
 const reportingUi = read('js/p1-reporting.js');
-const reportingUi = read('js/p1-reporting.js');
 
 test('Visitor Branch Admin authorization is exact-branch and excludes platform admins', () => {
   assert.match(migration, /private\.m2_finance_user_has_branch_role\(\s*auth\.uid\(\),\s*p_church_id,\s*'branch_admin'\s*\)/);
