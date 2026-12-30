@@ -212,6 +212,8 @@ test('P3.1-E Auditor history page uses only audit RPCs and never renders private
   assert.doesNotMatch(page, /INSERT INTO|UPDATE public\.|DELETE FROM/i);
   assert.match(navigation, /client\.rpc\('list_my_organization_audit_options'\)/);
   assert.match(navigation, /canAccessOrganizationGovernanceAudit/);
+  assert.match(navigation, /const canAccessOrganizationGovernanceAudit = profile\?\.__bmCanAccessOrganizationGovernanceAudit === true/);
+  assert.match(navigation, /profile\.__bmCanAccessOrganizationGovernanceAudit = canAccessOrganizationGovernanceAudit/);
   assert.match(navigation, /href: 'governance-audit\.html'/);
   const inlineScripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.equal(inlineScripts.length, 1, 'expected one inline audit-history script');
