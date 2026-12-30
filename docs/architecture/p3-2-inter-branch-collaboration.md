@@ -44,6 +44,34 @@ A host branch can invite between one and nineteen partner branches. A partner br
 - Static security contract: \`tests/p3-2-inter-branch-collaboration.static.test.cjs\`
 - CI workflow: \`.github/workflows/p3-2-inter-branch-collaboration-postgres17.yml\`
 
+## P3.2-B — responsive Branch Collaboration workspace
+
+The first UI candidate is now implemented in:
+
+- `branch-collaborations.html`
+- `js/branch-collaborations.js`
+- `js/workspace-nav.js` (server-backed navigation gate)
+
+The page uses the shared BelieversMeet workspace shell and exposes only the five P3.2 RPCs. It does not query collaboration tables or branch membership tables directly.
+
+The new `public.list_my_branch_collaboration_options()` RPC returns organizations where the caller can coordinate at least one approved branch. It includes approved branch names and two separate server-evaluated booleans:
+
+- `can_host`: the caller may propose or close collaboration from that exact branch.
+- `can_respond`: the caller is an active, approved member with an active branch role in that exact branch and may accept/decline an invitation there.
+
+This separation is deliberate. Organization Owner oversight can cover all approved branches without silently giving an Owner the right to accept a partner invitation for a branch that has not responded through its own leadership.
+
+The page currently supports:
+
+- Select an authorized organization and host branch.
+- Create a proposal with category, title, summary, optional schedule, and 1–19 partner branches.
+- Review proposals visible to the caller's authorized participating branches.
+- Accept or decline a pending partner invitation only for a branch where the caller has `can_respond`.
+- Cancel a pending/active proposal or complete an active proposal from a branch where the caller has `can_host`, with a required reason.
+- Filter the proposal list by status and see each branch's response.
+
+Navigation is hidden unless the new options RPC returns at least one eligible organization; errors fail closed. P3.2-B is still a candidate and requires its additional static/PostgreSQL CI run plus browser acceptance after Preview becomes available.
+
 ## Release gates and next slices
 
 P3.2-A is backend foundation only. Before calling the feature user-ready:
