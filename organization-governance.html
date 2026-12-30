@@ -31,6 +31,7 @@
         .bm-gov-action.primary { border-color:#1d4ed8; color:white; background:#1d4ed8; }
         .bm-gov-action.danger { border-color:#fecaca; color:#b91c1c; background:#fff; }
         .bm-gov-action:disabled { opacity:.5; cursor:not-allowed; }
+        .bm-gov-invite-link { width:100%; border:1px solid #cbd5e1; border-radius:.75rem; background:#f8fafc; padding:.75rem; font-size:.78rem; color:#334155; }
         @media (max-width: 640px) { .bm-gov-table-wrap { overflow-x:auto; } }
     </style>
 </head>
@@ -90,6 +91,24 @@
             </div>
 
             <div id="gov-feedback" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm font-semibold" role="status" aria-live="polite"></div>
+
+            <section id="gov-invitations-card" class="bm-gov-card mb-6 p-5">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="bm-gov-label">Membership onboarding</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Member invitations</h2>
+                        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Create a one-time link and share it with the invited person. The link is shown only once and is not sent by email automatically.</p>
+                    </div>
+                    <button id="gov-invite-open" type="button" class="bm-gov-action primary" hidden>
+                        <i class="fa-solid fa-user-plus mr-1" aria-hidden="true"></i> Invite a member
+                    </button>
+                </div>
+                <div id="gov-invitations-list" class="space-y-2">
+                    <p class="text-sm text-slate-500">Select an organization to review invitations.</p>
+                </div>
+                <p class="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">An organization invitation creates organization membership only. A branch invitation creates membership for that branch only. Neither invitation grants leadership or financial permissions.</p>
+            </section>
+
             <div id="gov-summary" class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
 
             <section class="bm-gov-card mb-6 p-5">
@@ -132,6 +151,66 @@
                     This directory displays organization membership and explicit branch assignments. It does not expose financial transactions, donor details, confidential Pastoral Care notes or private messages.
                 </div>
             </section>
+
+            <dialog id="gov-invite-dialog" class="bm-gov-dialog" aria-labelledby="gov-invite-dialog-title">
+                <form id="gov-invite-form" class="p-6">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-gov-label">Membership onboarding</p>
+                            <h2 id="gov-invite-dialog-title" class="mt-1 text-xl font-extrabold text-slate-950">Invite a member</h2>
+                            <p class="mt-1 text-sm leading-5 text-slate-600">The invited person must verify the same email address before the one-time link can be accepted.</p>
+                        </div>
+                        <button type="button" data-gov-close="invite" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-email">Email address</label>
+                    <input id="gov-invite-email" type="email" maxlength="254" required autocomplete="email" placeholder="person@example.com">
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-scope">Membership scope</label>
+                    <select id="gov-invite-scope" class="bm-gov-select" required></select>
+                    <div id="gov-invite-branch-field" class="mt-4 hidden">
+                        <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-branch">Approved branch</label>
+                        <select id="gov-invite-branch" class="bm-gov-select"></select>
+                    </div>
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-expiry">Invitation expires after</label>
+                    <select id="gov-invite-expiry" class="bm-gov-select" required>
+                        <option value="24">24 hours</option>
+                        <option value="72">3 days</option>
+                        <option value="168" selected>7 days</option>
+                        <option value="720">30 days</option>
+                    </select>
+                    <p class="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900">The link can be accepted only by an account with a verified email matching this address. No organization or branch leadership role is assigned automatically.</p>
+                    <p id="gov-invite-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+                    <div id="gov-invite-created" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                        <p class="text-sm font-extrabold text-emerald-900">Invitation link created</p>
+                        <p class="mt-1 text-xs leading-5 text-emerald-800">Copy this link now and share it with the invited person. For security, the token will not appear again in the invitation list.</p>
+                        <input id="gov-invite-link" class="bm-gov-invite-link mt-3" type="text" readonly aria-label="Invitation link">
+                        <button id="gov-invite-copy" type="button" class="bm-gov-action primary mt-3"><i class="fa-regular fa-copy mr-1" aria-hidden="true"></i> Copy invitation link</button>
+                    </div>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-gov-close="invite" class="bm-gov-button">Close</button>
+                        <button id="gov-invite-submit" type="submit" class="bm-gov-action primary">Create invitation link</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="gov-invite-revoke-dialog" class="bm-gov-dialog" aria-labelledby="gov-invite-revoke-title">
+                <form id="gov-invite-revoke-form" class="p-6">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-gov-label">Invitation security</p>
+                            <h2 id="gov-invite-revoke-title" class="mt-1 text-xl font-extrabold text-slate-950">Revoke invitation</h2>
+                            <p id="gov-invite-revoke-target" class="mt-1 text-sm text-slate-600"></p>
+                        </div>
+                        <button type="button" data-gov-close="invite-revoke" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-revoke-reason">Reason (required)</label>
+                    <textarea id="gov-invite-revoke-reason" minlength="10" maxlength="500" required placeholder="Explain why this invitation should be revoked (10–500 characters)."></textarea>
+                    <p id="gov-invite-revoke-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-gov-close="invite-revoke" class="bm-gov-button">Cancel</button>
+                        <button id="gov-invite-revoke-submit" type="submit" class="bm-gov-action danger">Confirm revocation</button>
+                    </div>
+                </form>
+            </dialog>
 
             <dialog id="gov-role-dialog" class="bm-gov-dialog" aria-labelledby="gov-role-dialog-title">
                 <form id="gov-role-form" class="p-6">
@@ -193,7 +272,8 @@
             selectedOption: null,
             currentUserId: null,
             directory: null,
-            roleDialogTarget: null
+            roleDialogTarget: null,
+            invitationToRevoke: null
         };
 
         function escapeHtml(value) {
@@ -410,6 +490,11 @@
             );
             const isOwner = actorOrganizationRoles().includes('owner');
             el('gov-owner-transfer-open').hidden = !(isOwner && ownerCandidates.length > 0);
+            const canInvite = isOwner || (
+                actorOrganizationRoles().includes('administrator') &&
+                branches.some((branch) => branch.branch_status === 'approved' && actorCanManageBranch(branch.church_id))
+            );
+            el('gov-invite-open').hidden = !canInvite;
             el('gov-summary').innerHTML = [
                 summaryCard('Organization', organization.name || 'Organization', 'fa-building', 'Organization-level workspace'),
                 summaryCard('Branches', String(branches.length), 'fa-code-branch', 'Explicit branch identities'),
@@ -441,6 +526,7 @@
                     throw new Error('The organization directory could not be loaded.');
                 }
                 renderDirectory(data);
+                await loadInvitations();
                 return true;
             } catch (error) {
                 console.error('[organization-governance] directory request failed:', error);
@@ -506,6 +592,242 @@
             el('gov-owner-error').classList.add('hidden');
             el('gov-owner-submit').disabled = candidates.length === 0;
             if (candidates.length) el('gov-owner-dialog').showModal();
+        }
+
+        function canManageInvitationScope(scope, churchId = null) {
+            const roles = actorOrganizationRoles();
+            if (scope === 'organization') return roles.includes('owner');
+            if (scope === 'branch') return roles.includes('owner') ||
+                (roles.includes('administrator') && actorCanManageBranch(churchId));
+            return false;
+        }
+
+        function availableInvitationBranches() {
+            return (state.directory?.branches || []).filter((branch) =>
+                branch.branch_status === 'approved' && actorCanManageBranch(branch.church_id)
+            );
+        }
+
+        function configureInvitationScope() {
+            const roles = actorOrganizationRoles();
+            const scopeSelect = el('gov-invite-scope');
+            const branches = availableInvitationBranches();
+            const isOwner = roles.includes('owner');
+            const options = [];
+            if (isOwner) options.push('<option value="organization">Whole organization (no branch access)</option>');
+            if (branches.length) options.push('<option value="branch">One approved branch only</option>');
+            scopeSelect.innerHTML = options.join('');
+            if (!options.length) {
+                el('gov-invite-branch-field').classList.add('hidden');
+                el('gov-invite-submit').disabled = true;
+                return false;
+            }
+            scopeSelect.value = 'branch';
+            el('gov-invite-submit').disabled = false;
+            updateInvitationBranchField();
+            return true;
+        }
+
+        function updateInvitationBranchField() {
+            const scope = el('gov-invite-scope').value;
+            const branchField = el('gov-invite-branch-field');
+            const branchSelect = el('gov-invite-branch');
+            if (scope !== 'branch') {
+                branchField.classList.add('hidden');
+                branchSelect.required = false;
+                branchSelect.innerHTML = '';
+                return;
+            }
+            const branches = availableInvitationBranches();
+            branchSelect.innerHTML = branches.map((branch) =>
+                '<option value="' + escapeHtml(branch.church_id) + '">' +
+                escapeHtml(branch.name || 'Approved branch') +
+                (branch.is_primary === true ? ' · Primary' : '') +
+                '</option>'
+            ).join('');
+            branchSelect.required = true;
+            branchField.classList.toggle('hidden', branches.length === 0);
+        }
+
+        function openInvitationDialog() {
+            if (!configureInvitationScope()) {
+                showFeedback('There is no approved organization or branch scope available for invitations under your current permissions.', 'error');
+                return;
+            }
+            el('gov-invite-form').reset();
+            el('gov-invite-error').textContent = '';
+            el('gov-invite-error').classList.add('hidden');
+            el('gov-invite-created').classList.add('hidden');
+            el('gov-invite-link').value = '';
+            el('gov-invite-submit').disabled = false;
+            el('gov-invite-submit').textContent = 'Create invitation link';
+            configureInvitationScope();
+            el('gov-invite-dialog').showModal();
+        }
+
+        async function loadInvitations() {
+            if (!state.selectedOrganizationId) return;
+            const list = el('gov-invitations-list');
+            list.innerHTML = '<p class="text-sm text-slate-500">Loading invitations…</p>';
+            try {
+                const { data, error } = await state.client.rpc('list_my_organization_member_invitations', {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_limit: 50
+                });
+                if (error) throw error;
+                renderInvitations(Array.isArray(data) ? data : []);
+            } catch (error) {
+                console.error('[organization-governance] invitation list failed:', error);
+                list.innerHTML = '<p class="text-sm text-slate-500">Invitation history could not be loaded. Your existing membership and role permissions are unchanged.</p>';
+            }
+        }
+
+        function formatInvitationDate(value) {
+            if (!value) return '—';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '—';
+            return new Intl.DateTimeFormat('en-UG', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Africa/Kampala'
+            }).format(date) + ' EAT';
+        }
+
+        function renderInvitations(invitations) {
+            const list = el('gov-invitations-list');
+            if (!invitations.length) {
+                list.innerHTML = '<p class="text-sm text-slate-500">No invitations have been created for this organization yet.</p>';
+                return;
+            }
+            list.innerHTML = invitations.map((invitation) => {
+                const isPending = invitation.status === 'pending';
+                const scopeLabel = invitation.scope === 'organization'
+                    ? 'Whole organization'
+                    : (invitation.branch_name || 'Specific branch');
+                return '<article class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">' +
+                    '<div class="min-w-0">' +
+                    '<div class="flex flex-wrap items-center gap-2"><p class="font-bold text-slate-900">' + escapeHtml(invitation.invitee_email) + '</p>' +
+                    badge(invitation.status, invitation.status === 'pending' ? 'good' : invitation.status === 'accepted' ? 'good' : 'warn') +
+                    '<span class="text-xs text-slate-500">' + escapeHtml(scopeLabel) + '</span></div>' +
+                    '<p class="mt-1 text-xs text-slate-500">Created ' + escapeHtml(formatInvitationDate(invitation.created_at)) +
+                    ' · Expires ' + escapeHtml(formatInvitationDate(invitation.expires_at)) +
+                    (invitation.inviter_name ? ' · By ' + escapeHtml(invitation.inviter_name) : '') + '</p>' +
+                    '</div>' +
+                    (isPending
+                        ? '<button type="button" class="bm-gov-action danger shrink-0" data-gov-invitation-revoke="' + escapeHtml(invitation.invitation_id) +
+                            '" data-invitee-email="' + escapeHtml(invitation.invitee_email) + '">Revoke invitation</button>'
+                        : '') +
+                    '</article>';
+            }).join('');
+        }
+
+        async function submitCreateInvitation(event) {
+            event.preventDefault();
+            const email = el('gov-invite-email').value.trim().toLowerCase();
+            const scope = el('gov-invite-scope').value;
+            const churchId = scope === 'branch' ? el('gov-invite-branch').value : null;
+            const expiresInHours = Number(el('gov-invite-expiry').value);
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+                el('gov-invite-error').textContent = 'Enter a valid email address.';
+                el('gov-invite-error').classList.remove('hidden');
+                return;
+            }
+            if (!canManageInvitationScope(scope, churchId)) {
+                el('gov-invite-error').textContent = 'Your current organization or branch permissions do not allow this invitation scope.';
+                el('gov-invite-error').classList.remove('hidden');
+                return;
+            }
+            if (scope === 'branch' && !churchId) {
+                el('gov-invite-error').textContent = 'Choose an approved branch for this invitation.';
+                el('gov-invite-error').classList.remove('hidden');
+                return;
+            }
+
+            const submit = el('gov-invite-submit');
+            submit.disabled = true;
+            submit.textContent = 'Creating link…';
+            el('gov-invite-error').classList.add('hidden');
+            try {
+                const { data, error } = await state.client.rpc('create_my_organization_member_invitation', {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_invitee_email: email,
+                    p_church_id: churchId,
+                    p_expires_in_hours: expiresInHours
+                });
+                if (error) throw error;
+                if (!data?.invitation_token) throw new Error('The secure invitation link could not be created.');
+                const inviteUrl = new URL('join-church.html', window.location.origin);
+                inviteUrl.searchParams.set('invite', data.invitation_token);
+                el('gov-invite-link').value = inviteUrl.toString();
+                el('gov-invite-created').classList.remove('hidden');
+                submit.textContent = 'Create another invitation';
+                showFeedback('The invitation link has been created. Copy it and share it with the invited person.');
+                await loadInvitations();
+            } catch (error) {
+                console.error('[organization-governance] invitation creation failed:', error);
+                el('gov-invite-error').textContent = 'We could not create that invitation. Check the email, selected scope and your current permissions, then try again.';
+                el('gov-invite-error').classList.remove('hidden');
+                submit.disabled = false;
+                submit.textContent = 'Create invitation link';
+            } finally {
+                if (!el('gov-invite-error').classList.contains('hidden')) {
+                    submit.disabled = false;
+                }
+            }
+        }
+
+        async function copyInvitationLink() {
+            const link = el('gov-invite-link').value;
+            if (!link) return;
+            try {
+                await navigator.clipboard.writeText(link);
+                showFeedback('Invitation link copied. Share it only with the person it was created for.');
+            } catch (error) {
+                el('gov-invite-link').focus();
+                el('gov-invite-link').select();
+                showFeedback('Automatic copy was not available. The link is selected so you can copy it manually.', 'error');
+            }
+        }
+
+        function openRevokeInvitation(invitationId, email) {
+            state.invitationToRevoke = invitationId;
+            el('gov-invite-revoke-target').textContent = email || 'Selected member invitation';
+            el('gov-invite-revoke-reason').value = '';
+            el('gov-invite-revoke-error').textContent = '';
+            el('gov-invite-revoke-error').classList.add('hidden');
+            el('gov-invite-revoke-dialog').showModal();
+        }
+
+        async function submitRevokeInvitation(event) {
+            event.preventDefault();
+            const reason = el('gov-invite-revoke-reason').value.trim();
+            if (!state.invitationToRevoke || reason.length < 10 || reason.length > 500) {
+                el('gov-invite-revoke-error').textContent = 'Enter a reason between 10 and 500 characters.';
+                el('gov-invite-revoke-error').classList.remove('hidden');
+                return;
+            }
+            if (!window.confirm('Revoke this pending invitation? The link will no longer be accepted.')) return;
+            const submit = el('gov-invite-revoke-submit');
+            submit.disabled = true;
+            submit.textContent = 'Revoking…';
+            try {
+                const { error } = await state.client.rpc('revoke_my_organization_member_invitation', {
+                    p_invitation_id: state.invitationToRevoke,
+                    p_reason: reason
+                });
+                if (error) throw error;
+                el('gov-invite-revoke-dialog').close();
+                state.invitationToRevoke = null;
+                await loadInvitations();
+                showFeedback('The pending invitation has been revoked.');
+            } catch (error) {
+                console.error('[organization-governance] invitation revocation failed:', error);
+                el('gov-invite-revoke-error').textContent = 'We could not revoke this invitation. Check that it is still pending and that you have permission for its scope.';
+                el('gov-invite-revoke-error').classList.remove('hidden');
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Confirm revocation';
+            }
         }
 
         async function submitRoleChange(event) {
@@ -629,6 +951,23 @@
         }
 
         function bindGovernanceActions() {
+            el('gov-invite-open').addEventListener('click', openInvitationDialog);
+            el('gov-invite-scope').addEventListener('change', updateInvitationBranchField);
+            el('gov-invite-form').addEventListener('submit', submitCreateInvitation);
+            el('gov-invite-copy').addEventListener('click', copyInvitationLink);
+            el('gov-invitations-list').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-gov-invitation-revoke]');
+                if (!button) return;
+                openRevokeInvitation(button.dataset.govInvitationRevoke, button.dataset.inviteeEmail);
+            });
+            el('gov-invite-revoke-form').addEventListener('submit', submitRevokeInvitation);
+            document.querySelectorAll('[data-gov-close="invite"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-invite-dialog').close());
+            });
+            document.querySelectorAll('[data-gov-close="invite-revoke"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-invite-revoke-dialog').close());
+            });
+
             el('gov-members').addEventListener('click', (event) => {
                 const button = event.target.closest('[data-gov-role-open]');
                 if (!button) return;
