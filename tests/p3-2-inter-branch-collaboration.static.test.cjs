@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const migration = fs.readFileSync(
@@ -12,6 +13,10 @@ const fixture = fs.readFileSync(
   path.join(root, 'tests/p3_2_inter_branch_collaboration.postgres.sql'),
   'utf8'
 );
+const uiPage = fs.readFileSync(path.join(root, 'branch-collaborations.html'), 'utf8');
+const uiScript = fs.readFileSync(path.join(root, 'js/branch-collaborations.js'), 'utf8');
+const navigation = fs.readFileSync(path.join(root, 'js/workspace-nav.js'), 'utf8');
+
 
 function functionBody(name) {
   const start = migration.indexOf('CREATE OR REPLACE FUNCTION ' + name + '(');
@@ -104,6 +109,44 @@ test('collaboration projection returns only bounded coordination metadata', () =
   assert.match(list, /'summary', collaboration\.summary/);
   assert.match(list, /'participants'/);
   assert.doesNotMatch(list, /email|phone|donation|journal|pastoral|case_note/i);
+});
+
+
+test('P3.2 workspace JavaScript parses without browser evaluation', () => {
+  assert.doesNotThrow(() => new vm.Script(uiScript, { filename: 'branch-collaborations.js' }));
+});
+
+test('P3.2 workspace uses the shared BelieversMeet shell and responsive controls', () => {
+  assert.match(uiPage, /js\/workspace-nav\.js/);
+  assert.match(uiPage, /js\/branch-collaborations\.js/);
+  assert.match(uiPage, /id="collab-organization"/);
+  assert.match(uiPage, /id="collab-create-form"/);
+  assert.match(uiPage, /id="collab-partner-branches"/);
+  assert.match(uiPage, /id="collab-list"/);
+  assert.match(uiPage, /meta name="viewport"/);
+});
+
+test('P3.2 client uses secured RPCs only and never reads collaboration tables directly', () => {
+  for (const rpc of [
+    'list_my_branch_collaboration_options',
+    'list_my_branch_collaborations',
+    'create_my_branch_collaboration',
+    'respond_to_my_branch_collaboration',
+    'finish_my_branch_collaboration'
+  ]) {
+    assert.ok(uiScript.includes(rpc), 'expected client call to ' + rpc);
+  }
+  assert.doesNotMatch(uiScript, /\.from\s*\(/);
+  assert.match(uiScript, /branch\?\.can_host === true/);
+  assert.match(uiScript, /branch\?\.can_respond === true/);
+  assert.match(uiScript, /p_partner_church_ids: partnerIds/);
+});
+
+test('P3.2 shared navigation fails closed unless the server returns collaboration options', () => {
+  assert.match(navigation, /list_my_branch_collaboration_options/);
+  assert.match(navigation, /canAccessBranchCollaborations/);
+  assert.match(navigation, /canAccessBranchCollaborations = false/);
+  assert.match(navigation, /branch-collaborations\.html/);
 });
 
 test('fixture covers branch isolation, role denial, lifecycle, RLS and audit', () => {
