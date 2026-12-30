@@ -80,7 +80,12 @@ test('the governance workspace uses secured directory and role RPCs without dire
   assert.match(page, /list_my_organization_governance_options/);
   assert.match(page, /get_my_organization_governance_directory/);
   assert.match(page, /manage_my_organization_role_assignment/);
+  assert.match(page, /manage_my_branch_role_assignment/);
   assert.match(page, /transfer_my_organization_ownership/);
+  assert.match(page, /data-gov-role-scope/);
+  assert.match(page, /data-church-id/);
+  assert.match(page, /actorCanManageBranch/);
+  assert.match(page, /branchRoleActions/);
   assert.match(page, /escapeHtml\(value\)/);
   assert.match(page, /Governance &amp; Delegation/);
   assert.match(page, /gov-role-reason/);
