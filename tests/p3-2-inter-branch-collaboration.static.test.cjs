@@ -66,6 +66,8 @@ test('collaboration options are permission-filtered and distinguish host branche
   assert.match(body, /'organization_name'/);
   assert.match(body, /'branches'/);
   assert.match(body, /'can_host'/);
+  assert.match(body, /'can_respond'/);
+  assert.match(body, /private\.can_respond_to_branch_collaboration/);
   assert.match(body, /branch\.branch_status = 'approved'/);
 });
 
