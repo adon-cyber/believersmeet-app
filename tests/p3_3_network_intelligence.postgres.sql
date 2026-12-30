@@ -102,6 +102,42 @@ CREATE TABLE public.group_members (
     PRIMARY KEY (group_id, user_id)
 );
 
+CREATE TABLE public.events (
+    id uuid PRIMARY KEY,
+    church_id uuid NOT NULL,
+    event_date timestamptz NOT NULL
+);
+
+CREATE TABLE public.event_ticket_orders (
+    id uuid PRIMARY KEY,
+    event_id uuid NOT NULL,
+    payment_status text NOT NULL,
+    ticket_status text NOT NULL,
+    ticket_issued_at timestamptz
+);
+
+CREATE TABLE public.event_registrations (
+    id uuid PRIMARY KEY,
+    event_id uuid NOT NULL,
+    profile_id uuid NOT NULL,
+    is_free boolean,
+    event_ticket_order_id uuid
+);
+
+CREATE TABLE public.programmes (
+    id uuid PRIMARY KEY,
+    church_id uuid NOT NULL,
+    programme_date timestamptz,
+    created_at timestamptz NOT NULL
+);
+
+CREATE TABLE public.rsvps (
+    id uuid PRIMARY KEY,
+    programme_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    status text
+);
+
 CREATE TABLE private.church_attendance_sessions (
     id uuid PRIMARY KEY,
     church_id uuid NOT NULL,
@@ -297,6 +333,125 @@ SELECT
     'approved'
 FROM pg_catalog.generate_series(1, 5) AS series(member_no);
 
+-- Events across two approved branches: three past and three upcoming.
+INSERT INTO public.events (id, church_id, event_date) VALUES
+('80000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() - interval '5 days'),
+('80000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() - interval '12 days'),
+('80000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() - interval '20 days'),
+('80000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() + interval '10 days'),
+('80000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() + interval '20 days'),
+('80000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() + interval '30 days'),
+('80000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000103', pg_catalog.statement_timestamp() + interval '8 days');
+
+-- Paid registrations are represented only by completed and issued ticket orders.
+INSERT INTO public.event_ticket_orders (
+    id, event_id, payment_status, ticket_status, ticket_issued_at
+)
+SELECT
+    ('81000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    '80000000-0000-0000-0000-000000000002',
+    'COMPLETED',
+    'ISSUED',
+    pg_catalog.statement_timestamp() - interval '10 days'
+FROM pg_catalog.generate_series(5, 8) AS series(member_no);
+
+INSERT INTO public.event_ticket_orders (
+    id, event_id, payment_status, ticket_status, ticket_issued_at
+)
+VALUES
+('81000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000001', 'PENDING', 'NOT_ISSUED', NULL),
+('81000000-0000-0000-0000-000000000014', '80000000-0000-0000-0000-000000000001', 'REVERSED', 'REVOKED', NULL),
+('81000000-0000-0000-0000-000000000015', '80000000-0000-0000-0000-000000000006', 'PENDING', 'NOT_ISSUED', NULL);
+
+-- Confirmed free registrations and valid issued paid registrations.
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+SELECT
+    ('82000000-0000-0000-0000-' || pg_catalog.lpad((1000 + member_no)::text, 12, '0'))::uuid,
+    '80000000-0000-0000-0000-000000000001',
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    true,
+    NULL
+FROM pg_catalog.generate_series(1, 4) AS series(member_no);
+
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+SELECT
+    ('82000000-0000-0000-0000-' || pg_catalog.lpad((2000 + member_no)::text, 12, '0'))::uuid,
+    '80000000-0000-0000-0000-000000000002',
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    false,
+    ('81000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid
+FROM pg_catalog.generate_series(5, 8) AS series(member_no);
+
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+SELECT
+    ('82000000-0000-0000-0000-' || pg_catalog.lpad((3000 + member_no)::text, 12, '0'))::uuid,
+    '80000000-0000-0000-0000-000000000003',
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    true,
+    NULL
+FROM pg_catalog.generate_series(9, 12) AS series(member_no);
+
+-- Invalid paid rows and an Organization Owner without branch membership must
+-- not be counted as confirmed eligible member registrations.
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+VALUES
+('82000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000013', false, '81000000-0000-0000-0000-000000000013'),
+('82000000-0000-0000-0000-000000000014', '80000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000014', false, '81000000-0000-0000-0000-000000000014'),
+('82000000-0000-0000-0000-000000000015', '80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', true, NULL);
+
+-- Ten eligible member registrations in the upcoming window. A pending paid
+-- order for an additional member must not be counted.
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+SELECT
+    ('82000000-0000-0000-0000-' || pg_catalog.lpad((4000 + member_no)::text, 12, '0'))::uuid,
+    CASE WHEN member_no <= 5
+         THEN '80000000-0000-0000-0000-000000000004'::uuid
+         ELSE '80000000-0000-0000-0000-000000000005'::uuid END,
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    true,
+    NULL
+FROM pg_catalog.generate_series(1, 10) AS series(member_no);
+
+INSERT INTO public.event_registrations (id, event_id, profile_id, is_free, event_ticket_order_id)
+VALUES (
+    '82000000-0000-0000-0000-000000000016',
+    '80000000-0000-0000-0000-000000000006',
+    'a0000000-0000-0000-0000-000000000011',
+    false,
+    '81000000-0000-0000-0000-000000000015'
+);
+
+-- Programme records include dated future items, one undated recurring item,
+-- a past item and a small-organization programme.
+INSERT INTO public.programmes (id, church_id, programme_date, created_at) VALUES
+('83000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() + interval '7 days', pg_catalog.statement_timestamp() - interval '1 day'),
+('83000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() + interval '14 days', pg_catalog.statement_timestamp() - interval '2 days'),
+('83000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000101', NULL, pg_catalog.statement_timestamp() - interval '3 days'),
+('83000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() - interval '20 days', pg_catalog.statement_timestamp() - interval '2 months'),
+('83000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000103', pg_catalog.statement_timestamp() + interval '9 days', pg_catalog.statement_timestamp() - interval '1 day');
+
+INSERT INTO public.rsvps (id, programme_id, user_id, status)
+SELECT
+    ('84000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    CASE WHEN member_no <= 6
+         THEN '83000000-0000-0000-0000-000000000001'::uuid
+         ELSE '83000000-0000-0000-0000-000000000002'::uuid END,
+    ('a0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    'attending'
+FROM pg_catalog.generate_series(1, 12) AS series(member_no);
+
+INSERT INTO public.rsvps (id, programme_id, user_id, status) VALUES
+('84000000-0000-0000-0000-000000000013', '83000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000013', 'declined'),
+('84000000-0000-0000-0000-000000000014', '83000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'attending');
+
+INSERT INTO public.rsvps (id, programme_id, user_id, status)
+SELECT
+    ('84000000-0000-0000-0000-' || pg_catalog.lpad((100 + member_no)::text, 12, '0'))::uuid,
+    '83000000-0000-0000-0000-000000000005',
+    ('b0000000-0000-0000-0000-' || pg_catalog.lpad(member_no::text, 12, '0'))::uuid,
+    'attending'
+FROM pg_catalog.generate_series(1, 5) AS series(member_no);
+
 INSERT INTO private.church_attendance_sessions (id, church_id, starts_at, status) VALUES
 ('50000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() - interval '1 month', 'closed'),
 ('50000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() - interval '2 months', 'closed');
@@ -320,6 +475,7 @@ SELECT
 FROM pg_catalog.generate_series(13, 21) AS series(member_no);
 
 \ir ../supabase/migrations/20261230150000_p33_network_intelligence_foundation.sql
+\ir ../supabase/migrations/20261230160000_p33_event_programme_intelligence.sql
 
 CREATE OR REPLACE FUNCTION pg_temp.assert_true(p_ok boolean, p_message text)
 RETURNS void LANGUAGE plpgsql AS $function$
@@ -485,4 +641,114 @@ SELECT pg_temp.expect_denied(
     $sql$SELECT public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000001')$sql$
 );
 
-SELECT 'P3.3 PostgreSQL 17 privacy-preserving intelligence acceptance passed' AS result;
+
+-- P3.3-B: event and programme aggregates use confirmed/issued member activity,
+-- respect exact branch membership and suppress small people/activity cohorts.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+SELECT public.get_my_organization_activity_intelligence(
+    '20000000-0000-0000-0000-000000000001',
+    6
+) AS activity \gset owner_
+
+SELECT pg_temp.assert_true(
+    (:'owner_activity'::jsonb->'events'->>'events_past_90d')::integer = 3
+    AND (:'owner_activity'::jsonb->'events'->>'member_registrants_past_90d') = '10–19'
+    AND (:'owner_activity'::jsonb->'events'->>'events_upcoming_90d')::integer = 3
+    AND (:'owner_activity'::jsonb->'events'->>'member_registrants_upcoming_90d') = '10–19',
+    'event metrics include three past/upcoming events and bucket only confirmed eligible registrants'
+);
+
+SELECT pg_temp.assert_true(
+    (:'owner_activity'::jsonb->'programmes'->>'upcoming_programmes')::integer = 3
+    AND (:'owner_activity'::jsonb->'programmes'->>'programme_rsvp_participants') = '10–19',
+    'programme metrics include three future or recurring programmes and distinct attending RSVPs'
+);
+
+SELECT pg_temp.assert_true(
+    EXISTS (
+        SELECT 1
+          FROM pg_catalog.jsonb_array_elements(:'owner_activity'::jsonb->'event_trend') AS month_row(value)
+         WHERE value->>'month' = pg_catalog.to_char(pg_catalog.date_trunc('month', pg_catalog.statement_timestamp()), 'YYYY-MM')
+           AND (value->>'events_scheduled')::integer = 3
+           AND (value->>'member_registrants') = '10–19'
+           AND (value->>'events_suppressed')::boolean IS FALSE
+           AND (value->>'registrants_suppressed')::boolean IS FALSE
+    ),
+    'monthly event trend reports only aggregate event volume and bucketed confirmed member registrations'
+);
+
+SELECT pg_temp.assert_true(
+    EXISTS (
+        SELECT 1
+          FROM pg_catalog.jsonb_array_elements(:'owner_activity'::jsonb->'programme_trend') AS month_row(value)
+         WHERE value->>'month' = pg_catalog.to_char(pg_catalog.date_trunc('month', pg_catalog.statement_timestamp()), 'YYYY-MM')
+           AND (value->>'programmes_published')::integer = 3
+           AND (value->>'suppressed')::boolean IS FALSE
+    ),
+    'monthly programme trend counts published programmes and suppresses low activity months'
+);
+
+SELECT pg_temp.assert_true(
+    position('owner@example.test' IN :'owner_activity') = 0
+    AND position('Member 1' IN :'owner_activity') = 0
+    AND position('Joint Event' IN :'owner_activity') = 0
+    AND position('Confidential Programme' IN :'owner_activity') = 0
+    AND position('30000000-0000-0000-0000-000000000101' IN :'owner_activity') = 0
+    AND position('event_id' IN :'owner_activity') = 0
+    AND position('programme_id' IN :'owner_activity') = 0
+    AND position('amount' IN :'owner_activity') = 0
+    AND position('currency' IN :'owner_activity') = 0,
+    'event and programme aggregate output exposes no identities, titles or payment data'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', false);
+SELECT pg_temp.assert_true(
+    (public.get_my_organization_activity_intelligence('20000000-0000-0000-0000-000000000001')->'events'->>'events_past_90d')::integer = 3,
+    'Organization Auditor can read event and programme aggregates'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
+SELECT pg_temp.assert_true(
+    (public.get_my_organization_activity_intelligence('20000000-0000-0000-0000-000000000001')->'programmes'->>'upcoming_programmes')::integer = 3,
+    'Organization Administrator can read event and programme aggregates'
+);
+
+SELECT pg_temp.expect_denied(
+    '10000000-0000-0000-0000-000000000004',
+    $sql$SELECT public.get_my_organization_activity_intelligence('20000000-0000-0000-0000-000000000001')$sql$
+);
+SELECT pg_temp.expect_denied(
+    '10000000-0000-0000-0000-000000000005',
+    $sql$SELECT public.get_my_organization_activity_intelligence('20000000-0000-0000-0000-000000000001')$sql$
+);
+SELECT pg_temp.expect_denied(
+    '10000000-0000-0000-0000-000000000006',
+    $sql$SELECT public.get_my_organization_activity_intelligence('20000000-0000-0000-0000-000000000001')$sql$
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000007', false);
+SELECT (public.get_my_organization_activity_intelligence(
+    '20000000-0000-0000-0000-000000000002'
+)->'programmes') AS programmes \gset small_
+
+SELECT pg_temp.assert_true(
+    (:'small_programmes'::jsonb->'upcoming_programmes') = 'null'::jsonb
+    AND (:'small_programmes'::jsonb->>'upcoming_programmes_suppressed')::boolean IS TRUE
+    AND (:'small_programmes'::jsonb->'programme_rsvp_participants') = 'null'::jsonb
+    AND (:'small_programmes'::jsonb->>'programme_rsvp_participants_suppressed')::boolean IS TRUE,
+    'small organization programme counts and RSVP cohorts are suppressed'
+);
+
+SELECT pg_temp.expect_denied(
+    '20000000-0000-0000-0000-000000000007',
+    $sql$SELECT public.get_my_organization_activity_intelligence('20000000-0000-0000-0000-000000000001')$sql$
+);
+
+SELECT pg_temp.assert_true(
+    pg_catalog.has_function_privilege('authenticated', 'public.get_my_organization_activity_intelligence(uuid,integer)', 'EXECUTE')
+    AND NOT pg_catalog.has_function_privilege('anon', 'public.get_my_organization_activity_intelligence(uuid,integer)', 'EXECUTE')
+    AND NOT pg_catalog.has_function_privilege('authenticated', 'private.organization_intelligence_cohort_band(bigint)', 'EXECUTE'),
+    'P3.3-B endpoint and private cohort helper grants remain restricted'
+);
+
+SELECT 'P3.3-A/B PostgreSQL 17 privacy-preserving intelligence acceptance passed' AS result;
