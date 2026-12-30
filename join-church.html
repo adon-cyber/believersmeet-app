@@ -575,6 +575,9 @@
             memberVerifyCodeInput.value = '';
             memberVerifyStatus.textContent = '';
             memberVerifyStatus.className = 'text-sm text-slate-600';
+            memberVerifyButton.textContent = activeInvitationToken
+                ? 'Verify email and accept invitation'
+                : 'Verify email and join church';
             form.classList.add('hidden');
             memberEmailVerificationPanel.classList.remove('hidden');
             pageDescription.textContent = activeInvitationToken
@@ -688,7 +691,9 @@
                 memberVerifyStatus.className = 'text-sm text-rose-700';
             } finally {
                 memberVerifyButton.disabled = false;
-                memberVerifyButton.textContent = 'Verify email and join church';
+                memberVerifyButton.textContent = activeInvitationToken
+                    ? 'Verify email and accept invitation'
+                    : 'Verify email and join church';
             }
         });
 
