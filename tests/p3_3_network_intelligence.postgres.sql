@@ -367,21 +367,21 @@ SELECT pg_temp.assert_true(
 SELECT public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000001', 6) AS intelligence \gset owner_
 
 SELECT pg_temp.assert_true(
-    (:'owner_intelligence'::jsonb->'overview'->>'active_members')::integer = 21
+    (:'owner_intelligence'::jsonb->'overview'->>'active_members') = '20–29'
     AND (:'owner_intelligence'::jsonb->'overview'->>'approved_branches')::integer = 2,
     'organization-level active member and approved branch totals are correct'
 );
 
 SELECT pg_temp.assert_true(
     (:'owner_intelligence'::jsonb->'overview'->>'groups')::integer = 3
-    AND (:'owner_intelligence'::jsonb->'overview'->>'group_participants')::integer = 21,
+    AND (:'owner_intelligence'::jsonb->'overview'->>'group_participants') = '20–29',
     'group totals include only approved participants from eligible branches'
 );
 
 SELECT pg_temp.assert_true(
-    (:'owner_intelligence'::jsonb->'overview'->>'attendance_participants_90d')::integer = 12
+    (:'owner_intelligence'::jsonb->'overview'->>'attendance_participants_90d') = '10–19'
     AND (:'owner_intelligence'::jsonb->'overview'->>'attendance_sessions_90d')::integer = 2
-    AND (:'owner_intelligence'::jsonb->'overview'->>'attendance_mark_share_percent')::numeric = 57.1,
+    AND (:'owner_intelligence'::jsonb->'overview'->>'attendance_mark_share_percent')::numeric = 55,
     'attendance metrics use closed sessions and eligible members only'
 );
 
@@ -390,7 +390,7 @@ SELECT pg_temp.assert_true(
         SELECT 1
           FROM pg_catalog.jsonb_array_elements(:'owner_intelligence'::jsonb->'membership_trend') AS month_row(value)
          WHERE value->>'month' = pg_catalog.to_char(pg_catalog.date_trunc('month', pg_catalog.statement_timestamp()) - interval '1 month', 'YYYY-MM')
-           AND (value->>'new_members')::integer = 12
+           AND (value->>'new_members') = '10–19'
            AND (value->>'suppressed')::boolean IS FALSE
     )
     AND EXISTS (
@@ -408,7 +408,7 @@ SELECT pg_temp.assert_true(
         SELECT 1
           FROM pg_catalog.jsonb_array_elements(:'owner_intelligence'::jsonb->'attendance_trend') AS month_row(value)
          WHERE value->>'month' = pg_catalog.to_char(pg_catalog.date_trunc('month', pg_catalog.statement_timestamp()) - interval '1 month', 'YYYY-MM')
-           AND (value->>'participants')::integer = 12
+           AND (value->>'participants') = '10–19'
            AND (value->>'suppressed')::boolean IS FALSE
     )
     AND EXISTS (
