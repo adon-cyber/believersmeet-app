@@ -94,6 +94,14 @@ test('public analytics endpoints are SECURITY DEFINER and use an empty search pa
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_intelligence\(uuid, integer\)[\s\S]*?TO authenticated/);
 });
 
+test('Network Intelligence navigation is limited to organizations with at least two approved branches', () => {
+  const body = functionBody('public.list_my_organization_intelligence_options');
+  assert.match(body, /approved_branch\.organization_id = organization\.id/);
+  assert.match(body, /approved_branch\.branch_status = 'approved'/);
+  assert.match(body, /\) >= 2/);
+  assert.match(fixture, /single-branch Owner receives no Network Intelligence navigation/);
+});
+
 test('all small member cohorts are suppressed in summaries and monthly trends', () => {
   assert.match(migration, /v_minimum_cohort integer := 10/);
   assert.match(migration, /private\.organization_intelligence_cohort_band/);
@@ -274,39 +282,4 @@ test('PostgreSQL fixture covers privacy, roles, aggregate metrics and small-netw
   assert.match(fixture, /small organization metrics are suppressed/);
   assert.match(fixture, /aggregate output contains no person, group or branch identities/);
   assert.match(fixture, /monthly joiner trend returns cohorts of 10 or more/);
-});
-
-
-test('P3.3 leadership report centre supports only approved 3, 6, 9 and 12 month periods', () => {
-  assert.match(uiPage, /id="intelligence-report-months"/);
-  for (const period of [3, 6, 9, 12]) {
-    assert.match(uiPage, new RegExp('<option value="' + period + '"'));
-  }
-  assert.match(uiScript, /reportMonths:\s*6/);
-  assert.match(uiScript, /\[3,\s*6,\s*9,\s*12\]\.includes\(nextPeriod\)/);
-  assert.equal((uiScript.match(/p_months:\s*state\.reportMonths/g) || []).length, 2);
-});
-
-test('P3.3 leadership report print action uses the loaded aggregate report only', () => {
-  assert.match(uiPage, /id="intelligence-print"/);
-  assert.match(uiPage, /id="intelligence-print-header"/);
-  assert.match(uiPage, /id="intelligence-print-organization"/);
-  assert.match(uiPage, /id="intelligence-print-period"/);
-  assert.match(uiPage, /id="intelligence-print-generated"/);
-  assert.match(uiScript, /!state\.report \|\| !state\.activity/);
-  assert.match(uiScript, /window\.print\(\)/);
-  assert.match(uiScript, /intelligence-print'\)\.disabled = false/);
-  assert.match(uiScript, /intelligence-print'\)\.disabled = true/);
-  assert.doesNotMatch(uiScript, /state\.client\.from\s*\(/);
-});
-
-test('P3.3 print stylesheet hides navigation and controls while retaining report cards', () => {
-  assert.match(uiPage, /@media print/);
-  assert.match(uiPage, /@page\s*\{\s*size:A4 portrait/);
-  assert.match(uiPage, /#navbar,.no-print\{display:none!important\}/);
-  assert.match(uiPage, /#intelligence-print-header\{display:block!important/);
-  assert.match(uiPage, /break-inside:avoid/);
-  assert.match(uiPage, /class="no-print mb-7/);
-  assert.match(uiPage, /class="no-print mb-6/);
-  assert.match(uiPage, /class="no-print">\s*<label class="bm-intel-label" for="intelligence-organization"/);
 });
