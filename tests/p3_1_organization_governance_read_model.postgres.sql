@@ -378,6 +378,71 @@ BEGIN
 END;
 $blocked_profile_denied$;
 
+-- The options RPC derives all selectable organizations from auth.uid().
+-- It must never return another organization or expose people to non-governance roles.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $owner_options$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 1
+       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000001'
+       OR v_options::text LIKE '%Other Organization%' THEN
+        RAISE EXCEPTION 'P3.1-A: Owner received an invalid organization selector list.';
+    END IF;
+END;
+$owner_options$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $admin_options$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 1
+       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000001' THEN
+        RAISE EXCEPTION 'P3.1-A: Administrator did not receive only their governed organization.';
+    END IF;
+END;
+$admin_options$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+DO $auditor_options_denied$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-A: Auditor received a people-management organization selector.';
+    END IF;
+END;
+$auditor_options_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+DO $finance_viewer_options_denied$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-A: Finance Viewer received a people-management organization selector.';
+    END IF;
+END;
+$finance_viewer_options_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000008', false);
+DO $blocked_options_denied$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-A: blocked account received an organization selector.';
+    END IF;
+END;
+$blocked_options_denied$;
+
 RESET ROLE;
 
 SELECT 'P3.1-A organization governance read-model tests passed.' AS result;
