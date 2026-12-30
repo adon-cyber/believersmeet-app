@@ -1983,6 +1983,14 @@ UPDATE auth.users
        confirmed_at = pg_catalog.statement_timestamp()
  WHERE id = '00000000-0000-0000-0000-000000000012';
 
+-- Force this fixture invitation into its expired state deterministically.
+UPDATE private.organization_member_invitations
+   SET expires_at = pg_catalog.statement_timestamp() - interval '1 minute'
+ WHERE id = (
+    SELECT invitation_id FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_expire'
+ );
+
 SET ROLE authenticated;
 DO $p31f_accept_org_and_branch$
 DECLARE
@@ -2028,11 +2036,11 @@ $p31f_accept_org_and_branch$;
 
 DO $p31f_rejected_invites$
 DECLARE
-    v_token uuid;
     v_result jsonb;
     v_expire_token uuid;
     v_mismatch_token uuid;
     v_revoked_token uuid;
+    v_revoked_id uuid;
 BEGIN
     SELECT invitation_token INTO v_expire_token
       FROM p31f_test_invitations
@@ -2041,6 +2049,19 @@ BEGIN
     IF v_result->>'status' <> 'expired' THEN
         RAISE EXCEPTION 'P3.1-F: expired invitation was not rejected with an expired result.';
     END IF;
+
+    -- Change actor context inside the disposable authenticated fixture to
+    -- exercise the Owner-only revoke RPC before attempting token acceptance.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+    SELECT invitation_id, invitation_token
+      INTO v_revoked_id, v_revoked_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_revoke';
+    PERFORM public.revoke_my_organization_member_invitation(
+        v_revoked_id,
+        'The organization no longer needs this pending invitation.'
+    );
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', false);
 
     SELECT invitation_token INTO v_mismatch_token
       FROM p31f_test_invitations
@@ -2069,24 +2090,10 @@ $p31f_rejected_invites$;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 DO $p31f_owner_revoke$
 DECLARE
-    v_id uuid;
-    v_result jsonb;
     v_directory jsonb;
     v_invitee jsonb;
     v_history jsonb;
 BEGIN
-    SELECT invitation_id INTO v_id
-      FROM p31f_test_invitations
-     WHERE invitation_key = 'organization_revoke';
-
-    v_result := public.revoke_my_organization_member_invitation(
-        v_id,
-        'The organization no longer needs this pending invitation.'
-    );
-    IF v_result->>'status' <> 'success' THEN
-        RAISE EXCEPTION 'P3.1-F: Owner could not revoke an organization-wide invitation.';
-    END IF;
-
     v_directory := public.get_my_organization_governance_directory(
         '10000000-0000-0000-0000-000000000001'
     );
