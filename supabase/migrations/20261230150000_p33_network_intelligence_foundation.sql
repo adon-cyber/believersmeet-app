@@ -67,14 +67,6 @@ AS $function$
                AND actor.status = 'active'
                AND COALESCE(actor.is_blocked, false) IS FALSE
                AND organization.status = 'active'
-               -- Organization-wide Network Intelligence is a multi-branch
-               -- workspace. Single-branch churches retain their existing UI.
-               AND (
-                   SELECT pg_catalog.count(*)
-                   FROM public.church_organization_branches AS approved_branch
-                   WHERE approved_branch.organization_id = p_organization_id
-                     AND approved_branch.branch_status = 'approved'
-               ) >= 2
                AND membership.membership_status = 'active'
                AND membership.profile_status_snapshot = 'active'
                AND membership.profile_is_blocked_snapshot IS FALSE
@@ -191,6 +183,14 @@ AS $function$
     )
     FROM public.church_organizations AS organization
     WHERE organization.status = 'active'
+      -- Keep the new Network Intelligence navigation off single-branch
+      -- organizations without changing their existing church dashboards.
+      AND (
+          SELECT pg_catalog.count(*)
+          FROM public.church_organization_branches AS approved_branch
+          WHERE approved_branch.organization_id = organization.id
+            AND approved_branch.branch_status = 'approved'
+      ) >= 2
       AND private.can_view_organization_intelligence(organization.id);
 $function$;
 
