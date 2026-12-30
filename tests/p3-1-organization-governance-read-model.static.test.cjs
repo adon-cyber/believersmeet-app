@@ -8,6 +8,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const migration = read('supabase/migrations/20261230090000_p31_organization_governance_read_model.sql');
 const roleMigration = read('supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql');
 const branchRoleMigration = read('supabase/migrations/20261230110000_p31_branch_role_lifecycle.sql');
+const auditMigration = read('supabase/migrations/20261230120000_p31_governance_audit_read_model.sql');
 const runtime = read('tests/p3_1_organization_governance_read_model.postgres.sql');
 const design = read('docs/architecture/p3-1-organization-governance-and-delegation.md');
 
@@ -177,4 +178,57 @@ test('P3.1-D PostgreSQL fixture proves Owner scope, Administrator branch delegat
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-D runtime scenario: ' + scenario);
   assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230110000_p31_branch_role_lifecycle\.sql/);
   assert.match(runtime, /v_branch_audit_count <> 7/);
+});
+
+
+test('P3.1-E audit history permissions separate audit visibility from reason visibility', () => {
+  assert.match(auditMigration, /CREATE OR REPLACE FUNCTION public\.list_my_organization_audit_options\(\)/);
+  assert.match(auditMigration, /CREATE OR REPLACE FUNCTION public\.get_my_organization_governance_audit\(/);
+  assert.match(auditMigration, /v_actor_id uuid := auth\.uid\(\)/);
+  assert.match(auditMigration, /SECURITY DEFINER/);
+  assert.match(auditMigration, /SET search_path = ''/);
+  assert.match(auditMigration, /role_assignment\.role_code IN \('owner', 'administrator', 'auditor'\)/);
+  assert.match(auditMigration, /role_assignment\.role_code IN \('owner', 'administrator'\)/);
+  assert.match(auditMigration, /WHEN v_can_read_reason/);
+  assert.match(auditMigration, /audit\.action LIKE 'organization_role_%'/);
+  assert.match(auditMigration, /audit\.action = 'organization_owner_transferred'/);
+  assert.match(auditMigration, /audit\.action LIKE 'branch_role_%'/);
+  assert.match(auditMigration, /p_limit > 100/);
+  assert.match(auditMigration, /p_before_id/);
+  assert.match(auditMigration, /REVOKE ALL ON FUNCTION public\.get_my_organization_governance_audit/);
+  assert.match(auditMigration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_governance_audit/);
+  assert.doesNotMatch(auditMigration, /'email'|pastoral_care|donations|church_payments|church_invoices/);
+});
+
+test('P3.1-E Auditor history page uses only audit RPCs and never renders private reasons', () => {
+  const page = read('governance-audit.html');
+  const navigation = read('js/workspace-nav.js');
+  assert.match(page, /list_my_organization_audit_options/);
+  assert.match(page, /get_my_organization_governance_audit/);
+  assert.match(page, /state\.canViewReasons && item\.reason/);
+  assert.match(page, /Load more activity/);
+  assert.match(page, /Africa\/Kampala/);
+  assert.doesNotMatch(page, /\.from\(['"]/);
+  assert.doesNotMatch(page, /INSERT INTO|UPDATE public\.|DELETE FROM/i);
+  assert.match(navigation, /client\.rpc\('list_my_organization_audit_options'\)/);
+  assert.match(navigation, /canAccessOrganizationGovernanceAudit/);
+  assert.match(navigation, /href: 'governance-audit\.html'/);
+  const inlineScripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(inlineScripts.length, 1, 'expected one inline audit-history script');
+  assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1]), 'audit-history script must parse');
+});
+
+test('P3.1-E runtime fixtures cover role redaction, cursor pagination and access denial', () => {
+  for (const scenario of [
+    '$owner_audit_history$',
+    '$auditor_audit_history$',
+    '$finance_viewer_audit_denied$',
+    '$ordinary_member_audit_denied$',
+    '$blocked_audit_denied$',
+    '$stale_audit_denied$',
+    '$other_organization_audit_denied$',
+    '$branch_admin_audit_denied$'
+  ]) assert.ok(runtime.includes(scenario), 'missing P3.1-E runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230120000_p31_governance_audit_read_model\.sql/);
+  assert.match(runtime, /jsonb_array_length\(v_second->'items'\) <> 3/);
 });
