@@ -835,7 +835,7 @@ BEGIN
     END IF;
 
     WITH eligible_organizations AS (
-        SELECT organization.id, organization.name
+        SELECT organization.id AS organization_id, organization.name
           FROM public.church_organizations AS organization
          WHERE organization.status = 'active'
            AND EXISTS (
