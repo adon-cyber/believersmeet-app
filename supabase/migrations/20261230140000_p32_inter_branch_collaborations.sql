@@ -857,6 +857,9 @@ BEGIN
                     'branch_name', church.name,
                     'can_host', private.can_manage_branch_collaboration(
                         branch.organization_id, branch.church_id
+                    ),
+                    'can_respond', private.can_respond_to_branch_collaboration(
+                        branch.organization_id, branch.church_id
                     )
                 )
                 ORDER BY church.name, branch.church_id
