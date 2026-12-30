@@ -56,7 +56,7 @@ test('Events UI calls the protected RPC and handles already-used tickets', () =>
   assert.match(eventsHtml, /Do not admit this ticket a second time/);
 });
 
-test('event check-in scanner reads QR codes and preserves legacy barcode compatibility and submits them to the same secure verifier', () => {
+test('event check-in scanner reads QR codes, preserves legacy barcode compatibility, and submits them to the same secure verifier', () => {
   assert.match(eventsHtml, /html5-qrcode@2\.3\.9\/html5-qrcode\.min\.js/);
   assert.match(eventsHtml, /id="event-checkin-scan-start"/);
   assert.match(eventsHtml, /id="event-checkin-scan-stop"/);
