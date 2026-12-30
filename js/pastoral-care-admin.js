@@ -140,7 +140,7 @@
                 ' class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600">' +
                 '<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-slate-900">' +
                 escapeHtml(person.full_name || 'Unnamed Pastor') +
-                '</span><span class="mt-0.5 block text-xs text-slate-500">Pastor · Active church account</span></span>' +
+                '</span><span class="mt-0.5 block text-xs text-slate-500">Pastor · Active branch account</span></span>' +
                 (checked ? '<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Assigned</span>' : '') +
                 '</label>';
         }).join('');

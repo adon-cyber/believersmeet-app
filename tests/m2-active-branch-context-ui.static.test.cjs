@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -25,7 +26,7 @@ test('shared workspace shell uses server-authorized branch options and revalidat
   assert.match(workspaceNav, /bm:active-branch-changed/);
   assert.match(workspaceNav, /window\.location\.reload\(\)/);
   assert.match(workspaceNav, /navigationChurchId = branchContext \? branchContext\.getSelectedBranchId\(\) :/);
-  assert.doesNotMatch(workspaceNav, /\}, \{ once: true \}\);/);
+  assert.match(workspaceNav, /select\.addEventListener\('change', async \(\) => \{[\s\S]*?host\.removeAttribute\('aria-busy'\);\s*\}\);/);
 });
 
 test('selector is opt-in and remains hidden on unsupported or single-context pages', () => {
@@ -65,6 +66,17 @@ test('Pastoral Care authorizes and reads routes against the selected branch', ()
   assert.match(pastoral, /get_pastoral_care_routes'[\s\S]*?p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /state\.branchContext && state\.churchId !== profile\.church_id/);
   assert.match(pastoral, /state\.branchScopeMode = 'legacy-primary'/);
+});
+
+test('all shared branch-context consumer scripts compile without syntax errors', () => {
+  for (const [name, source] of [
+    ['workspace-nav.js', workspaceNav],
+    ['accounting.js', accounting],
+    ['attendance.js', attendance],
+    ['pastoral-care-admin.js', pastoral]
+  ]) {
+    assert.doesNotThrow(() => new vm.Script(source, { filename: name }), name + ' must parse.');
+  }
 });
 
 test('branch context options never create membership or update the legacy profile pointer', () => {
