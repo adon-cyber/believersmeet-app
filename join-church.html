@@ -1017,31 +1017,51 @@ form.addEventListener('submit', async event => {
                 const client = await waitForSupabase();
                 if (!client) throw new Error('BelieversMeet could not connect. Please refresh the page.');
 
-                // Recover the one-time church code when the member reloads this page
-                // or returns from the email verification link in the same browser.
+                const params = new URLSearchParams(window.location.search);
+                if (invalidInvitationLink) {
+                    showError('This invitation link is not valid. Ask the organization to send a new link.');
+                    submitButton.disabled = true;
+                    return;
+                }
+
+                // Recover either the original church join code or one-time invitation
+                // after a page reload or the email verification redirect.
                 const pendingJoin = readPendingMemberJoin();
                 if (pendingJoin) {
                     pendingMemberEmail = pendingJoin.email;
                     pendingMemberJoinCode = pendingJoin.joinCode;
+                    pendingMemberInvitationToken = pendingJoin.invitationToken || '';
+                    if (pendingMemberInvitationToken) activeInvitationToken = pendingMemberInvitationToken;
+
                     const { data: { session: pendingSession }, error: pendingSessionError } = await client.auth.getSession();
                     if (pendingSessionError) throw pendingSessionError;
                     if (!pendingSession) {
                         showMemberEmailVerification(pendingJoin.email, pendingJoin.joinCode);
                         return;
                     }
-                    if (String(pendingSession.user?.email || '').trim().toLowerCase() === pendingJoin.email) {
-                        const pendingProfile = await loadOwnProfile(client, pendingSession.user.id);
-                        if (pendingProfile.role === 'member' && !pendingProfile.church_id) {
-                            churchCodeInput.value = pendingJoin.joinCode;
-                            updateFormForSession(pendingSession, pendingProfile);
-                            await joinChurch(client, pendingJoin.joinCode);
-                            return;
-                        }
-                        if (pendingProfile.church_id) clearPendingMemberJoin();
+
+                    const pendingSessionEmail = String(pendingSession.user?.email || '').trim().toLowerCase();
+                    if (pendingSessionEmail !== pendingJoin.email) {
+                        showError('This browser is signed in with a different email address. Sign out locally, then reopen the invitation using the invited email.');
+                        return;
                     }
+
+                    const pendingProfile = await loadOwnProfile(client, pendingSession.user.id);
+                    if (pendingJoin.invitationToken) {
+                        updateFormForSession(pendingSession, pendingProfile);
+                        await acceptMemberInvitation(client, pendingJoin.invitationToken);
+                        return;
+                    }
+
+                    if (pendingProfile.role === 'member' && !pendingProfile.church_id) {
+                        churchCodeInput.value = pendingJoin.joinCode;
+                        updateFormForSession(pendingSession, pendingProfile);
+                        await joinChurch(client, pendingJoin.joinCode);
+                        return;
+                    }
+                    if (pendingProfile.church_id) clearPendingMemberJoin();
                 }
 
-                const params = new URLSearchParams(window.location.search);
                 const newAccountRequested = params.get('new') === '1';
                 if (newAccountRequested) {
                     const { data: { session: priorSession }, error: priorSessionError } = await client.auth.getSession();
@@ -1059,15 +1079,34 @@ form.addEventListener('submit', async event => {
                         if (sessionError) throw sessionError;
                         if (remainingSession) throw signOutError || new Error('A previous account is still signed in. Please sign out and reopen this page.');
                     }
-                    window.history.replaceState({}, document.title, 'join-church.html');
+                    const nextUrl = activeInvitationToken
+                        ? 'join-church.html?invite=' + encodeURIComponent(activeInvitationToken)
+                        : 'join-church.html';
+                    window.history.replaceState({}, document.title, nextUrl);
                     updateFormForSession(null, null);
                     return;
                 }
+
                 const { data: { session }, error: sessionError } = await client.auth.getSession();
                 if (sessionError) throw sessionError;
                 if (session) {
                     const profile = await loadOwnProfile(client, session.user.id);
                     updateFormForSession(session, profile);
+
+                    if (activeInvitationToken) {
+                        const currentEmail = String(session.user?.email || '').trim().toLowerCase();
+                        const invitedEmailFromPending = pendingJoin?.email || pendingMemberEmail;
+                        if (invitedEmailFromPending && invitedEmailFromPending !== currentEmail) {
+                            showError('This invitation belongs to a different email address. Sign out locally and open it using the invited email.');
+                            return;
+                        }
+                        showSuccess('You are signed in with a verified email. Choose Accept Invitation to join the invited organization or branch.');
+                        if (params.get('verify') === '1') {
+                            window.history.replaceState({}, document.title, 'join-church.html?invite=' + encodeURIComponent(activeInvitationToken));
+                        }
+                        return;
+                    }
+
                     if (profile.role !== 'member') {
                         showError('This page is for ordinary member accounts. Use the appropriate administrator account instead.');
                         submitButton.disabled = true;
@@ -1083,13 +1122,21 @@ form.addEventListener('submit', async event => {
                     }
                     return;
                 }
+
                 updateFormForSession(null, null);
+                if (activeInvitationToken) {
+                    pageDescription.textContent = 'Create your BelieversMeet account with the invited email address, verify the OTP, and accept this one-time invitation.';
+                    const inviteEmail = params.get('email');
+                    if (inviteEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)) {
+                        document.getElementById('email').value = inviteEmail.trim().toLowerCase();
+                    }
+                }
             } catch (error) {
                 console.error('Page initialization failed:', error);
                 showError(error.message || 'Unable to check your account status. Please refresh the page.');
                 submitButton.disabled = true;
             }
-        })();
+        }        })();
     </script>
 <script src="js/notifications.js"></script>
     <script src="js/believersmeet-ai-global.js?v=20261223-global-ai-v3"></script>
