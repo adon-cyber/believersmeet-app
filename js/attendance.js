@@ -101,7 +101,7 @@
 
         currentProfile = profile;
         const branchContext = await (window.BelieversMeetBranchContextReady || Promise.resolve(null));
-        currentChurchId = branchContext?.getSelectedBranchId?.() || profile.church_id || null;
+        currentChurchId = branchContext ? branchContext.getSelectedBranchId?.() : (profile.church_id || null);
         byId('attendance-access-badge').textContent =
             profile.role === 'church_admin' ? 'Church Admin' :
             profile.role === 'pastor' ? 'Pastoral access' :

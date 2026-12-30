@@ -22,7 +22,8 @@ test('shared workspace shell uses server-authorized branch options and revalidat
   assert.match(workspaceNav, /bmActiveBranchContext:v1:/);
   assert.match(workspaceNav, /bm:active-branch-changed/);
   assert.match(workspaceNav, /window\.location\.reload\(\)/);
-  assert.match(workspaceNav, /navigationChurchId/);
+  assert.match(workspaceNav, /navigationChurchId = branchContext \? branchContext\.getSelectedBranchId\(\) :/);
+  assert.doesNotMatch(workspaceNav, /\}, \{ once: true \}\);/);
 });
 
 test('selector is opt-in and remains hidden on unsupported or single-context pages', () => {
@@ -39,13 +40,16 @@ test('Accounting requests the selected branch and retains server permission chec
   assert.match(accounting, /has_church_financial_permission/);
   assert.match(accounting, /p_church_id:\s*state\.churchId/);
   assert.match(accounting, /requestedChurchId && state\.isSuperAdmin/);
+  assert.match(accounting, /branchContext \? selectedBranchId : \(profile\.church_id \|\| null\)/);
 });
 
 test('Attendance and Groups request the selected branch without changing profiles.church_id', () => {
   assert.match(attendance, /getSelectedBranchId/);
   assert.match(attendance, /p_church_id:\s*currentChurchId/);
+  assert.match(attendance, /branchContext \? branchContext\.getSelectedBranchId\?\.\(\) : \(profile\.church_id \|\| null\)/);
   assert.match(groups, /getSelectedBranchId/);
   assert.match(groups, /p_church_id:\s*activeGroupChurchId/);
+  assert.match(groups, /activeGroupChurchId = branchContext \? branchContext\.getSelectedBranchId\?\.\(\) : \(currentUserProfile\.church_id \|\| null\)/);
   assert.match(groups, /\.eq\('church_id',\s*activeGroupChurchId\)/);
   assert.equal((groups.match(/currentUserProfile\.church_id/g) || []).length, 1,
     'the legacy primary church ID may appear only as the one-branch fallback');
@@ -60,4 +64,5 @@ test('branch context options never create membership or update the legacy profil
   assert.match(migration, /profile_is_blocked_snapshot IS FALSE/);
   assert.match(runtime, /Organization Owner received a branch option without explicit branch membership/);
   assert.match(runtime, /revoked branch membership remained selectable/);
+  assert.match(runtime, /pending branch\/organization membership was exposed as an active context/);
 });

@@ -178,7 +178,7 @@
                 select.disabled = false;
                 host.removeAttribute('aria-busy');
             }
-        }, { once: true });
+        });
     }
 
     const safeImageUrl = value => {
@@ -668,7 +668,7 @@
                     if (profile && isActiveProfile(profile)) {
                         branchContext = await initializeBranchContext(client, user.id);
                     }
-                    const navigationChurchId = branchContext?.getSelectedBranchId() || profile?.church_id || null;
+                    const navigationChurchId = branchContext ? branchContext.getSelectedBranchId() : (profile?.church_id || null);
                     if (adminError) console.warn('Platform administrator navigation check failed:', adminError);
                     isPlatformAdmin = !adminError && adminResult === true;
 

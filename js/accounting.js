@@ -343,7 +343,7 @@
         // verified by the database before accounting data is exposed.
         state.churchId = requestedChurchId && state.isSuperAdmin
             ? requestedChurchId
-            : selectedBranchId || profile.church_id || null;
+            : (branchContext ? selectedBranchId : (profile.church_id || null));
 
         if (!state.churchId) {
             denyAccess('Your account has no church context for accounting. Contact your church administrator.');
