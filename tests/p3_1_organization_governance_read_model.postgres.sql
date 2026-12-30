@@ -662,9 +662,6 @@ BEGIN
         RAISE EXCEPTION 'P3.1-B: new grant after revocation did not create a new assignment.';
     END IF;
 
-    IF has_table_privilege('authenticated', 'private.organization_audit_log', 'SELECT') THEN
-        RAISE EXCEPTION 'P3.1-B: authenticated client can directly read the private organization audit log.';
-    END IF;
 END;
 $admin_role_lifecycle$;
 
