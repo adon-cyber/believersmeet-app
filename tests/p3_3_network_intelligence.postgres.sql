@@ -471,12 +471,12 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-0
 SELECT (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000002')->'overview') AS overview \gset small_
 
 SELECT pg_temp.assert_true(
-    small_overview->'active_members' = 'null'::jsonb
-    AND (small_overview->>'active_members_suppressed')::boolean IS TRUE
-    AND small_overview->'groups' = 'null'::jsonb
-    AND (small_overview->>'groups_suppressed')::boolean IS TRUE
-    AND small_overview->'attendance_participants_90d' = 'null'::jsonb
-    AND (small_overview->>'attendance_participants_suppressed')::boolean IS TRUE,
+    (:'small_overview'::jsonb)->'active_members' = 'null'::jsonb
+    AND ((:'small_overview'::jsonb)->>'active_members_suppressed')::boolean IS TRUE
+    AND (:'small_overview'::jsonb)->'groups' = 'null'::jsonb
+    AND ((:'small_overview'::jsonb)->>'groups_suppressed')::boolean IS TRUE
+    AND (:'small_overview'::jsonb)->'attendance_participants_90d' = 'null'::jsonb
+    AND ((:'small_overview'::jsonb)->>'attendance_participants_suppressed')::boolean IS TRUE,
     'small organization metrics are suppressed rather than revealing small cohorts'
 );
 
