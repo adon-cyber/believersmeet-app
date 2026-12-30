@@ -119,7 +119,7 @@ test('Visitor aggregate reports use the selected branch and server-authorized Br
   assert.match(reportingUi, /BelieversMeetBranchContextReady/);
   assert.match(reportingUi, /get_my_visitor_admin_branch_options/);
   assert.match(reportingUi, /get_my_visitor_followup_branch_options/);
-  assert.match(reportingUi, /p_church_id:\\s*reportChurchId/);
+  assert.match(reportingUi, /p_church_id:\s*reportChurchId/);
   assert.match(reportingUi, /record_visitor_report_export/);
   assert.match(reportingUi, /branchAwareReporting/);
   assert.doesNotThrow(() => new vm.Script(reportingUi, { filename: 'p1-reporting.js' }));
@@ -127,8 +127,8 @@ test('Visitor aggregate reports use the selected branch and server-authorized Br
 
 test('Attendance aggregate reporting follows the shared active branch', () => {
   assert.match(reportingUi, /const sharedBranchContext = await/);
-  assert.match(reportingUi, /if \\(attendanceSurface && churchId\\)/);
-  assert.match(reportingUi, /p_church_id:\\s*churchId/);
+  assert.match(reportingUi, /if \(attendanceSurface && churchId\)/);
+  assert.match(reportingUi, /p_church_id:\s*churchId/);
 });
 
 test('Visitor migration never grants direct access to private PII tables or browser execution to helpers', () => {
