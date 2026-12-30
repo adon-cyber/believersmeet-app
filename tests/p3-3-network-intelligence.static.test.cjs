@@ -248,7 +248,7 @@ test('P3.3 UI parses and calls both read-only analytics RPCs without direct tabl
 
 test('P3.3 event and programme panels explain confirmation and RSVP semantics', () => {
   assert.match(uiPage, /Events & Ministry Programmes/);
-  assert.match(uiPage, /completed and issued paid tickets/i);
+  assert.match(uiPage, /paid tickets that have been completed and issued/i);
   assert.match(uiPage, /attending.*RSVP/i);
   assert.match(uiPage, /id="intelligence-activity-overview"/);
   assert.match(uiPage, /id="intelligence-event-trend"/);
