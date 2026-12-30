@@ -4,9 +4,17 @@
 -- by P3.1-A. This is disposable test data; it does not connect to Staging.
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
 
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
+
+CREATE TABLE auth.users (
+    id uuid PRIMARY KEY,
+    email text,
+    email_confirmed_at timestamptz,
+    confirmed_at timestamptz
+);
 
 CREATE TABLE private.organization_audit_log (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -159,6 +167,7 @@ FROM PUBLIC, anon, authenticated;
 \ir ../supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql
 \ir ../supabase/migrations/20261230110000_p31_branch_role_lifecycle.sql
 \ir ../supabase/migrations/20261230120000_p31_governance_audit_read_model.sql
+\ir ../supabase/migrations/20261230130000_p31_organization_member_invitations.sql
 
 INSERT INTO public.profiles (id, username, full_name, display_name, email, status, is_blocked) VALUES
 ('00000000-0000-0000-0000-000000000001', 'owner-a', 'Owner A Full', 'Owner A', 'owner-a@example.test', 'active', false),
