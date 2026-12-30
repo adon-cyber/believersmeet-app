@@ -154,7 +154,7 @@
         }
     </style>
 </head>
-<body style="display: none; background-color: #f3f4f6 !important;" class="bm-groups-page min-h-screen flex flex-col font-sans text-slate-800 antialiased selection:bg-blue-500 selection:text-white">
+<body style="display: none; background-color: #f3f4f6 !important;" class="bm-groups-page min-h-screen flex flex-col font-sans text-slate-800 antialiased selection:bg-blue-500 selection:text-white" data-bm-active-branch-workspace="true">
 
     <!-- Navigation Header Container -->
     <div id="navbar"></div>
@@ -345,6 +345,7 @@
 
 <script>
     let currentUserProfile = null;
+    let activeGroupChurchId = null;
     let currentUser = null;
     let joinedGroupIds = new Set();
     let pendingGroupIds = new Set();
@@ -423,6 +424,8 @@
             return;
         }
         currentUserProfile = profileResult.data;
+        const branchContext = await (window.BelieversMeetBranchContextReady || Promise.resolve(null));
+        activeGroupChurchId = branchContext?.getSelectedBranchId?.() || currentUserProfile.church_id || null;
 
         if (currentUserProfile.role === 'admin' ||
             currentUserProfile.role === 'church_admin' ||
@@ -435,7 +438,7 @@
         try {
             const permissionResult = await withTimeout(
                 window.sbClient.rpc('can_manage_church_content', {
-                    p_church_id: currentUserProfile.church_id ?? null
+                    p_church_id: activeGroupChurchId ?? null
                 }),
                 'Your group-management permission check'
             );
@@ -463,7 +466,7 @@
                 .then(() => populateGroupMemberSelects())
                 .catch(error => console.error('Group assignment directory could not load:', error));
 
-            loadChurchGroups(currentUserProfile.church_id || null)
+            loadChurchGroups(activeGroupChurchId || null)
                 .catch(error => console.error('Church group management panel could not load:', error));
         } else if (canManageError) {
             console.warn('Group-management permission check failed; hiding management controls:', canManageError);
@@ -477,7 +480,7 @@
         }
 
         const { data, error } = await window.sbClient.rpc('get_church_group_members', {
-            p_church_id: currentUserProfile.church_id
+            p_church_id: activeGroupChurchId
         });
 
         if (error) {
@@ -622,7 +625,7 @@ async function leaveGroup(groupId) {
             .order('created_at', { ascending: false });
 
         if (currentUserProfile?.church_id) {
-            query.eq('church_id', currentUserProfile.church_id);
+            query.eq('church_id', activeGroupChurchId);
         } else {
             renderGroupsLoadError('Your profile is not linked to a church. Join or contact your church before viewing its groups.');
             return;
@@ -967,8 +970,8 @@ async function leaveGroup(groupId) {
         }
 
         // Load church details into form fields if available
-        if (currentUserProfile && currentUserProfile.church_id) {
-            const { data: churchData } = await window.sbClient.from('churches').select('*').eq('id', currentUserProfile.church_id).maybeSingle();
+        if (currentUserProfile && activeGroupChurchId) {
+            const { data: churchData } = await window.sbClient.from('churches').select('*').eq('id', activeGroupChurchId).maybeSingle();
             if (churchData) {
                 const nameField = document.getElementById('church-name-setting');
                 const addressField = document.getElementById('church-address-setting');
@@ -998,7 +1001,7 @@ async function leaveGroup(groupId) {
                 const { error } = await window.sbClient.from('churches').update({
                     name,
                     address
-                }).eq('id', currentUserProfile.church_id);
+                }).eq('id', activeGroupChurchId);
 
                 if (error) throw error;
                 alert("Church settings & sub-groups info saved successfully!");
@@ -1125,7 +1128,7 @@ async function leaveGroup(groupId) {
         } else {
             alert('Group removed successfully!');
             await Promise.all([
-                loadChurchGroups(currentUserProfile ? currentUserProfile.church_id : null),
+                loadChurchGroups(currentUserProfile ? activeGroupChurchId : null),
                 loadGroups()
             ]);
         }
@@ -1207,8 +1210,8 @@ async function leaveGroup(groupId) {
             alert('Group updated successfully!');
             closeEditGroupModal();
             loadGroups();
-            if (currentUserProfile && currentUserProfile.church_id) {
-                loadChurchGroups(currentUserProfile.church_id);
+            if (currentUserProfile && activeGroupChurchId) {
+                loadChurchGroups(activeGroupChurchId);
             }
         } catch (err) {
             alert('Failed to update group: ' + err.message);

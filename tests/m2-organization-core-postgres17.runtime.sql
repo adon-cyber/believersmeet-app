@@ -291,7 +291,9 @@ VALUES ('10000000-0000-4000-8000-000000000004', 'New Independent Church', 'pendi
         '20000000-0000-4000-8000-000000000005', 'UG', 'UGX');
 
 UPDATE public.profiles
-SET church_id = '10000000-0000-4000-8000-000000000004', role = 'church_admin'
+SET church_id = '10000000-0000-4000-8000-000000000004',
+    role = 'church_admin',
+    is_approved = true
 WHERE id = '20000000-0000-4000-8000-000000000005';
 
 UPDATE public.churches SET status = 'approved'

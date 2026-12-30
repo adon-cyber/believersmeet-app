@@ -336,12 +336,14 @@
         state.isSuperAdmin = !adminCheckError && isSuperAdmin === true;
 
         const requestedChurchId = new URLSearchParams(window.location.search).get('church_id');
+        const branchContext = await (window.BelieversMeetBranchContextReady || Promise.resolve(null));
+        const selectedBranchId = branchContext?.getSelectedBranchId?.() || null;
 
-        // A Super Admin may select a church context, but must still pass that
-        // church's financial permission checks below.
+        // The selected branch is a requested scope; financial permissions are
+        // verified by the database before accounting data is exposed.
         state.churchId = requestedChurchId && state.isSuperAdmin
             ? requestedChurchId
-            : profile.church_id || null;
+            : selectedBranchId || profile.church_id || null;
 
         if (!state.churchId) {
             denyAccess('Your account has no church context for accounting. Contact your church administrator.');
