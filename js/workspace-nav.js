@@ -202,6 +202,10 @@
     function buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const canAccessPastoralCare = profile?.__bmCanAccessPastoralCare === true;
         const canManagePastoralCare = profile?.__bmCanManagePastoralCare === true;
+        const canManageOrganizationGovernance = profile?.__bmCanManageOrganizationGovernance === true;
+        const canAccessOrganizationGovernanceAudit = profile?.__bmCanAccessOrganizationGovernanceAudit === true;
+        const canAccessBranchCollaborations = profile?.__bmCanAccessBranchCollaborations === true;
+        const canAccessNetworkIntelligence = profile?.__bmCanAccessNetworkIntelligence === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -272,7 +276,7 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit || canAccessBranchCollaborations || canAccessNetworkIntelligence) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
@@ -284,6 +288,18 @@
             }
             if (canManagePastoralCare) {
                 adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
+            }
+            if (canManageOrganizationGovernance) {
+                adminItems.push({ href: 'organization-governance.html', label: 'Organization Governance', icon: 'fa-building-shield' });
+            }
+            if (canAccessOrganizationGovernanceAudit) {
+                adminItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
+            }
+            if (canAccessBranchCollaborations) {
+                adminItems.push({ href: 'branch-collaborations.html', label: 'Branch Collaborations', icon: 'fa-people-arrows-left-right' });
+            }
+            if (canAccessNetworkIntelligence) {
+                adminItems.push({ href: 'organization-intelligence.html', label: 'Network Intelligence', icon: 'fa-chart-pie' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
@@ -640,6 +656,10 @@
         let canAccessAccounting = false;
         let canAccessPastoralCare = false;
         let canManagePastoralCare = false;
+        let canManageOrganizationGovernance = false;
+        let canAccessOrganizationGovernanceAudit = false;
+        let canAccessBranchCollaborations = false;
+        let canAccessNetworkIntelligence = false;
         let branchContext = null;
 
         try {
@@ -671,6 +691,65 @@
                     const navigationChurchId = branchContext ? branchContext.getSelectedBranchId() : (profile?.church_id || null);
                     if (adminError) console.warn('Platform administrator navigation check failed:', adminError);
                     isPlatformAdmin = !adminError && adminResult === true;
+
+                    // Organization Governance navigation is shown only after the
+                    // server-backed Owner/Administrator options RPC confirms access.
+                    // Missing P3.1/M2 migrations fail closed and do not affect the
+                    // existing single-church navigation.
+                    if (profile && isActiveProfile(profile) && !isPlatformAdmin) {
+                        try {
+                            const { data: organizationOptions, error: organizationOptionsError } =
+                                await client.rpc('list_my_organization_governance_options');
+                            if (organizationOptionsError) throw organizationOptionsError;
+                            canManageOrganizationGovernance =
+                                Array.isArray(organizationOptions) && organizationOptions.length > 0;
+                        } catch (organizationGovernanceError) {
+                            console.warn('Organization governance navigation check failed closed:', organizationGovernanceError);
+                            canManageOrganizationGovernance = false;
+                        }
+
+                        // Governance history is a separate permission surface:
+                        // active Owner/Admin/Auditor roles may view it, but Auditor
+                        // access does not unlock the people-management directory.
+                        try {
+                            const { data: auditOptions, error: auditOptionsError } =
+                                await client.rpc('list_my_organization_audit_options');
+                            if (auditOptionsError) throw auditOptionsError;
+                            canAccessOrganizationGovernanceAudit =
+                                Array.isArray(auditOptions) && auditOptions.length > 0;
+                        } catch (governanceAuditError) {
+                            console.warn('Governance history navigation check failed closed:', governanceAuditError);
+                            canAccessOrganizationGovernanceAudit = false;
+                        }
+
+                        // P3.2 collaboration navigation is independently gated by
+                        // the server-backed list of organizations and exact branches
+                        // where this account may propose or coordinate collaboration.
+                        try {
+                            const { data: collaborationOptions, error: collaborationOptionsError } =
+                                await client.rpc('list_my_branch_collaboration_options');
+                            if (collaborationOptionsError) throw collaborationOptionsError;
+                            canAccessBranchCollaborations =
+                                Array.isArray(collaborationOptions) && collaborationOptions.length > 0;
+                        } catch (collaborationOptionsError) {
+                            console.warn('Branch collaboration navigation check failed closed:', collaborationOptionsError);
+                            canAccessBranchCollaborations = false;
+                        }
+                        
+                        // P3.3 network intelligence is separately permission-gated
+                        // for active Organization Owners, Administrators and Auditors.
+                        try {
+                            const { data: intelligenceOptions, error: intelligenceOptionsError } =
+                                await client.rpc('list_my_organization_intelligence_options');
+                            if (intelligenceOptionsError) throw intelligenceOptionsError;
+                            canAccessNetworkIntelligence =
+                                Array.isArray(intelligenceOptions) && intelligenceOptions.length > 0;
+                        } catch (intelligenceOptionsError) {
+                            console.warn('Network intelligence navigation check failed closed:', intelligenceOptionsError);
+                            canAccessNetworkIntelligence = false;
+                        }
+                    }
+
 
                     if (navigationChurchId && isActiveProfile(profile) && !isPlatformAdmin) {
                         const [
@@ -746,6 +825,10 @@
             // authenticated profile object.
             profile.__bmCanAccessPastoralCare = canAccessPastoralCare;
             profile.__bmCanManagePastoralCare = canManagePastoralCare;
+            profile.__bmCanManageOrganizationGovernance = canManageOrganizationGovernance;
+            profile.__bmCanAccessOrganizationGovernanceAudit = canAccessOrganizationGovernanceAudit;
+            profile.__bmCanAccessBranchCollaborations = canAccessBranchCollaborations;
+            profile.__bmCanAccessNetworkIntelligence = canAccessNetworkIntelligence;
         }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }

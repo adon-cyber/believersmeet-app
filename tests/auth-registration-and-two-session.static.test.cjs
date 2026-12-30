@@ -93,7 +93,13 @@ test('Ordinary member signup requires email OTP before church membership is link
     const churchRegistration = read('register-church.html');
 
     assert.ok(memberSignup.includes('check_member_signup_request'));
-    assert.ok(memberSignup.includes('p_join_code: joinCode'));
+    assert.ok(memberSignup.includes('p_join_code: hasInvitation ? "" : joinCode'));
+    assert.ok(memberSignup.includes('invitationTokenIsValid'));
+    assert.ok(memberSignup.includes('joinCode.length > 0'));
+    assert.ok(memberSignup.includes('check_organization_member_invitation_signup'));
+    assert.ok(memberSignup.includes('p_invitation_token: invitationToken'));
+    assert.ok(memberSignup.includes('p_email: email'));
+    assert.ok(memberSignup.includes('invitationAcceptedViaEmailOtp: hasInvitation'));
     assert.ok(memberSignup.includes('check?.request_allowed'));
     assert.ok(memberSignup.includes('check.church_code_valid'));
     assert.ok(memberSignup.includes('emailVerificationRequired: true'));
@@ -101,7 +107,9 @@ test('Ordinary member signup requires email OTP before church membership is link
     assert.ok(!memberSignup.includes('email_confirm: true'));
 
     assert.ok(joinPage.includes("functions.invoke('member-signup'"));
-    assert.ok(joinPage.includes('body: { fullName, email, password, joinCode: churchCode }'));
+    assert.ok(joinPage.includes('const signupPreflightBody = {'));
+    assert.ok(joinPage.includes("joinCode: activeInvitationToken ? '' : churchCode"));
+    assert.ok(joinPage.includes('signupPreflightBody.invitationToken = activeInvitationToken'));
     assert.ok(joinPage.includes('client.auth.signUp('));
     assert.ok(joinPage.includes('client.auth.verifyOtp('));
     assert.ok(joinPage.includes("type: 'email'"));
@@ -109,6 +117,11 @@ test('Ordinary member signup requires email OTP before church membership is link
     assert.ok(joinPage.includes('member-email-verification-panel'));
     assert.ok(joinPage.includes('member-resend-button'));
     assert.ok(joinPage.includes("client.rpc('join_church_by_code'"));
+    assert.ok(joinPage.includes("client.rpc('accept_my_organization_member_invitation'"));
+    assert.ok(joinPage.includes('pendingMemberInvitationToken'));
+    assert.ok(joinPage.includes('const PENDING_MEMBER_JOIN_TTL_MS = 30 * 60 * 1000'));
+    assert.ok(joinPage.includes('await acceptMemberInvitation(client, invitationToken)'));
+    assert.ok(joinPage.indexOf('client.auth.verifyOtp(') < joinPage.indexOf('await acceptMemberInvitation(client, invitationToken)'));
     assert.ok(joinPage.includes('account_identity_type: \'member\''));
     assert.ok(joinPage.indexOf('client.auth.verifyOtp(') < joinPage.indexOf('await joinChurch(client, joinCode)'));
     assert.ok(!joinPage.includes('client.auth.signInWithPassword'));

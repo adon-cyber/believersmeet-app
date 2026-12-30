@@ -56,7 +56,12 @@ test('Member signup validates join eligibility and verifies email before church 
     const signupPage = read('signup.html');
 
     assert.ok(source.includes('check_member_signup_request'));
-    assert.ok(source.includes('p_join_code: joinCode'));
+    assert.ok(source.includes('p_join_code: hasInvitation ? "" : joinCode'));
+    assert.ok(source.includes('invitationTokenIsValid'));
+    assert.ok(source.includes('check_organization_member_invitation_signup'));
+    assert.ok(source.includes('p_invitation_token: invitationToken'));
+    assert.ok(source.includes('p_email: email'));
+    assert.ok(source.includes('invitationAcceptedViaEmailOtp: hasInvitation'));
     assert.ok(source.includes('check?.request_allowed'));
     assert.ok(source.includes('check.church_code_valid'));
     assert.ok(source.includes('password.length === 8'));
@@ -68,7 +73,8 @@ test('Member signup validates join eligibility and verifies email before church 
     assert.ok(source.includes('hostname.endsWith("-adoniakasango-3522s-projects.vercel.app")'));
 
     assert.ok(joinPage.includes("functions.invoke('member-signup'"));
-    assert.ok(joinPage.includes('password, joinCode: churchCode'));
+    assert.ok(joinPage.includes("joinCode: activeInvitationToken ? '' : churchCode"));
+    assert.ok(joinPage.includes('signupPreflightBody.invitationToken = activeInvitationToken'));
     assert.ok(joinPage.includes('client.auth.signUp('));
     assert.ok(joinPage.includes('client.auth.verifyOtp('));
     assert.ok(joinPage.includes("type: 'email'"));
@@ -76,6 +82,11 @@ test('Member signup validates join eligibility and verifies email before church 
     assert.ok(joinPage.includes('member-email-verification-panel'));
     assert.ok(joinPage.includes('member-resend-button'));
     assert.ok(joinPage.includes('join_church_by_code'));
+    assert.ok(joinPage.includes('accept_my_organization_member_invitation'));
+    assert.ok(joinPage.includes('pendingMemberInvitationToken'));
+    assert.ok(joinPage.includes('const PENDING_MEMBER_JOIN_TTL_MS = 30 * 60 * 1000'));
+    assert.ok(joinPage.includes('await acceptMemberInvitation(client, invitationToken)'));
+    assert.ok(joinPage.indexOf('client.auth.verifyOtp(') < joinPage.indexOf('await acceptMemberInvitation(client, invitationToken)'));
     assert.ok(joinPage.indexOf('client.auth.verifyOtp(') < joinPage.indexOf('await joinChurch(client, joinCode)'));
     assert.ok(!joinPage.includes('signInWithPassword'));
     assert.ok(!joinPage.includes("localStorage.setItem('password'"));
