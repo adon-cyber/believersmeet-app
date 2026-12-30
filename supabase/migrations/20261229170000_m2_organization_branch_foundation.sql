@@ -487,6 +487,11 @@ CREATE INDEX branch_role_assignments_church_role_status_idx
 CREATE INDEX organization_audit_log_org_created_idx
     ON private.organization_audit_log (organization_id, created_at DESC);
 
+-- Flush the deferred composite primary-branch FK events before changing
+-- table security metadata. PostgreSQL rejects ALTER TABLE while deferred
+-- constraint trigger events for the table are still pending.
+SET CONSTRAINTS church_organizations_primary_branch_fkey IMMEDIATE;
+
 ALTER TABLE public.church_organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.church_organization_branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_memberships ENABLE ROW LEVEL SECURITY;
