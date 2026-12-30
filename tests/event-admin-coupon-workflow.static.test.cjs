@@ -65,14 +65,14 @@ test('attendee photos are private and restricted by event manager or registratio
   assert.doesNotMatch(sql, /TO anon/);
 });
 
-test('coupon pass encodes only a real issued Free coupon in a Code 128 barcode', () => {
+test('coupon pass encodes only a real issued Free coupon in a QR code', () => {
   const html = read('events.html');
-  assert.match(html, /Scan this Code 128 barcode at event check-in/);
+  assert.match(html, /Scan this QR code at event check-in/);
   assert.match(html, /Attendee name not recorded/);
   assert.match(html, /Attendee email not recorded/);
   assert.match(html, /Venue to be confirmed/);
-  assert.match(html, /data-event-ticket-barcode/);
-  assert.match(html, /format: 'CODE128'/);
+  assert.match(html, /data-event-ticket-qr/);
+  assert.match(html, /correctLevel: window.QRCode.CorrectLevel.M/);
   assert.match(html, /isEventAdmissionReference\(reference\)/);
   assert.match(html, /verified !== true/);
   assert.doesNotMatch(html, /CPN-SINGING-001|Kasango Adonia|Jinja Main Hall/);
@@ -118,7 +118,7 @@ test('event admission pass printing targets the selected verified Free, Paid mem
   assert.match(html, /Print \/ Save Verified Pass/);
 });
 
-test('shared admission pass builder uses church branding and a real admission reference barcode', () => {
+test('shared admission pass builder uses church branding and a real admission reference QR code', () => {
   const html = read('events.html');
   const start = html.indexOf('function buildVerifiedAdmissionPassMarkup(options = {})');
   const end = html.indexOf('function printEventCoupon(index)', start);
