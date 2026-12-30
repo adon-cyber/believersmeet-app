@@ -135,6 +135,10 @@ CREATE UNIQUE INDEX organization_role_assignments_one_active_role
     ON public.organization_role_assignments (organization_id, user_id, role_code)
     WHERE assignment_status = 'active' AND revoked_at IS NULL;
 
+CREATE UNIQUE INDEX branch_role_assignments_one_active_role
+    ON public.branch_role_assignments (church_id, user_id, role_code)
+    WHERE assignment_status = 'active' AND revoked_at IS NULL;
+
 ALTER TABLE public.church_organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.church_organization_branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_memberships ENABLE ROW LEVEL SECURITY;
@@ -153,6 +157,7 @@ FROM PUBLIC, anon, authenticated;
 
 \ir ../supabase/migrations/20261230090000_p31_organization_governance_read_model.sql
 \ir ../supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql
+\ir ../supabase/migrations/20261230110000_p31_branch_role_lifecycle.sql
 
 INSERT INTO public.profiles (id, username, full_name, display_name, email, status, is_blocked) VALUES
 ('00000000-0000-0000-0000-000000000001', 'owner-a', 'Owner A Full', 'Owner A', 'owner-a@example.test', 'active', false),
@@ -198,7 +203,10 @@ INSERT INTO public.branch_memberships (
     is_approved, is_billable_member, profile_status_snapshot, profile_is_blocked_snapshot
 ) VALUES
 ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'active', 'administrator_assignment', true, false, 'active', false),
-('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', true, true, 'active', false);
+('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', true, true, 'active', false),
+('40000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 'active', 'administrator_assignment', true, false, 'active', false),
+('40000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', true, true, 'active', false),
+('40000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000008', 'active', 'administrator_assignment', true, false, 'active', true);
 
 INSERT INTO public.organization_role_assignments (
     id, organization_id, user_id, role_code, assignment_status, assignment_source, grant_reason
@@ -214,7 +222,8 @@ INSERT INTO public.organization_role_assignments (
 INSERT INTO public.branch_role_assignments (
     id, organization_id, church_id, user_id, role_code, assignment_status, assignment_source, grant_reason
 ) VALUES
-('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'branch_admin', 'active', 'administrator_assignment', 'Primary branch administrator');
+('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'branch_admin', 'active', 'administrator_assignment', 'Primary branch administrator'),
+('60000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 'branch_admin', 'active', 'administrator_assignment', 'Organization Administrator delegated to East branch');
 
 -- Verify the definer, fixed search_path, least-privilege EXECUTE grant,
 -- and lack of direct client SELECT grants on M2 governance tables.
@@ -664,6 +673,225 @@ BEGIN
 
 END;
 $admin_role_lifecycle$;
+
+-- P3.1-D: branch-role changes follow the exact branch delegation boundary.
+-- Organization Administrator user 2 has Branch Admin only in the East branch.
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $admin_wrong_branch_denied$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000006',
+            'deacon',
+            'grant',
+            'Attempt to operate outside delegated branch'
+        );
+        RAISE EXCEPTION 'P3.1-D: Administrator acted in a branch without delegation.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$admin_wrong_branch_denied$;
+
+DO $admin_cannot_grant_branch_admin$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000006',
+            'branch_admin',
+            'grant',
+            'Attempt to grant branch admin as organization admin'
+        );
+        RAISE EXCEPTION 'P3.1-D: Administrator unexpectedly granted Branch Admin.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$admin_cannot_grant_branch_admin$;
+
+DO $admin_delegated_branch_lifecycle$
+DECLARE
+    v_result jsonb;
+BEGIN
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000006',
+        'pastor',
+        'grant',
+        'Delegated East branch pastor assignment'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-D: delegated Administrator could not grant Pastor in the authorized branch.';
+    END IF;
+
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000006',
+        'event_manager',
+        'grant',
+        'Delegated East branch event manager assignment'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-D: delegated Administrator could not grant Event Manager in the authorized branch.';
+    END IF;
+
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000006',
+        'event_manager',
+        'suspend',
+        'Temporarily suspend East event manager'
+    );
+    IF v_result->>'assignment_status' <> 'suspended' THEN
+        RAISE EXCEPTION 'P3.1-D: delegated Administrator could not suspend Event Manager.';
+    END IF;
+
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000006',
+        'event_manager',
+        'reactivate',
+        'Restore East event manager access'
+    );
+    IF v_result->>'assignment_status' <> 'active' THEN
+        RAISE EXCEPTION 'P3.1-D: delegated Administrator could not reactivate Event Manager.';
+    END IF;
+
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000006',
+        'event_manager',
+        'revoke',
+        'Remove East event manager assignment'
+    );
+    IF v_result->>'assignment_status' <> 'revoked' THEN
+        RAISE EXCEPTION 'P3.1-D: delegated Administrator could not revoke Event Manager.';
+    END IF;
+END;
+$admin_delegated_branch_lifecycle$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+DO $branch_admin_without_org_role_denied$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000006',
+            'deacon',
+            'grant',
+            'Attempt by branch only administrator'
+        );
+        RAISE EXCEPTION 'P3.1-D: Branch Admin without organization role unexpectedly managed P3.1 governance.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$branch_admin_without_org_role_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', false);
+DO $ordinary_member_branch_denied$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000006',
+            'group_leader',
+            'grant',
+            'Attempt by ordinary organization member'
+        );
+        RAISE EXCEPTION 'P3.1-D: ordinary member unexpectedly managed branch roles.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$ordinary_member_branch_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $owner_branch_role_lifecycle$
+DECLARE
+    v_result jsonb;
+BEGIN
+    -- Owners can grant Branch Admin and ministry roles for an approved branch.
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'branch_admin',
+        'grant',
+        'Owner delegated primary branch administrator'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-D: Owner could not grant Branch Admin.';
+    END IF;
+
+    -- Owner may manage a branch even without a personal branch membership.
+    v_result := public.manage_my_branch_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000002',
+        '00000000-0000-0000-0000-000000000006',
+        'deacon',
+        'grant',
+        'Owner assigned East branch deacon'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-D: Owner could not manage mapped branch without branch membership.';
+    END IF;
+
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000003',
+            '00000000-0000-0000-0000-000000000009',
+            'deacon',
+            'grant',
+            'Cross organization branch assignment attempt'
+        );
+        RAISE EXCEPTION 'P3.1-D: Owner unexpectedly managed branch in another organization.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000008',
+            'pastor',
+            'grant',
+            'Blocked member branch role assignment attempt'
+        );
+        RAISE EXCEPTION 'P3.1-D: Owner unexpectedly assigned branch role to blocked account.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        PERFORM public.manage_my_branch_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000009',
+            'pastor',
+            'grant',
+            'Target has no explicit membership in this branch'
+        );
+        RAISE EXCEPTION 'P3.1-D: Owner unexpectedly assigned branch role without branch membership.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$owner_branch_role_lifecycle$;
 
 -- An Owner can atomically hand over ownership to an active organization member.
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
