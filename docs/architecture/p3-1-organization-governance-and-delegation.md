@@ -27,6 +27,26 @@ The candidate migration `20261230120000_p31_governance_audit_read_model.sql` int
 
 Validation: candidate commit `f5bdb9aaea3686f75c33ecca38cfd286e9cf8f2d` passed the P3.1 PostgreSQL 17 workflow and Staging backup-helper static validation workflow. The PostgreSQL fixture verifies Owner reason visibility, Auditor reason redaction, Finance Viewer/ordinary member/blocked/stale/branch-only denial, cross-organization isolation, non-governance event exclusion, deterministic cursor pagination and empty-page behavior. Static tests compile the page script and validate that it uses only the secured audit RPCs.
 
+## P3.1-F implementation status — member invitations and onboarding
+
+The candidate migration `20261230130000_p31_organization_member_invitations.sql` adds a private, one-time invitation lifecycle:
+
+- `private.organization_member_invitations` stores the target email, organization, optional branch, one-time token, expiry, inviter and accepted/revoked/expired state. It uses forced RLS, with all direct table privileges revoked from browser roles and service_role. A pending invitation token is returned only by its create RPC and never by the list RPC.
+- `public.create_my_organization_member_invitation(...)` supports Owner-only organization-wide invitations. Branch invitations require an Owner or an Organization Administrator with an active, explicit Branch Admin assignment in that exact approved branch. Pending duplicate invitations for the same email and scope are rejected.
+- `public.list_my_organization_member_invitations(...)` returns invitation metadata without tokens. Owners can see the organization scopes they govern; delegated Administrators see only invitations for branches where they hold the corresponding Branch Admin delegation.
+- `public.revoke_my_organization_member_invitation(...)` revokes pending invitations only, requires a reason, and writes a private audit event. Expired or accepted invitations cannot be revoked.
+- `public.check_organization_member_invitation_signup(uuid,text)` is a service_role-only preflight for the existing `member-signup` Edge Function. It checks a pending, unexpired token, matching normalized email, active organization and approved branch when present.
+- `public.accept_my_organization_member_invitation(uuid)` accepts only for a signed-in Supabase Auth user with a verified email that exactly matches the invitation. Token consumption and membership/audit updates occur in the same transaction. Repeated acceptance by the same user is idempotent; another user cannot reuse an accepted token.
+- An organization-wide invitation creates organization membership only. A branch invitation creates organization membership if needed plus one explicit active/approved branch membership for the named branch. An existing active membership is preserved; stale or non-active membership state fails closed. No organization role, Branch Admin role or financial role is granted.
+- The branch membership's billable flag follows the existing profile role for billing. The invitation RPC does not update `profiles.church_id`; multi-branch membership remains represented by explicit M2 membership rows.
+- `supabase/functions/member-signup/index.ts` accepts an optional invitation token and validates it through the service-role preflight. It reuses the existing server-side IP rate limiter with an empty join-code value, and remains a preflight only. Supabase Auth still handles account creation and email OTP verification.
+- `join-church.html` retains the existing `join_church_by_code` route for normal church join-code users. Invitation links use the same email-OTP signup journey but, only after email verification (or for an already signed-in matching verified account), call the separate invitation-acceptance RPC.
+- `organization-governance.html` lets authorized Owners create organization or branch invitations and delegated Administrators create only exact-branch invitations. The one-time link is shown once and copied/shared manually. Pending invitations can be reviewed and revoked. No automatic invitation-email delivery is claimed.
+- `member-invitation-accepted.html` explains whether the person joined the organization or the specifically invited branch, and clarifies that membership does not itself grant leadership or financial permissions.
+- Invitation-created, accepted, expired and revoked events are included in the safe governance audit projection. Auditor access remains reason-redacted.
+
+Validation: candidate commit `e01de57599d621cf8d28140481de645245269be8` passed the P3.1 PostgreSQL 17 workflow, including the governance static contracts, invitation OTP/legacy join-code regression tests, and the disposable PostgreSQL fixture. Runtime coverage includes Owner/Admin invitation scope, exact-branch Branch Admin delegation, duplicate prevention, service-role signup preflight, email mismatch/unverified denial, expired/revoked token denial, organization-only vs branch-only membership creation, one-use acceptance, no role grants, and Auditor-safe invitation audit visibility. This is not a Staging database test.
+
 ## P3.1-D implementation status — explicit branch-role delegation
 
 The candidate migration `20261230110000_p31_branch_role_lifecycle.sql` adds `public.manage_my_branch_role_assignment(uuid, uuid, uuid, text, text, text)` and reuses the existing M2 `branch_memberships` and `branch_role_assignments` records.
@@ -77,7 +97,7 @@ The following candidate functions are now implemented in `20261230100000_p31_org
 
 Validation: the latest P3.1 PostgreSQL 17 workflow passed on commit `c9172e8b23f71badad0b3c1aa772316566c71062`. Its disposable fixture now exercises role grant, duplicate-grant idempotency, suspend/reactivate/revoke, Owner/Admin authority differences, self-escalation denial, cross-organization target denial, blocked-target Owner handover denial, atomic ownership transfer, organization selector visibility after transfer, final assignment state, and audit-row counts. Static contracts and PostgreSQL 17 runtime tests both passed.
 
-Still not included in P3.1-A/B/C/D/E: member invitation/onboarding workflow, billing-contact transfer, and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices. Those require separate acceptance contracts and implementation slices.
+Still not included in P3.1-A/B/C/D/E/F: billing-contact transfer and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices.
 
 
 Release dependency remains unchanged: M2.3/M2.4 must first pass their full release gates, and the exact Staging-applied migration-source manifest must be reconciled before any migration replay/application. Do not apply the P3.1-A migration to Staging by itself.
