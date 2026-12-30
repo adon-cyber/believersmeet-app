@@ -126,6 +126,32 @@ $function$;
 REVOKE ALL ON FUNCTION private.organization_intelligence_eligible_branch_members(uuid)
 FROM PUBLIC, anon, authenticated, service_role;
 
+-- Return a fixed ten-person band instead of an exact member count. This
+-- makes repeated report refreshes less useful for inferring single-person
+-- changes while retaining a useful network-scale trend.
+CREATE OR REPLACE FUNCTION private.organization_intelligence_cohort_band(
+    p_count bigint
+)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $function$
+    SELECT CASE
+        WHEN p_count IS NULL OR p_count < 10 THEN NULL
+        ELSE
+            (band.lower_bound::bigint)::text
+            || '–' ||
+            (band.lower_bound::bigint + 9)::text
+    END
+    FROM (
+        SELECT pg_catalog.floor(p_count::numeric / 10) * 10 AS lower_bound
+    ) AS band;
+$function$;
+
+REVOKE ALL ON FUNCTION private.organization_intelligence_cohort_band(bigint)
+FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.list_my_organization_intelligence_options()
 RETURNS jsonb
 LANGUAGE sql
@@ -280,9 +306,8 @@ BEGIN
     IF v_attendance_record_count > 0
        AND v_attendance_participant_count >= v_minimum_cohort THEN
         v_attendance_mark_share := pg_catalog.round(
-            (v_attended_mark_count::numeric / v_attendance_record_count::numeric) * 100,
-            1
-        );
+            ((v_attended_mark_count::numeric / v_attendance_record_count::numeric) * 100) / 5
+        ) * 5;
     END IF;
 
     WITH month_series AS (
@@ -308,7 +333,7 @@ BEGIN
                 'month', pg_catalog.to_char(month_series.month_start, 'YYYY-MM'),
                 'new_members', CASE
                     WHEN COALESCE(monthly_members.member_count, 0) >= v_minimum_cohort
-                    THEN monthly_members.member_count
+                    THEN private.organization_intelligence_cohort_band(monthly_members.member_count::bigint)
                     ELSE NULL
                 END,
                 'suppressed', COALESCE(monthly_members.member_count, 0) < v_minimum_cohort
@@ -357,7 +382,7 @@ BEGIN
                 'month', pg_catalog.to_char(month_series.month_start, 'YYYY-MM'),
                 'participants', CASE
                     WHEN COALESCE(monthly_attendance.participant_count, 0) >= v_minimum_cohort
-                    THEN monthly_attendance.participant_count
+                    THEN private.organization_intelligence_cohort_band(monthly_attendance.participant_count::bigint)
                     ELSE NULL
                 END,
                 'suppressed', COALESCE(monthly_attendance.participant_count, 0) < v_minimum_cohort
@@ -387,20 +412,22 @@ BEGIN
         'overview', pg_catalog.jsonb_build_object(
             'approved_branches', v_branch_count,
             'active_members', CASE
-                WHEN v_active_member_count >= v_minimum_cohort THEN v_active_member_count
+                WHEN v_active_member_count >= v_minimum_cohort
+                THEN private.organization_intelligence_cohort_band(v_active_member_count)
                 ELSE NULL
             END,
             'active_members_suppressed', v_active_member_count < v_minimum_cohort,
             'groups', CASE WHEN v_group_count >= 3 THEN v_group_count ELSE NULL END,
             'groups_suppressed', v_group_count < 3,
             'group_participants', CASE
-                WHEN v_group_participant_count >= v_minimum_cohort THEN v_group_participant_count
+                WHEN v_group_participant_count >= v_minimum_cohort
+                THEN private.organization_intelligence_cohort_band(v_group_participant_count)
                 ELSE NULL
             END,
             'group_participants_suppressed', v_group_participant_count < v_minimum_cohort,
             'attendance_participants_90d', CASE
                 WHEN v_attendance_participant_count >= v_minimum_cohort
-                THEN v_attendance_participant_count
+                THEN private.organization_intelligence_cohort_band(v_attendance_participant_count)
                 ELSE NULL
             END,
             'attendance_participants_suppressed', v_attendance_participant_count < v_minimum_cohort,
@@ -427,6 +454,6 @@ COMMENT ON FUNCTION public.list_my_organization_intelligence_options() IS
 'P3.3-A: returns active organizations where the signed-in, unblocked user has an active Owner, Administrator or Auditor assignment.';
 
 COMMENT ON FUNCTION public.get_my_organization_intelligence(uuid, integer) IS
-'P3.3-A: read-only organization-wide membership, group and attendance aggregates. It never returns branch identifiers, person identities, group names, rosters or finance data. Cells with fewer than 10 people are suppressed; group totals below 3 groups are suppressed.';
+'P3.3-A: read-only organization-wide membership, group and attendance aggregates. It never returns branch identifiers, person identities, group names, rosters or finance data. Cells with fewer than 10 people are suppressed; displayed people counts use ten-person bands; attendance mark share is rounded to five percentage points; group totals below 3 groups are suppressed.';
 
 COMMIT;
