@@ -149,7 +149,7 @@ test('shared navigation is gated by the dedicated server-backed options RPC', ()
 test('PostgreSQL fixture covers privacy, roles, aggregate metrics and small-network suppression', () => {
   assert.match(fixture, /Organization Auditor can read aggregates/);
   assert.match(fixture, /Finance Viewer does not receive organization network intelligence access/);
-  assert.match(fixture, /Branch Admin/);
+  assert.match(fixture, /branch_admin/);
   assert.match(fixture, /blocked owner receives no analytics options/);
   assert.match(fixture, /small organization metrics are suppressed/);
   assert.match(fixture, /aggregate output contains no person, group or branch identities/);
