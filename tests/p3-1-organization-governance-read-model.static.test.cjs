@@ -69,6 +69,14 @@ test('the organization selector exposes only eligible Owner and Administrator op
   assert.match(migration, /membership\.profile_is_blocked_snapshot IS FALSE/);
 });
 
+test('Governance and audit navigation are hidden until at least two approved branches exist', () => {
+  for (const source of [migration, auditMigration]) {
+    assert.match(source, /SELECT pg_catalog\.count\(\*\)[\s\S]*?approved_branch\.organization_id = organization\.id[\s\S]*?approved_branch\.branch_status = 'approved'[\s\S]*?\) >= 2/);
+  }
+  assert.match(runtime, /single-branch Owner received new organization governance navigation/);
+  assert.match(runtime, /single-branch Owner received new organization audit navigation/);
+});
+
 test('the P3.1 design keeps Finance, Pastoral Care and branch authority separate', () => {
   assert.match(design, /Organisation membership does not create branch membership/);
   assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
