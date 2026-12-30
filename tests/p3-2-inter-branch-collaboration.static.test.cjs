@@ -137,7 +137,7 @@ test('P3.2 client uses secured RPCs only and never reads collaboration tables di
     assert.ok(uiScript.includes(rpc), 'expected client call to ' + rpc);
   }
   assert.doesNotMatch(uiScript, /\.from\s*\(/);
-  assert.match(uiScript, /branch\?\.can_host === true/);
+  assert.match(uiScript, /host\?\.can_host === true/);
   assert.match(uiScript, /branch\?\.can_respond === true/);
   assert.match(uiScript, /p_partner_church_ids: partnerIds/);
 });
