@@ -893,6 +893,7 @@
                     <i class="fas fa-folder-open" aria-hidden="true"></i> My Drafts
                 </button>
             </div>
+            <p id="event-management-compatibility-note" class="hidden mt-3 text-xs text-blue-100">You can host events for your primary church. Management of additional branches will appear when branch permissions are enabled.</p>
         </div>
     </section>
 
@@ -1255,6 +1256,7 @@
             <div>
                 <label class="bm-form-label">Event Banner Image (Optional)</label>
                 <input type="file" id="eventImageFile" accept="image/*" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm bg-white file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
+                <p id="event-banner-compatibility-note" class="hidden mt-2 text-xs text-amber-700">Banner uploads are temporarily unavailable in this Preview. You can still host and publish your event without a banner.</p>
             </div>
             <div>
                 <label class="bm-form-label">Coupon Color</label>
@@ -1468,6 +1470,7 @@
     let eventManagementBranches = [];
     let activeEventBranchId = null;
     let currentEventDraftBranchId = null;
+    let eventManagementApiMode = 'branch';
     const PLATFORM_EVENT_BRANCH_VALUE = '__platform__';
     let EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
 
@@ -1509,18 +1512,65 @@
         }
     }
 
+    function isMissingEventManagementRpc(error, functionName) {
+        const message = [error?.message, error?.details, error?.hint]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+        return error?.code === 'PGRST202'
+            || error?.code === '42883'
+            || (message.includes(String(functionName || '').toLowerCase())
+                && (/could not find the function|does not exist|schema cache/.test(message)));
+    }
+
+    function canUseLegacyPrimaryBranchEventApi() {
+        const profile = currentUserProfile;
+        if (!profile?.church_id || profile.status !== 'active' || profile.is_blocked === true) return false;
+        if (profile.role === 'church_admin') return true;
+        return profile.role === 'admin' && profile.is_approved === true;
+    }
+
+    function syncEventBannerCompatibility() {
+        const input = document.getElementById('eventImageFile');
+        const note = document.getElementById('event-banner-compatibility-note');
+        const legacyMode = eventManagementApiMode === 'legacy_primary_branch';
+        if (input) {
+            input.disabled = legacyMode;
+            if (legacyMode) input.value = '';
+        }
+        if (note) note.classList.toggle('hidden', !legacyMode);
+    }
+
     async function loadEventManagementBranches() {
         const { data, error } = await window.sbClient.rpc('list_my_event_management_branches');
-        if (error) throw error;
-        eventManagementBranches = Array.isArray(data) ? data.slice() : [];
-        if (currentUserProfile?.role === 'super_admin'
-            && !eventManagementBranches.some(branch => branch.church_id == null)) {
-            eventManagementBranches.unshift({
-                church_id: null,
-                church_name: 'Platform-wide event (no church)',
-                is_primary: false,
-                role_codes: ['super_admin']
-            });
+        if (error) {
+            if (isMissingEventManagementRpc(error, 'list_my_event_management_branches')
+                && canUseLegacyPrimaryBranchEventApi()) {
+                // Older shared Staging still has secure primary-church RPCs. Use
+                // them only for legacy roles and only for profiles.church_id.
+                // Never invent multi-branch access when the branch API is absent.
+                eventManagementApiMode = 'legacy_primary_branch';
+                eventManagementBranches = [{
+                    church_id: currentUserProfile.church_id,
+                    church_name: 'My primary church',
+                    is_primary: true,
+                    role_codes: ['legacy_primary_branch']
+                }];
+            } else {
+                throw error;
+            }
+        } else {
+            eventManagementApiMode = 'branch';
+            eventManagementBranches = Array.isArray(data) ? data.slice() : [];
+            if (currentUserProfile?.role === 'super_admin'
+                && !eventManagementBranches.some(branch => branch.church_id == null)) {
+                eventManagementBranches.unshift({
+                    church_id: null,
+                    church_name: 'Platform-wide event (no church)',
+                    is_primary: false,
+                    role_codes: ['super_admin']
+                });
+            }
         }
         const preferred = eventManagementBranches.find(branch =>
             branch.church_id && branch.church_id === currentUserProfile?.church_id
@@ -1529,6 +1579,9 @@
           || null;
         activeEventBranchId = preferred ? (preferred.church_id || null) : null;
         populateEventBranchSelectors();
+        syncEventBannerCompatibility();
+        const compatibilityNote = document.getElementById('event-management-compatibility-note');
+        if (compatibilityNote) compatibilityNote.classList.toggle('hidden', eventManagementApiMode !== 'legacy_primary_branch');
     }
 
     async function selectEventManagementBranch(churchId) {
@@ -1708,9 +1761,11 @@
         select.innerHTML = '<option value="">Loading enabled currencies...</option>';
         eventPricingOptionsError = null;
         try {
-            const { data, error } = await window.sbClient.rpc('get_event_pricing_options_for_branch', {
-                p_church_id: churchId || null
-            });
+            const { data, error } = eventManagementApiMode === 'legacy_primary_branch'
+                ? await window.sbClient.rpc('get_event_pricing_options')
+                : await window.sbClient.rpc('get_event_pricing_options_for_branch', {
+                    p_church_id: churchId || null
+                });
             if (error) throw error;
             eventPricingCurrencies = Array.isArray(data) ? data : [];
             select.innerHTML = '<option value="">Choose currency...</option>' +
@@ -3213,6 +3268,9 @@ async function uploadEventDraftBanner(payload) {
     const imageInput = document.getElementById('eventImageFile');
     const imageFile = imageInput?.files?.[0];
     if (!imageFile) return null;
+    if (eventManagementApiMode === 'legacy_primary_branch') {
+        throw new Error('Banner uploads are not available in this Preview yet. Remove the image selection and publish without a banner.');
+    }
 
     const branchId = currentEventDraftId ? currentEventDraftBranchId : activeEventBranchId;
     if (!hasEventManagementBranch(branchId)) {
@@ -3249,6 +3307,7 @@ function resetEventFormForNew() {
     const currencySelect = document.getElementById('event-currency-code');
     const functionalCurrency = eventPricingCurrencies.find(item => item.is_functional_currency === true);
     if (currencySelect) currencySelect.value = functionalCurrency?.currency_code || '';
+    syncEventBannerCompatibility();
     updateEventPricingControls();
 }
 
@@ -3268,9 +3327,11 @@ async function loadEventDrafts() {
     container.innerHTML = '<div class="text-center py-8 text-gray-400 text-sm">Loading drafts...</div>';
     try {
         const draftBranchId = eventBranchIdFromSelect(document.getElementById('event-drafts-branch-select'));
-        const { data, error } = await window.sbClient.rpc('list_event_drafts_for_branch_secure', {
-            p_church_id: draftBranchId
-        });
+        const { data, error } = eventManagementApiMode === 'legacy_primary_branch'
+            ? await window.sbClient.rpc('list_my_event_drafts_secure')
+            : await window.sbClient.rpc('list_event_drafts_for_branch_secure', {
+                p_church_id: draftBranchId
+            });
         if (error) throw error;
         eventDraftRecords = Array.isArray(data) ? data : [];
 
@@ -3341,7 +3402,8 @@ async function editEventDraft(draftId) {
 
     const payload = draft.payload || {};
     currentEventDraftId = draft.id;
-    currentEventDraftBranchId = draft.church_id || null;
+    currentEventDraftBranchId = draft.church_id
+        || (eventManagementApiMode === 'legacy_primary_branch' ? activeEventBranchId : null);
     activeEventBranchId = currentEventDraftBranchId;
     const branchSelect = document.getElementById('event-branch-select');
     if (branchSelect) {
@@ -3377,10 +3439,12 @@ async function deleteEventDraft(draftId) {
     try {
         const draft = eventDraftRecords.find(item => item.id === draftId);
         if (!draft) throw new Error('Refresh the draft list and try again.');
-        const { data: imagePath, error } = await window.sbClient.rpc('delete_event_draft_for_branch_secure', {
-            p_church_id: draft.church_id || null,
-            p_draft_id: draftId
-        });
+        const { data: imagePath, error } = eventManagementApiMode === 'legacy_primary_branch'
+            ? await window.sbClient.rpc('delete_event_draft_secure', { p_draft_id: draftId })
+            : await window.sbClient.rpc('delete_event_draft_for_branch_secure', {
+                p_church_id: draft.church_id || null,
+                p_draft_id: draftId
+            });
         if (error) throw error;
         if (typeof imagePath === 'string' && imagePath.startsWith('events/')) {
             const { error: storageError } = await window.sbClient.storage.from('events').remove([imagePath]);
@@ -3415,11 +3479,16 @@ async function saveEventDraft() {
     try {
         const payload = readEventDraftFormPayload();
         uploadedFilePath = await uploadEventDraftBanner(payload);
-        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
-            p_church_id: branchId,
-            p_draft_id: currentEventDraftId,
-            p_payload: payload
-        });
+        const { data: savedDraftId, error } = eventManagementApiMode === 'legacy_primary_branch'
+            ? await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+                p_draft_id: currentEventDraftId,
+                p_payload: payload
+            })
+            : await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
+                p_church_id: branchId,
+                p_draft_id: currentEventDraftId,
+                p_payload: payload
+            });
         if (error) throw error;
         if (!savedDraftId) throw new Error('The server did not confirm that the draft was saved.');
 
@@ -3505,11 +3574,17 @@ async function handleCreateEvent(e) {
 
         let publishedEventId = null;
         if (currentEventDraftId) {
-            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
-                p_church_id: branchId,
-                p_draft_id: currentEventDraftId,
-                p_payload: payload
-            });
+            const saveResult = eventManagementApiMode === 'legacy_primary_branch'
+                ? await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+                    p_draft_id: currentEventDraftId,
+                    p_payload: payload
+                })
+                : await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
+                    p_church_id: branchId,
+                    p_draft_id: currentEventDraftId,
+                    p_payload: payload
+                });
+            const { error: saveError } = saveResult;
             if (saveError) throw saveError;
             draftUpdateSaved = true;
             currentEventDraftImageUrl = payload.image_url || null;
@@ -3520,10 +3595,14 @@ async function handleCreateEvent(e) {
                 if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
             }
 
-            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_capacity_for_branch_secure', {
-                p_church_id: branchId,
-                p_draft_id: currentEventDraftId
-            });
+            const { data, error } = eventManagementApiMode === 'legacy_primary_branch'
+                ? await window.sbClient.rpc('publish_event_draft_with_capacity_secure', {
+                    p_draft_id: currentEventDraftId
+                })
+                : await window.sbClient.rpc('publish_event_draft_with_capacity_for_branch_secure', {
+                    p_church_id: branchId,
+                    p_draft_id: currentEventDraftId
+                });
             if (error) throw error;
             publishedEventId = data;
         } else {
@@ -3532,8 +3611,7 @@ async function handleCreateEvent(e) {
                 throw new Error('Attendance capacity must be a whole number between 1 and 1,000,000, or left blank for unlimited.');
             }
 
-            const { data, error } = await window.sbClient.rpc('create_event_with_capacity_for_branch_secure', {
-                p_church_id: branchId,
+            const createEventArgs = {
                 p_title: title,
                 p_category: category,
                 p_event_date: eventDate.toISOString(),
@@ -3545,7 +3623,13 @@ async function handleCreateEvent(e) {
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode,
                 p_capacity: capacity
-            });
+            };
+            const { data, error } = eventManagementApiMode === 'legacy_primary_branch'
+                ? await window.sbClient.rpc('create_event_with_capacity_secure', createEventArgs)
+                : await window.sbClient.rpc('create_event_with_capacity_for_branch_secure', {
+                    p_church_id: branchId,
+                    ...createEventArgs
+                });
             if (error) throw error;
             publishedEventId = data;
         }
