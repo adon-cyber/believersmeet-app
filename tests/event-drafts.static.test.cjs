@@ -12,23 +12,23 @@ test('event creation offers a form-validation bypass only for private Save Draft
     assert.match(html, /name="event_action" value="publish"/);
     assert.match(html, /id="createEventDraftsBtn"/);
     assert.match(html, /id="event-drafts-modal"/);
-    assert.match(html, /private to authorised event administrators/i);
+    assert.match(html, /Drafts are private to authorised event managers/i);
 });
 
 test('draft manager uses only secure RPCs and does not write unpublished rows to public events', () => {
     const html = read('events.html');
-    assert.match(html, /save_event_draft_with_capacity_secure/);
-    assert.match(html, /list_my_event_drafts_secure/);
-    assert.match(html, /delete_event_draft_secure/);
-    assert.match(html, /publish_event_draft_with_capacity_secure/);
-    assert.match(html, /create_event_with_capacity_secure/);
+    assert.match(html, /save_event_draft_with_capacity_for_branch_secure/);
+    assert.match(html, /list_event_drafts_for_branch_secure/);
+    assert.match(html, /delete_event_draft_for_branch_secure/);
+    assert.match(html, /publish_event_draft_with_capacity_for_branch_secure/);
+    assert.match(html, /create_event_with_capacity_for_branch_secure/);
     assert.doesNotMatch(html, /from\(['"]events['"]\)\s*\.insert/);
 });
 
 test('publishing a saved draft persists the latest form values before secure publish', () => {
     const html = read('events.html');
-    const save = html.indexOf("rpc('save_event_draft_with_capacity_secure'");
-    const publish = html.indexOf("rpc('publish_event_draft_with_capacity_secure'");
+    const save = html.indexOf("rpc('save_event_draft_with_capacity_for_branch_secure'");
+    const publish = html.indexOf("rpc('publish_event_draft_with_capacity_for_branch_secure'");
     assert.ok(save >= 0, 'edited draft must be saved before publishing');
     assert.ok(publish > save, 'draft updates must commit before publish RPC is called');
     assert.match(html, /ticket_price:\s*document\.getElementById\('event-ticket-price'\)\?\.value/);

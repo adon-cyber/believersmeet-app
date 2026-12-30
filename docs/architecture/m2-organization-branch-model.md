@@ -129,3 +129,11 @@ Candidate migration: `20261229180000_m2_organization_provisioning_compatibility.
 Acceptance script: `supabase/tests/m2_organization_provisioning_compatibility.sql`.
 
 M2.4-A is a candidate, not a release-ready migration. It has not been executed against PostgreSQL. The full new-church approval path still needs the M2.4-B profile lifecycle synchronizer to keep membership approval/billable snapshots current after the approval function's profile updates. Feature-specific branch authorization, finance/pastoral compatibility, and organization billing-count/entitlement changes remain later gates.
+
+## Staging migration-source reconciliation — 30 December 2026
+
+The read-only snapshot in `docs/STAGING_MIGRATION_SOURCE_MANIFEST_20261230.md` records all 146 versions in BelieversMeet-Staging through `20261229072418`. Each ledger version now maps to exactly one version-prefixed migration source file on this branch. Twenty-three missing one-statement source files were restored from the SQL retained in the Staging migration ledger.
+
+The manifest distinguishes exact raw Git-blob byte matches, raw-byte differences requiring canonical SQL comparison, and multi-statement sources awaiting canonical reconstruction. A raw-byte difference is not evidence of a semantic SQL change by itself; comments, whitespace, transaction wrappers or runner normalization may explain it. Do not overwrite historical source files or replay migrations until those cases have been reconciled.
+
+This recovery changed repository files only. It did not change Staging schema/data/migration history and did not access or change Production. All M2 and P3.1 migrations remain candidates, not applied migrations.
