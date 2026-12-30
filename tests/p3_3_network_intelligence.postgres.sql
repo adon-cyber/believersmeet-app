@@ -337,7 +337,7 @@ FROM pg_catalog.generate_series(1, 5) AS series(member_no);
 INSERT INTO public.events (id, church_id, event_date) VALUES
 ('80000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() - interval '5 days'),
 ('80000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() - interval '12 days'),
-('80000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() - interval '20 days'),
+('80000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() - interval '20 days'),
 ('80000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() + interval '10 days'),
 ('80000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000102', pg_catalog.statement_timestamp() + interval '20 days'),
 ('80000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000101', pg_catalog.statement_timestamp() + interval '30 days'),
