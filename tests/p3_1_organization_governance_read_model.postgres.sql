@@ -1583,9 +1583,8 @@ DECLARE
     v_options jsonb;
 BEGIN
     v_options := public.list_my_organization_audit_options();
-    IF jsonb_array_length(v_options) <> 1
-       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000002' THEN
-        RAISE EXCEPTION 'P3.1-E: other organization Owner received an unexpected audit option.';
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-E: single-branch organization Owner received new audit navigation.';
     END IF;
     BEGIN
         PERFORM public.get_my_organization_governance_audit(
