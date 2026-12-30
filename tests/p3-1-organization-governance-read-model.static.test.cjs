@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const migration = read('supabase/migrations/20261230090000_p31_organization_governance_read_model.sql');
@@ -72,19 +73,26 @@ test('the P3.1 design keeps Finance, Pastoral Care and branch authority separate
   assert.match(design, /Branch Admin authority never extends to another branch/);
 });
 
-test('the governance workspace uses only secured read RPCs and remains read-only', () => {
+test('the governance workspace uses secured directory and role RPCs without direct table access', () => {
   const page = read('organization-governance.html');
   const navigation = read('js/workspace-nav.js');
   assert.match(page, /list_my_organization_governance_options/);
   assert.match(page, /get_my_organization_governance_directory/);
+  assert.match(page, /manage_my_organization_role_assignment/);
+  assert.match(page, /transfer_my_organization_ownership/);
   assert.match(page, /escapeHtml\(value\)/);
   assert.match(page, /Governance &amp; Delegation/);
-  assert.match(page, /read-only/);
+  assert.match(page, /gov-role-reason/);
+  assert.match(page, /minlength="10" maxlength="500"/);
+  assert.match(page, /window\.confirm\(/);
+  assert.match(page, /member\.account_eligible === true/);
   assert.doesNotMatch(page, /\.from\(['"](?:church_organizations|church_organization_branches|organization_memberships|branch_memberships|organization_role_assignments|branch_role_assignments)['"]\)/);
-  assert.doesNotMatch(page, /\.rpc\(['"][^'"]*(?:assign|revoke|transfer|suspend|reactivate)[^'"]*['"]/i);
   assert.match(navigation, /client\.rpc\('list_my_organization_governance_options'\)/);
   assert.match(navigation, /__bmCanManageOrganizationGovernance/);
   assert.match(navigation, /href: 'organization-governance\.html'/);
+  const inlineScripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(inlineScripts.length, 1, 'expected one inline governance script');
+  assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1]), 'governance workspace script must parse');
 });
 
 
