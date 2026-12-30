@@ -866,7 +866,7 @@ BEGIN
             ) AS branches
         FROM eligible_organizations AS eligible
         JOIN public.church_organization_branches AS branch
-          ON branch.organization_id = eligible.id
+          ON branch.organization_id = eligible.organization_id
          AND branch.branch_status = 'approved'
         JOIN public.churches AS church
           ON church.id = branch.church_id
@@ -875,18 +875,18 @@ BEGIN
     SELECT COALESCE(
         pg_catalog.jsonb_agg(
             pg_catalog.jsonb_build_object(
-                'organization_id', eligible.id,
+                'organization_id', eligible.organization_id,
                 'organization_name', eligible.name,
                 'branches', directory.branches
             )
-            ORDER BY eligible.name, eligible.id
+            ORDER BY eligible.name, eligible.organization_id
         ),
         '[]'::jsonb
     )
       INTO v_options
       FROM eligible_organizations AS eligible
       JOIN branch_directory AS directory
-        ON directory.organization_id = eligible.id;
+        ON directory.organization_id = eligible.organization_id;
 
     RETURN v_options;
 END;
