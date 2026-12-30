@@ -960,10 +960,18 @@ DECLARE
     v_active_finance_viewers integer;
     v_revoked_finance_viewers integer;
     v_active_administrators integer;
+    v_branch_audit_count integer;
+    v_primary_branch_admins integer;
+    v_east_branch_admins integer;
+    v_east_pastors integer;
+    v_east_deacons integer;
+    v_east_event_managers_active integer;
+    v_east_event_managers_revoked integer;
 BEGIN
     SELECT count(*)::integer INTO v_audit_count
       FROM private.organization_audit_log
-     WHERE organization_id = '10000000-0000-0000-0000-000000000001';
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND (action LIKE 'organization_role_%' OR action = 'organization_owner_transferred');
 
     IF v_audit_count <> 8 THEN
         RAISE EXCEPTION 'P3.1-B: successful governance changes did not produce exactly one audit row each (expected 8, got %).', v_audit_count;
@@ -1043,8 +1051,77 @@ BEGIN
         RAISE EXCEPTION 'P3.1-B: final role lifecycle or Owner continuity state is incorrect.';
     END IF;
 
+    SELECT count(*)::integer INTO v_branch_audit_count
+      FROM private.organization_audit_log
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND action LIKE 'branch_role_%';
+
+    SELECT count(*)::integer INTO v_primary_branch_admins
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'branch_admin'
+       AND assignment_status = 'active'
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::integer INTO v_east_branch_admins
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000002'
+       AND user_id = '00000000-0000-0000-0000-000000000002'
+       AND role_code = 'branch_admin'
+       AND assignment_status = 'active'
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::integer INTO v_east_pastors
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000002'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'pastor'
+       AND assignment_status = 'active'
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::integer INTO v_east_deacons
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000002'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'deacon'
+       AND assignment_status = 'active'
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::integer INTO v_east_event_managers_active
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000002'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'event_manager'
+       AND assignment_status = 'active'
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::integer INTO v_east_event_managers_revoked
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000002'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'event_manager'
+       AND assignment_status = 'revoked'
+       AND revoked_at IS NOT NULL;
+
+    IF v_branch_audit_count <> 7
+       OR v_primary_branch_admins <> 1
+       OR v_east_branch_admins <> 1
+       OR v_east_pastors <> 1
+       OR v_east_deacons <> 1
+       OR v_east_event_managers_active <> 0
+       OR v_east_event_managers_revoked <> 1 THEN
+        RAISE EXCEPTION 'P3.1-D: final branch role state or audit count is incorrect.';
+    END IF;
+
     IF has_table_privilege('authenticated', 'private.organization_audit_log', 'SELECT') THEN
-        RAISE EXCEPTION 'P3.1-B: audit log became readable directly by authenticated clients.';
+        RAISE EXCEPTION 'P3.1-D: audit log became readable directly by authenticated clients.';
     END IF;
 END;
 $p31b_final_assertions$;
