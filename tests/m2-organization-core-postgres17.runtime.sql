@@ -132,11 +132,17 @@ INSERT INTO public.church_subscriptions (
 
 -- Apply the real candidate migrations in dependency order.
 \ir ../supabase/migrations/20261229170000_m2_organization_branch_foundation.sql
+\ir ../supabase/tests/m2_organization_branch_foundation.sql
 \ir ../supabase/migrations/20261229180000_m2_organization_provisioning_compatibility.sql
+\ir ../supabase/tests/m2_organization_provisioning_compatibility.sql
 \ir ../supabase/migrations/20261229190000_m2_profile_membership_lifecycle.sql
+\ir ../supabase/tests/m2_profile_membership_lifecycle.sql
 \ir ../supabase/migrations/20261229200000_m2_profile_branch_role_mirror.sql
+\ir ../supabase/tests/m2_profile_branch_role_mirror.sql
 \ir ../supabase/migrations/20261229210000_m2_organization_billing_entitlement.sql
+\ir ../supabase/tests/m2_organization_billing_entitlement.sql
 \ir ../supabase/migrations/20261229220000_m2_organization_billing_access.sql
+\ir ../supabase/tests/m2_organization_billing_access.sql
 
 -- Add a second approved branch to Church A's organization. Disable the
 -- independent-church provisioning trigger only for this fixture insert.
@@ -196,13 +202,7 @@ INSERT INTO public.church_subscriptions (
   30000, 100, 150, 'monthly', 1, 7, false
 );
 
--- Run all read-only foundation and billing acceptance scripts on the same DB.
-\ir ../supabase/tests/m2_organization_branch_foundation.sql
-\ir ../supabase/tests/m2_organization_provisioning_compatibility.sql
-\ir ../supabase/tests/m2_profile_membership_lifecycle.sql
-\ir ../supabase/tests/m2_profile_branch_role_mirror.sql
-\ir ../supabase/tests/m2_organization_billing_entitlement.sql
-\ir ../supabase/tests/m2_organization_billing_access.sql
+-- All acceptance checkpoints below run immediately after their prerequisite migration stage.
 
 DO $integration_assertions$
 DECLARE
