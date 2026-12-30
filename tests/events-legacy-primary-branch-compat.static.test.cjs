@@ -10,6 +10,8 @@ const html = fs.readFileSync(path.join(__dirname, '../events.html'), 'utf8');
 
 test('legacy fallback activates only when the branch-list RPC is missing', () => {
     assert.match(html, /function isMissingEventManagementRpc\(error, functionName\)/);
+    assert.match(html, /referencesExpectedFunction/);
+    assert.match(html, /message\.includes\(functionNameLower\)/);
     assert.match(html, /error\?\.code === 'PGRST202'/);
     assert.match(html, /error\?\.code === '42883'/);
     assert.match(
@@ -27,7 +29,7 @@ test('legacy fallback is restricted to an eligible primary-church administrator 
     const helper = html.slice(start, end);
 
     assert.match(helper, /profile\.status !== 'active'/);
-    assert.match(helper, /profile\.is_blocked === true/);
+    assert.match(helper, /profile\.is_blocked !== false/);
     assert.match(helper, /profile\.role === 'church_admin'/);
     assert.match(helper, /profile\.role === 'admin' && profile\.is_approved === true/);
     assert.match(helper, /!profile\?\.church_id/);
