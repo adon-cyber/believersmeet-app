@@ -169,8 +169,7 @@ INSERT INTO public.profiles (id, username, full_name, display_name, email, statu
 ('00000000-0000-0000-0000-000000000006', 'member-a', 'Member A Full', 'Member A', 'member-a@example.test', 'active', false),
 ('00000000-0000-0000-0000-000000000007', 'stale-owner-a', 'Stale Owner A', 'Stale Owner A', 'stale-owner-a@example.test', 'active', false),
 ('00000000-0000-0000-0000-000000000008', 'blocked-owner-a', 'Blocked Owner A', 'Blocked Owner A', 'blocked-owner-a@example.test', 'active', true),
-('00000000-0000-0000-0000-000000000009', 'owner-b', 'Owner B Full', 'Owner B', 'owner-b@example.test', 'active', false),
-('00000000-0000-0000-0000-000000000010', 'member-b', 'Member B Full', 'Member B', 'member-b@example.test', 'active', false);
+('00000000-0000-0000-0000-000000000009', 'owner-b', 'Owner B Full', 'Owner B', 'owner-b@example.test', 'active', false);
 
 INSERT INTO public.churches (id, name) VALUES
 ('20000000-0000-0000-0000-000000000001', 'Amen Miracle Primary'),
@@ -198,8 +197,7 @@ INSERT INTO public.organization_memberships (
 ('30000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', 'active', false),
 ('30000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000007', 'active', 'administrator_assignment', 'inactive', false),
 ('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000008', 'active', 'administrator_assignment', 'active', true),
-('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'active', 'administrator_assignment', 'active', false),
-('30000000-0000-0000-0000-000000000010', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'active', 'administrator_assignment', 'active', false);
+('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'active', 'administrator_assignment', 'active', false);
 
 INSERT INTO public.branch_memberships (
     id, organization_id, church_id, user_id, membership_status, membership_source,
@@ -1340,6 +1338,36 @@ BEGIN
     END IF;
 END;
 $p31b_final_assertions$;
+
+-- Add a clean ordinary organization member only for the P3.1-E denial tests.
+-- Keeping this seed after the P3.1-A/B/D fixture avoids changing earlier
+-- directory membership-count and role-lifecycle expectations.
+INSERT INTO public.profiles (
+    id, username, full_name, display_name, email, status, is_blocked
+)
+VALUES (
+    '00000000-0000-0000-0000-000000000010',
+    'member-b',
+    'Member B Full',
+    'Member B',
+    'member-b@example.test',
+    'active',
+    false
+);
+
+INSERT INTO public.organization_memberships (
+    id, organization_id, user_id, membership_status, membership_source,
+    profile_status_snapshot, profile_is_blocked_snapshot
+)
+VALUES (
+    '30000000-0000-0000-0000-000000000010',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000010',
+    'active',
+    'administrator_assignment',
+    'active',
+    false
+);
 
 SET ROLE authenticated;
 
