@@ -1004,6 +1004,15 @@ BEGIN
     IF v_page::text ~* '(grant reason|handover to the approved successor|viewer access no longer required)' THEN
         RAISE EXCEPTION 'P3.1-E: Auditor response contains a free-text audit reason.';
     END IF;
+
+    IF v_page::text LIKE '%donation_refund_approved%'
+       OR v_page::text LIKE '%Sensitive payment operation reason must not appear%' THEN
+        RAISE EXCEPTION 'P3.1-E: non-governance payment audit data leaked into the governance history.';
+    END IF;
+
+    IF jsonb_array_length(v_page->'items') <> 14 THEN
+        RAISE EXCEPTION 'P3.1-E: governance history did not return exactly the expected governance-only event count.';
+    END IF;
 END;
 $auditor_audit_history$;
 
