@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const migration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261230140000_p32_inter_branch_collaborations.sql'),
+  'utf8'
+);
+const fixture = fs.readFileSync(
+  path.join(root, 'tests/p3_2_inter_branch_collaboration.postgres.sql'),
+  'utf8'
+);
+
+function functionBody(name) {
+  const start = migration.indexOf('CREATE OR REPLACE FUNCTION ' + name + '(');
+  assert.notEqual(start, -1, 'expected function ' + name + ' to exist');
+  const end = migration.indexOf('$function$;', start);
+  assert.notEqual(end, -1, 'expected function body terminator for ' + name);
+  return migration.slice(start, end + '$function$;'.length);
+}
+
+test('P3.2 uses the existing M2 organization and branch identity', () => {
+  assert.match(migration, /public\.church_organizations/);
+  assert.match(migration, /public\.church_organization_branches/);
+  assert.match(migration, /public\.organization_memberships/);
+  assert.match(migration, /public\.branch_memberships/);
+  assert.match(migration, /public\.organization_role_assignments/);
+  assert.match(migration, /public\.branch_role_assignments/);
+  assert.match(migration, /private\.organization_audit_log/);
+  assert.match(migration, /M2\.4 account-eligibility snapshots/);
+});
+
+test('collaboration data is private, forced-RLS and unavailable to direct client roles', () => {
+  for (const table of [
+    'organization_branch_collaborations',
+    'organization_branch_collaboration_participants'
+  ]) {
+    assert.match(migration, new RegExp('CREATE TABLE private\\.' + table));
+    assert.match(migration, new RegExp('ALTER TABLE private\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
+    assert.match(migration, new RegExp('ALTER TABLE private\\.' + table + ' FORCE ROW LEVEL SECURITY'));
+  }
+  assert.match(migration, /FROM PUBLIC, anon, authenticated, service_role/);
+});
+
+test('all public collaboration RPCs are SECURITY DEFINER with an empty search path', () => {
+  for (const name of [
+    'public.create_my_branch_collaboration',
+    'public.list_my_branch_collaborations',
+    'public.respond_to_my_branch_collaboration',
+    'public.finish_my_branch_collaboration'
+  ]) {
+    const body = functionBody(name);
+    assert.match(body, /SECURITY DEFINER/);
+    assert.match(body, /SET search_path = ''/);
+    assert.match(body, /auth\.uid\(\)/);
+  }
+});
+
+test('invited branch responses require that exact branch membership and an active branch role', () => {
+  const body = functionBody('private.can_respond_to_branch_collaboration');
+  assert.match(body, /JOIN public\.branch_memberships/);
+  assert.match(body, /JOIN public\.branch_role_assignments/);
+  assert.match(body, /branch_membership\.church_id = p_church_id/);
+  assert.match(body, /branch_role\.church_id = p_church_id/);
+  assert.match(body, /branch_membership\.is_approved IS TRUE/);
+  assert.match(body, /branch_role\.assignment_status = 'active'/);
+  assert.doesNotMatch(body, /organization_role\.role_code = 'owner'/);
+});
+
+test('Organization Owner visibility does not replace explicit partner-branch acceptance', () => {
+  const respond = functionBody('public.respond_to_my_branch_collaboration');
+  assert.match(respond, /private\.can_respond_to_branch_collaboration\(v_organization_id, p_church_id\)/);
+  assert.match(respond, /participant_role = 'partner'/);
+  assert.match(respond, /v_participant_status <> 'pending'/);
+});
+
+test('collaboration responses, cancellation and completion have bounded lifecycle states', () => {
+  assert.match(migration, /response_status IN \('accepted', 'pending', 'declined', 'withdrawn'\)/);
+  assert.match(migration, /status IN \('pending', 'active', 'completed', 'cancelled', 'declined'\)/);
+  assert.match(migration, /Only an accepted, active collaboration can be completed/);
+  assert.match(migration, /response_status = 'withdrawn'/);
+  assert.match(migration, /partner_count/);
+  assert.match(migration, /BETWEEN 1 AND 19/);
+});
+
+test('collaboration projection returns only bounded coordination metadata', () => {
+  const list = functionBody('public.list_my_branch_collaborations');
+  assert.match(list, /'title', collaboration\.title/);
+  assert.match(list, /'summary', collaboration\.summary/);
+  assert.match(list, /'participants'/);
+  assert.doesNotMatch(list, /email|phone|donation|journal|pastoral|case_note/i);
+});
+
+test('fixture covers branch isolation, role denial, lifecycle, RLS and audit', () => {
+  assert.match(fixture, /invited branch member without a leadership role cannot respond/);
+  assert.match(fixture, /cannot accept on behalf of Branch B/);
+  assert.match(fixture, /Cross-organization partner IDs/);
+  assert.match(fixture, /blocked actors/);
+  assert.match(fixture, /all partner branches declining/);
+  assert.match(fixture, /can cancel a pending collaboration/);
+  assert.match(fixture, /forced RLS/);
+  assert.match(fixture, /branch_collaboration_%/);
+});
