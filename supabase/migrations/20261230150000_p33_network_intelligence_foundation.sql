@@ -183,6 +183,14 @@ AS $function$
     )
     FROM public.church_organizations AS organization
     WHERE organization.status = 'active'
+      -- Keep the new Network Intelligence navigation off single-branch
+      -- organizations without changing their existing church dashboards.
+      AND (
+          SELECT pg_catalog.count(*)
+          FROM public.church_organization_branches AS approved_branch
+          WHERE approved_branch.organization_id = organization.id
+            AND approved_branch.branch_status = 'approved'
+      ) >= 2
       AND private.can_view_organization_intelligence(organization.id);
 $function$;
 
