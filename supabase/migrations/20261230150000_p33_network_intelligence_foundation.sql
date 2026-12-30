@@ -67,6 +67,14 @@ AS $function$
                AND actor.status = 'active'
                AND COALESCE(actor.is_blocked, false) IS FALSE
                AND organization.status = 'active'
+               -- Organization-wide Network Intelligence is a multi-branch
+               -- workspace. Single-branch churches retain their existing UI.
+               AND (
+                   SELECT pg_catalog.count(*)
+                   FROM public.church_organization_branches AS approved_branch
+                   WHERE approved_branch.organization_id = p_organization_id
+                     AND approved_branch.branch_status = 'approved'
+               ) >= 2
                AND membership.membership_status = 'active'
                AND membership.profile_status_snapshot = 'active'
                AND membership.profile_is_blocked_snapshot IS FALSE
