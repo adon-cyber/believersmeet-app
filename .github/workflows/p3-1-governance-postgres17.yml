@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: p3-1-governance-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   organization-governance-read-model:
     name: organization-governance-read-model-postgres-17
