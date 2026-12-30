@@ -44,8 +44,8 @@
                 <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Organization workspace</p>
                 <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Governance &amp; Delegation</h1>
                 <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    Review who belongs to the organization, which branches they belong to, and the roles assigned at each scope.
-                    This first release is read-only; changes are not available here yet.
+                    Review organization membership and branch assignments, manage the organization roles within your authority,
+                    and transfer ownership when required. Each role change requires a reason and is recorded in the private governance audit trail.
                 </p>
             </div>
             <a href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
@@ -133,7 +133,7 @@
                 </div>
             </section>
 
-            <dialog id="gov-role-dialog" class="bm-gov-dialog">
+            <dialog id="gov-role-dialog" class="bm-gov-dialog" aria-labelledby="gov-role-dialog-title">
                 <form id="gov-role-form" class="p-6">
                     <div class="mb-5 flex items-start justify-between gap-3">
                         <div>
@@ -157,12 +157,12 @@
                 </form>
             </dialog>
 
-            <dialog id="gov-owner-dialog" class="bm-gov-dialog">
+            <dialog id="gov-owner-dialog" class="bm-gov-dialog" aria-labelledby="gov-owner-dialog-title">
                 <form id="gov-owner-form" class="p-6">
                     <div class="mb-5 flex items-start justify-between gap-3">
                         <div>
                             <p class="bm-gov-label">Owner-only action</p>
-                            <h2 class="mt-1 text-xl font-extrabold text-slate-950">Transfer organization ownership</h2>
+                            <h2 id="gov-owner-dialog-title" class="mt-1 text-xl font-extrabold text-slate-950">Transfer organization ownership</h2>
                             <p class="mt-1 text-sm leading-5 text-slate-600">The incoming person must be an active, eligible organization member. Your Owner assignment will be transferred in one secure transaction.</p>
                         </div>
                         <button type="button" data-gov-close="owner" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -450,6 +450,7 @@
             const branches = Array.isArray(directory.branches) ? directory.branches : [];
             const members = Array.isArray(directory.members) ? directory.members : [];
             const owners = members.filter((member) =>
+                member.account_eligible === true &&
                 Array.isArray(member.organization_roles) &&
                 member.organization_roles.some((role) => role.role_code === 'owner' && role.assignment_status === 'active')
             ).length;
