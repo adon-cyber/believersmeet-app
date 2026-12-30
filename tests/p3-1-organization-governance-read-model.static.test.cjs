@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const migration = read('supabase/migrations/20261230090000_p31_organization_governance_read_model.sql');
+const roleMigration = read('supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql');
 const runtime = read('tests/p3_1_organization_governance_read_model.postgres.sql');
 const design = read('docs/architecture/p3-1-organization-governance-and-delegation.md');
 
@@ -84,4 +85,46 @@ test('the governance workspace uses only secured read RPCs and remains read-only
   assert.match(navigation, /client\.rpc\('list_my_organization_governance_options'\)/);
   assert.match(navigation, /__bmCanManageOrganizationGovernance/);
   assert.match(navigation, /href: 'organization-governance\.html'/);
+});
+
+
+test('P3.1-B role lifecycle RPCs are server-derived, scoped and audited', () => {
+  assert.match(roleMigration, /CREATE OR REPLACE FUNCTION public\.manage_my_organization_role_assignment\(/);
+  assert.match(roleMigration, /CREATE OR REPLACE FUNCTION public\.transfer_my_organization_ownership\(/);
+  assert.match(roleMigration, /v_actor_id uuid := auth\.uid\(\)/);
+  assert.match(roleMigration, /SECURITY DEFINER/);
+  assert.match(roleMigration, /SET search_path = ''/);
+  assert.match(roleMigration, /p_role_code NOT IN \('administrator', 'auditor', 'finance_viewer'\)/);
+  assert.match(roleMigration, /p_action NOT IN \('grant', 'suspend', 'reactivate', 'revoke'\)/);
+  assert.match(roleMigration, /IF p_role_code = 'administrator' AND NOT v_actor_is_owner/);
+  assert.match(roleMigration, /IF p_target_user_id = v_actor_id/);
+  assert.match(roleMigration, /INSERT INTO private\.organization_audit_log/);
+  assert.match(roleMigration, /UPDATE public\.organization_role_assignments/);
+  assert.match(roleMigration, /GRANT EXECUTE ON FUNCTION public\.manage_my_organization_role_assignment/);
+  assert.match(roleMigration, /GRANT EXECUTE ON FUNCTION public\.transfer_my_organization_ownership/);
+});
+
+test('Owner handover activates the incoming eligible Owner before retiring the outgoing Owner', () => {
+  const insertIndex = roleMigration.indexOf('INSERT INTO public.organization_role_assignments');
+  const revokeIndex = roleMigration.indexOf('UPDATE public.organization_role_assignments', insertIndex);
+  const continuityIndex = roleMigration.indexOf('The handover would leave the organization without an eligible Owner');
+  const auditIndex = roleMigration.indexOf("'organization_owner_transferred'");
+  assert.ok(insertIndex >= 0 && revokeIndex > insertIndex && continuityIndex > revokeIndex && auditIndex > continuityIndex);
+  assert.match(roleMigration, /owner_membership\.profile_status_snapshot = 'active'/);
+  assert.match(roleMigration, /owner_membership\.profile_is_blocked_snapshot IS FALSE/);
+  assert.match(roleMigration, /FOR UPDATE/);
+});
+
+test('P3.1-B runtime fixtures cover role actions, escalation denial, owner continuity and atomic audit evidence', () => {
+  for (const scenario of [
+    '$admin_cannot_grant_admin$',
+    '$branch_admin_cannot_manage_org_roles$',
+    '$auditor_cannot_manage_org_roles$',
+    '$owner_role_lifecycle$',
+    '$admin_role_lifecycle$',
+    '$owner_transfer$',
+    '$blocked_owner_transfer_denied$',
+    '$owner_transfer_visibility$'
+  ]) assert.ok(runtime.includes(scenario), 'missing P3.1-B runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230100000_p31_organization_role_lifecycle\.sql/);
 });
