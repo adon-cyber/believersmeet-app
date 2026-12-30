@@ -60,6 +60,7 @@
         const canManagePastoralCare = profile?.__bmCanManagePastoralCare === true;
         const canManageOrganizationGovernance = profile?.__bmCanManageOrganizationGovernance === true;
         const canAccessOrganizationGovernanceAudit = profile?.__bmCanAccessOrganizationGovernanceAudit === true;
+        const canAccessBranchCollaborations = profile?.__bmCanAccessBranchCollaborations === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -130,7 +131,7 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit || canAccessBranchCollaborations) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
@@ -148,6 +149,9 @@
             }
             if (canAccessOrganizationGovernanceAudit) {
                 adminItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
+            }
+            if (canAccessBranchCollaborations) {
+                adminItems.push({ href: 'branch-collaborations.html', label: 'Branch Collaborations', icon: 'fa-people-arrows-left-right' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
@@ -498,6 +502,7 @@
         let canManagePastoralCare = false;
         let canManageOrganizationGovernance = false;
         let canAccessOrganizationGovernanceAudit = false;
+        let canAccessBranchCollaborations = false;
 
         try {
             let attempts = 0;
@@ -553,6 +558,20 @@
                         } catch (governanceAuditError) {
                             console.warn('Governance history navigation check failed closed:', governanceAuditError);
                             canAccessOrganizationGovernanceAudit = false;
+                        }
+
+                        // P3.2 collaboration navigation is independently gated by
+                        // the server-backed list of organizations and exact branches
+                        // where this account may propose or coordinate collaboration.
+                        try {
+                            const { data: collaborationOptions, error: collaborationOptionsError } =
+                                await client.rpc('list_my_branch_collaboration_options');
+                            if (collaborationOptionsError) throw collaborationOptionsError;
+                            canAccessBranchCollaborations =
+                                Array.isArray(collaborationOptions) && collaborationOptions.length > 0;
+                        } catch (collaborationOptionsError) {
+                            console.warn('Branch collaboration navigation check failed closed:', collaborationOptionsError);
+                            canAccessBranchCollaborations = false;
                         }
                     }
 
@@ -630,6 +649,7 @@
             profile.__bmCanManagePastoralCare = canManagePastoralCare;
             profile.__bmCanManageOrganizationGovernance = canManageOrganizationGovernance;
             profile.__bmCanAccessOrganizationGovernanceAudit = canAccessOrganizationGovernanceAudit;
+            profile.__bmCanAccessBranchCollaborations = canAccessBranchCollaborations;
         }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
