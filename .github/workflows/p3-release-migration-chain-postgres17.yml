@@ -1,0 +1,48 @@
+name: P3 integrated migration chain PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/m2-organization-branch-foundation-20261229
+  push:
+    branches:
+      - work/p3-release-validation-20261230
+
+permissions:
+  contents: read
+
+jobs:
+  integrated-migration-chain:
+    name: m2-core-plus-p3-migration-chain-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p3_chain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p3_chain_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Run M2 core then all P3 migrations in one PostgreSQL 17 database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p3_chain_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/p3-release-migration-chain.postgres.sql
