@@ -76,6 +76,14 @@ test('collaboration options are permission-filtered and distinguish host branche
   assert.match(body, /branch\.branch_status = 'approved'/);
 });
 
+test('collaboration navigation requires at least two approved branches', () => {
+  const body = functionBody('public.list_my_branch_collaboration_options');
+  assert.match(body, /approved_branch\.organization_id = organization\.id/);
+  assert.match(body, /approved_branch\.branch_status = 'approved'/);
+  assert.match(body, /\) >= 2/);
+  assert.match(fixture, /single-branch Owner receives no inter-branch collaboration navigation/);
+});
+
 test('invited branch responses require that exact branch membership and an active branch role', () => {
   const body = functionBody('private.can_respond_to_branch_collaboration');
   assert.match(body, /JOIN public\.branch_memberships/);
