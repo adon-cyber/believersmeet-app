@@ -377,17 +377,25 @@
         const memberVerifyStatus = document.getElementById('member-verify-status');
         let pendingMemberJoinCode = '';
         let pendingMemberEmail = '';
+        let pendingMemberInvitationToken = '';
         let memberResendCooldownTimer = null;
+        const invitationParams = new URLSearchParams(window.location.search);
+        const rawInvitationToken = String(invitationParams.get('invite') || '').trim().toLowerCase();
+        const INVITATION_TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+        const invalidInvitationLink = rawInvitationToken.length > 0 && !INVITATION_TOKEN_PATTERN.test(rawInvitationToken);
+        let activeInvitationToken = INVITATION_TOKEN_PATTERN.test(rawInvitationToken) ? rawInvitationToken : '';
         const PENDING_MEMBER_JOIN_STORAGE_KEY = 'bm_pending_member_join_v1';
         const PENDING_MEMBER_JOIN_TTL_MS = 30 * 60 * 1000;
 
         function savePendingMemberJoin(email, joinCode) {
             pendingMemberEmail = String(email || '').trim().toLowerCase();
             pendingMemberJoinCode = String(joinCode || '').trim();
+            pendingMemberInvitationToken = activeInvitationToken;
             try {
                 localStorage.setItem(PENDING_MEMBER_JOIN_STORAGE_KEY, JSON.stringify({
                     email: pendingMemberEmail,
                     joinCode: pendingMemberJoinCode,
+                    invitationToken: pendingMemberInvitationToken,
                     expiresAt: Date.now() + PENDING_MEMBER_JOIN_TTL_MS
                 }));
             } catch (error) {
@@ -403,12 +411,16 @@
                 const pending = JSON.parse(raw);
                 const email = String(pending?.email || '').trim().toLowerCase();
                 const joinCode = String(pending?.joinCode || '').trim();
+                const invitationToken = String(pending?.invitationToken || '').trim().toLowerCase();
+                const validInvitationToken = INVITATION_TOKEN_PATTERN.test(invitationToken);
                 const expiresAt = Number(pending?.expiresAt);
-                if (!email || !joinCode || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+                if (!email || (!joinCode && !validInvitationToken) ||
+                    (joinCode && validInvitationToken) ||
+                    !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
                     localStorage.removeItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
                     return null;
                 }
-                return { email, joinCode, expiresAt };
+                return { email, joinCode, invitationToken: validInvitationToken ? invitationToken : '', expiresAt };
             } catch (_) {
                 return null;
             }
@@ -417,6 +429,8 @@
         function clearPendingMemberJoin() {
             pendingMemberJoinCode = '';
             pendingMemberEmail = '';
+            pendingMemberInvitationToken = '';
+            activeInvitationToken = '';
             try {
                 localStorage.removeItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
             } catch (_) {
@@ -437,10 +451,15 @@
 
         function setSubmitting(value) {
             isSubmitting = value;
-            submitButton.disabled = value || (hasExistingSession && alreadyLinked);
+            const invitationMode = Boolean(activeInvitationToken);
+            submitButton.disabled = value || (hasExistingSession && alreadyLinked && !invitationMode);
 
             if (value) {
                 submitButton.textContent = 'Please wait...';
+            } else if (invitationMode) {
+                submitButton.textContent = hasExistingSession
+                    ? 'Accept Invitation'
+                    : 'Create Account & Accept Invitation';
             } else if (alreadyLinked) {
                 submitButton.textContent = 'Already joined';
             } else {
@@ -466,21 +485,29 @@
 
             sessionPanel.classList.toggle('hidden', !hasExistingSession);
             existingSessionFeedLink.classList.toggle('hidden', !alreadyLinked);
-            churchCodeField.classList.toggle('hidden', alreadyLinked);
-            churchCodeInput.disabled = alreadyLinked;
-            churchCodeInput.required = !alreadyLinked;
+            const invitationMode = Boolean(activeInvitationToken);
+            churchCodeField.classList.toggle('hidden', alreadyLinked || invitationMode);
+            churchCodeInput.disabled = alreadyLinked || invitationMode;
+            churchCodeInput.required = !alreadyLinked && !invitationMode;
 
             if (hasExistingSession) {
                 const email = session.user?.email || 'your signed-in account';
-                sessionMessage.textContent = alreadyLinked
-                    ? `You are already signed in as ${email}, and this account is already linked to a church. Open your church workspace, or sign out locally to create a separate member account.`
-                    : `You are currently signed in as ${email}. Enter the church join code to link this existing member account. To register a different person, sign out locally first.`;
-                pageDescription.textContent = alreadyLinked
-                    ? 'This account already belongs to a church.'
-                    : 'Your existing account is signed in. Only the church join code is needed to link it.';
+                if (invitationMode) {
+                    sessionMessage.textContent = 'You are signed in as ' + email + '. This invitation can be accepted only by this verified email address.';
+                    pageDescription.textContent = 'Review the invitation and choose Accept Invitation to continue.';
+                } else {
+                    sessionMessage.textContent = alreadyLinked
+                        ? `You are already signed in as ${email}, and this account is already linked to a church. Open your church workspace, or sign out locally to create a separate member account.`
+                        : `You are currently signed in as ${email}. Enter the church join code to link this existing member account. To register a different person, sign out locally first.`;
+                    pageDescription.textContent = alreadyLinked
+                        ? 'This account already belongs to a church.'
+                        : 'Your existing account is signed in. Only the church join code is needed to link it.';
+                }
             } else {
                 sessionMessage.textContent = '';
-                pageDescription.textContent = 'Create your member account, then enter the approved church join code to connect to your church.';
+                pageDescription.textContent = invitationMode
+                    ? 'Create your BelieversMeet account with the invited email address. Verify the email code to accept this one-time invitation.'
+                    : 'Create your member account, then enter the approved church join code to connect to your church.';
             }
 
             setSubmitting(false);
@@ -523,6 +550,25 @@
             window.location.replace('feed.html');
         }
 
+        async function acceptMemberInvitation(client, invitationToken) {
+            if (!INVITATION_TOKEN_PATTERN.test(String(invitationToken || ''))) {
+                throw new Error('This invitation link is not valid.');
+            }
+            const { data, error } = await client.rpc('accept_my_organization_member_invitation', {
+                p_invitation_token: invitationToken
+            });
+            if (error) throw error;
+            if (data?.status === 'expired') {
+                throw new Error(data.message || 'This invitation has expired. Ask the organization to send a new link.');
+            }
+            if (!['success', 'already_accepted'].includes(data?.status)) {
+                throw new Error('This invitation could not be accepted. Ask the organization to send a new link.');
+            }
+            const scope = data.scope === 'branch' ? 'branch' : 'organization';
+            clearPendingMemberJoin();
+            window.location.replace('member-invitation-accepted.html?scope=' + encodeURIComponent(scope));
+        }
+
         function showMemberEmailVerification(email, joinCode) {
             savePendingMemberJoin(email, joinCode);
             memberVerifyEmailInput.value = pendingMemberEmail;
@@ -531,7 +577,9 @@
             memberVerifyStatus.className = 'text-sm text-slate-600';
             form.classList.add('hidden');
             memberEmailVerificationPanel.classList.remove('hidden');
-            pageDescription.textContent = 'Check your inbox for the BelieversMeet verification code. Your account will not join the church until your email is verified.';
+            pageDescription.textContent = activeInvitationToken
+                ? 'Check your inbox for the BelieversMeet verification code. Your invitation will be accepted only after the email is verified.'
+                : 'Check your inbox for the BelieversMeet verification code. Your account will not join the church until your email is verified.';
             memberVerifyCodeInput.focus();
         }
 
