@@ -308,4 +308,5 @@ test('P3.3 print stylesheet hides navigation and controls while retaining report
   assert.match(uiPage, /break-inside:avoid/);
   assert.match(uiPage, /class="no-print mb-7/);
   assert.match(uiPage, /class="no-print mb-6/);
+  assert.match(uiPage, /class="no-print">\\s*<label class="bm-intel-label" for="intelligence-organization"/);
 });
