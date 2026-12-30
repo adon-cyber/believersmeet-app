@@ -133,7 +133,8 @@ FROM (VALUES
     ('10000000-0000-0000-0000-000000000003'::uuid),
     ('10000000-0000-0000-0000-000000000004'::uuid),
     ('10000000-0000-0000-0000-000000000005'::uuid),
-    ('10000000-0000-0000-0000-000000000006'::uuid)
+    ('10000000-0000-0000-0000-000000000006'::uuid),
+    ('10000000-0000-0000-0000-000000000008'::uuid)
 ) AS members(user_id);
 
 INSERT INTO public.organization_memberships (
@@ -172,6 +173,7 @@ INSERT INTO public.branch_role_assignments (
 VALUES
 ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000101', '10000000-0000-0000-0000-000000000002', 'branch_admin', 'active'),
 ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000101', '10000000-0000-0000-0000-000000000003', 'branch_admin', 'active'),
+('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000101', '10000000-0000-0000-0000-000000000008', 'branch_admin', 'active'),
 ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000102', '10000000-0000-0000-0000-000000000004', 'pastor', 'active'),
 ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000103', '10000000-0000-0000-0000-000000000005', 'deacon', 'active'),
 ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000104', '20000000-0000-0000-0000-000000000007', 'branch_admin', 'active');
@@ -310,10 +312,12 @@ SELECT pg_temp.assert_true(
 );
 
 -- Ordinary member and an unrelated organization cannot read the collaboration.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000006', false);
 SELECT pg_temp.assert_true(
     public.list_my_branch_collaborations('10000000-0000-0000-0000-000000000001') = '[]'::jsonb,
     'ordinary member receives no collaboration records'
 );
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', false);
 SELECT pg_temp.assert_true(
     public.list_my_branch_collaborations('20000000-0000-0000-0000-000000000001') = '[]'::jsonb,
     'branch leader cannot enumerate a different organization'
