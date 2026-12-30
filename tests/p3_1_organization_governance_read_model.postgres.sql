@@ -101,7 +101,7 @@ CREATE TABLE public.branch_memberships (
 );
 
 CREATE TABLE public.organization_role_assignments (
-    id uuid PRIMARY KEY,
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL,
     user_id uuid NOT NULL,
     role_code text NOT NULL,
