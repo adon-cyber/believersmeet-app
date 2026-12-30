@@ -202,6 +202,71 @@ WHERE church_id = '10000000-0000-4000-8000-000000000001';
 UPDATE public.churches SET status = 'approved'
 WHERE id = '10000000-0000-4000-8000-000000000003';
 
+-- Approval of an additional branch under an existing organization must not
+-- create another Organization Owner from that branch.
+DO $secondary_owner_count$
+DECLARE
+  v_organization_id uuid;
+  v_owner_count integer;
+BEGIN
+  SELECT organization_id INTO v_organization_id
+  FROM public.church_organization_branches
+  WHERE church_id = '10000000-0000-4000-8000-000000000001';
+
+  SELECT count(*)::integer INTO v_owner_count
+  FROM public.organization_role_assignments
+  WHERE organization_id = v_organization_id
+    AND role_code = 'owner'
+    AND assignment_status = 'active'
+    AND revoked_at IS NULL;
+
+  IF v_owner_count <> 1 THEN
+    RAISE EXCEPTION 'M2 integration failed: approval of an additional branch created an unexpected Organization Owner.';
+  END IF;
+END;
+$secondary_owner_count$;
+
+-- An additional branch cannot be approved while its organization has no
+-- existing eligible Owner.
+ALTER TABLE public.churches DISABLE TRIGGER m2_organization_branch_provision_after_insert;
+INSERT INTO public.churches (id, name, status, applicant_user_id, country_code, billing_currency)
+VALUES ('10000000-0000-4000-8000-000000000005', 'Existing Church B - Branch 2', 'pending', NULL, 'UG', 'UGX');
+ALTER TABLE public.churches ENABLE TRIGGER m2_organization_branch_provision_after_insert;
+
+INSERT INTO public.church_organization_branches (organization_id, church_id, branch_status)
+SELECT organization_id, '10000000-0000-4000-8000-000000000005', 'pending'
+FROM public.church_organization_branches
+WHERE church_id = '10000000-0000-4000-8000-000000000002';
+
+DO $secondary_branch_owner_guard$
+DECLARE
+  v_rejected boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.churches SET status = 'approved'
+    WHERE id = '10000000-0000-4000-8000-000000000005';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_rejected := true;
+  END;
+
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'M2 integration failed: an additional branch was approved without an active eligible Organization Owner.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.churches
+    WHERE id = '10000000-0000-4000-8000-000000000005'
+      AND status = 'pending'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.church_organization_branches
+    WHERE church_id = '10000000-0000-4000-8000-000000000005'
+      AND branch_status = 'pending'
+  ) THEN
+    RAISE EXCEPTION 'M2 integration failed: rejected additional-branch approval changed its pending lifecycle state.';
+  END IF;
+END;
+$secondary_branch_owner_guard$;
+
 -- One member is explicitly active in both branches; another member belongs to
 -- Branch 2 only. The organization billing helper must count unique people.
 INSERT INTO public.profiles (id, church_id, role, status, is_blocked, is_approved)
