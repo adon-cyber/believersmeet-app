@@ -45,7 +45,7 @@ test('the directory returns only organization and explicit branch membership/rol
 
 test('the PostgreSQL 17 contract fixture exercises cross-organization, role and eligibility boundaries', () => {
   for (const scenario of [
-    'Owner cannot cross organization boundaries',
+    'Owner crossed organization boundaries',
     'branch-only administrator unexpectedly read',
     'Auditor unexpectedly read',
     'Finance Viewer unexpectedly read',
