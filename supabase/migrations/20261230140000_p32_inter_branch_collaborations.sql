@@ -818,6 +818,77 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.list_my_branch_collaboration_options()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_options jsonb;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to review branch collaboration access.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    WITH eligible_organizations AS (
+        SELECT organization.id, organization.name
+          FROM public.church_organizations AS organization
+         WHERE organization.status = 'active'
+           AND EXISTS (
+                SELECT 1
+                  FROM public.church_organization_branches AS branch
+                 WHERE branch.organization_id = organization.id
+                   AND branch.branch_status = 'approved'
+                   AND private.can_manage_branch_collaboration(
+                        organization.id, branch.church_id
+                   )
+           )
+    ),
+    branch_directory AS (
+        SELECT
+            eligible.organization_id,
+            pg_catalog.jsonb_agg(
+                pg_catalog.jsonb_build_object(
+                    'church_id', branch.church_id,
+                    'branch_name', church.name,
+                    'can_host', private.can_manage_branch_collaboration(
+                        branch.organization_id, branch.church_id
+                    )
+                )
+                ORDER BY church.name, branch.church_id
+            ) AS branches
+        FROM eligible_organizations AS eligible
+        JOIN public.church_organization_branches AS branch
+          ON branch.organization_id = eligible.id
+         AND branch.branch_status = 'approved'
+        JOIN public.churches AS church
+          ON church.id = branch.church_id
+        GROUP BY eligible.organization_id
+    )
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'organization_id', eligible.id,
+                'organization_name', eligible.name,
+                'branches', directory.branches
+            )
+            ORDER BY eligible.name, eligible.id
+        ),
+        '[]'::jsonb
+    )
+      INTO v_options
+      FROM eligible_organizations AS eligible
+      JOIN branch_directory AS directory
+        ON directory.organization_id = eligible.id;
+
+    RETURN v_options;
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.create_my_branch_collaboration(
     uuid, uuid, text, text, text, uuid[], timestamptz, timestamptz
 ) FROM PUBLIC, anon, authenticated;
@@ -828,6 +899,8 @@ FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.finish_my_branch_collaboration(uuid, text, text)
 FROM PUBLIC, anon, authenticated;
 
+REVOKE ALL ON FUNCTION public.list_my_branch_collaboration_options()
+FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_my_branch_collaboration(
     uuid, uuid, text, text, text, uuid[], timestamptz, timestamptz
 ) TO authenticated;
@@ -836,6 +909,9 @@ TO authenticated;
 GRANT EXECUTE ON FUNCTION public.respond_to_my_branch_collaboration(uuid, uuid, text, text)
 TO authenticated;
 GRANT EXECUTE ON FUNCTION public.finish_my_branch_collaboration(uuid, text, text)
+TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.list_my_branch_collaboration_options()
 TO authenticated;
 
 COMMENT ON TABLE private.organization_branch_collaborations IS
