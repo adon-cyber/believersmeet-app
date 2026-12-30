@@ -14,6 +14,29 @@ Implemented in this candidate:
 
 Validation: P3.1 Organization Governance PostgreSQL 17 workflow passed on the candidate commit `3ee8140840dd6b2c1e85810b2f0ed8acf681d8cf`. This is isolated disposable test data only; it is not a Staging database test.
 
+## P3.1-D implementation status — explicit branch-role delegation
+
+The candidate migration `20261230110000_p31_branch_role_lifecycle.sql` adds `public.manage_my_branch_role_assignment(uuid, uuid, uuid, text, text, text)` and reuses the existing M2 `branch_memberships` and `branch_role_assignments` records.
+
+- An active, eligible Organization Owner may grant, suspend, reactivate or revoke branch roles in any approved branch mapped to that Owner's organization.
+- An Organization Administrator may manage Pastor, Deacon, Group Leader and Event Manager assignments only in a branch where that Administrator has an active, explicit Branch Admin assignment and active, approved membership in that exact branch.
+- Only an Organization Owner may grant, suspend, reactivate or revoke the Branch Admin role itself.
+- The target must have an active, eligible organization membership and an explicit active, approved membership in the exact target branch. A role in one branch never authorizes actions in another branch.
+- The branch must be mapped to the selected organization and have approved status. Cross-organization branches, blocked/inactive targets, missing branch memberships and self-targeting are rejected.
+- Every mutation requires a 10–500 character reason, uses the existing assignment lifecycle, and writes a branch-specific metadata-only organization audit row in the same transaction. Direct client table writes remain unavailable.
+- The Governance workspace now renders branch-level role controls only where the current Owner/Admin scope permits them. It routes those controls to the branch RPC, carries the exact branch ID, and requires a reason. The server remains authoritative even if a client alters the request.
+
+The disposable PostgreSQL 17 fixture now includes two branches, an Administrator delegated as Branch Admin in only the East branch, a Branch Admin with no organization governance role, an ordinary member, an explicit target member in both branches, a blocked target, and an organization in another tenant. It verifies:
+- Administrator access denied in the non-delegated branch.
+- Administrator cannot grant Branch Admin.
+- Administrator can manage ministry roles in the delegated branch only.
+- Branch Admin without an Organization Owner/Administrator role cannot invoke P3.1 governance management.
+- Owner can manage roles in both approved branches, including a branch where the Owner has no branch membership.
+- Cross-organization branch, blocked target and target without explicit branch membership are rejected.
+- Exactly seven branch-specific audit entries and expected final branch-role states.
+
+Validation: latest candidate commit `d24ed52de672b267ecde735fe1635ccb2fd84b64` passed the P3.1 PostgreSQL 17 workflow and the backup-helper static validation workflow. Both static/UI security contracts and the disposable PostgreSQL 17 runtime fixture passed. This is not a Staging database test.
+
 ## P3.1-C implementation status — organization governance workspace
 
 The first interactive workspace slice is now implemented in `organization-governance.html` and `js/workspace-nav.js`:
