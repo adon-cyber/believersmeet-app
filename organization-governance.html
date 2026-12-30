@@ -62,6 +62,8 @@
             </div>
         </section>
 
+        <section id="gov-complete" class="hidden mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-semibold text-emerald-900" role="status" aria-live="polite"></section>
+
         <section id="gov-workspace" class="hidden">
             <div class="bm-gov-card mb-6 grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,.7fr)] md:items-end">
                 <div>
@@ -211,6 +213,169 @@
             }).join('');
         }
 
+        function roleChoicesForActor() {
+            const roles = Array.isArray(state.selectedOption?.role_codes) ? state.selectedOption.role_codes : [];
+            return roles.includes('owner')
+                ? ['administrator', 'auditor', 'finance_viewer']
+                : ['auditor', 'finance_viewer'];
+        }
+
+        function openRoleDialog(userId, displayName, action, roleCode) {
+            state.roleDialogTarget = { userId, action, roleCode };
+            const roleSelect = el('gov-role-code');
+            const actionSelect = el('gov-role-action');
+            const roleDialog = el('gov-role-dialog');
+            const allowedRoles = roleChoicesForActor();
+            roleSelect.innerHTML = (action === 'grant' ? [roleCode] : [roleCode]).filter((code) => allowedRoles.includes(code))
+                .map((code) => '<option value="' + escapeHtml(code) + '">' + escapeHtml(humanize(code)) + '</option>').join('');
+            actionSelect.innerHTML = '<option value="' + escapeHtml(action) + '">' + escapeHtml(humanize(action)) + '</option>';
+            roleSelect.disabled = true;
+            actionSelect.disabled = true;
+            el('gov-role-dialog-title').textContent = humanize(action) + ' organization role';
+            el('gov-role-dialog-person').textContent = displayName || 'Selected organization member';
+            el('gov-role-reason').value = '';
+            el('gov-role-error').textContent = '';
+            el('gov-role-error').classList.add('hidden');
+            el('gov-role-submit').disabled = false;
+            if (!roleSelect.value || !allowedRoles.includes(roleSelect.value)) {
+                showFeedback('This role change is not available to your current organization role.', 'error');
+                return;
+            }
+            roleDialog.showModal();
+        }
+
+        function openOwnerTransferDialog() {
+            const members = Array.isArray(state.directory?.members) ? state.directory.members : [];
+            const candidates = members.filter((member) =>
+                member.user_id !== state.currentUserId &&
+                member.account_eligible === true &&
+                member.membership_status === 'active'
+            );
+            const target = el('gov-owner-target');
+            target.innerHTML = candidates.map((member) =>
+                '<option value="' + escapeHtml(member.user_id) + '">' +
+                escapeHtml(member.display_name || 'Organization member') +
+                (member.email ? ' · ' + escapeHtml(member.email) : '') + '</option>'
+            ).join('');
+            el('gov-owner-reason').value = '';
+            el('gov-owner-error').textContent = '';
+            el('gov-owner-error').classList.add('hidden');
+            el('gov-owner-submit').disabled = candidates.length === 0;
+            if (candidates.length) el('gov-owner-dialog').showModal();
+        }
+
+        function bindGovernanceActions() {
+            el('gov-members').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-gov-role-open]');
+                if (!button) return;
+                const member = (state.directory?.members || []).find((item) => item.user_id === button.dataset.userId);
+                if (!member) return;
+                openRoleDialog(
+                    member.user_id,
+                    member.display_name,
+                    button.dataset.govRoleOpen,
+                    button.dataset.roleCode
+                );
+            });
+
+            document.querySelectorAll('[data-gov-close="role"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-role-dialog').close());
+            });
+            document.querySelectorAll('[data-gov-close="owner"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-owner-dialog').close());
+            });
+            el('gov-owner-transfer-open').addEventListener('click', openOwnerTransferDialog);
+
+            el('gov-role-form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const target = state.roleDialogTarget;
+                const reason = el('gov-role-reason').value.trim();
+                if (!target || reason.length < 10 || reason.length > 500) {
+                    el('gov-role-error').textContent = 'Enter a reason between 10 and 500 characters.';
+                    el('gov-role-error').classList.remove('hidden');
+                    return;
+                }
+                const submit = el('gov-role-submit');
+                submit.disabled = true;
+                submit.textContent = 'Saving…';
+                try {
+                    const { data, error } = await state.client.rpc('manage_my_organization_role_assignment', {
+                        p_organization_id: state.selectedOrganizationId,
+                        p_target_user_id: target.userId,
+                        p_role_code: target.roleCode,
+                        p_action: target.action,
+                        p_reason: reason
+                    });
+                    if (error) throw error;
+                    el('gov-role-dialog').close();
+                    showFeedback(data?.status === 'already_assigned'
+                        ? 'That organization role is already active.'
+                        : 'The organization role has been updated.');
+                    await loadDirectory(state.selectedOrganizationId);
+                } catch (error) {
+                    console.error('[organization-governance] role update failed:', error);
+                    el('gov-role-error').textContent = 'We could not update that organization role. Check your access, the target account and the reason, then try again.';
+                    el('gov-role-error').classList.remove('hidden');
+                } finally {
+                    submit.disabled = false;
+                    submit.textContent = 'Confirm role change';
+                }
+            });
+
+            el('gov-owner-form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const targetUserId = el('gov-owner-target').value;
+                const reason = el('gov-owner-reason').value.trim();
+                if (!targetUserId || reason.length < 10 || reason.length > 500) {
+                    el('gov-owner-error').textContent = 'Choose an eligible incoming Owner and enter a reason between 10 and 500 characters.';
+                    el('gov-owner-error').classList.remove('hidden');
+                    return;
+                }
+                const confirmed = window.confirm('Transfer ownership of this organization to the selected person? This changes who holds the Owner role.');
+                if (!confirmed) return;
+                const submit = el('gov-owner-submit');
+                submit.disabled = true;
+                submit.textContent = 'Transferring…';
+                try {
+                    const { error } = await state.client.rpc('transfer_my_organization_ownership', {
+                        p_organization_id: state.selectedOrganizationId,
+                        p_target_user_id: targetUserId,
+                        p_reason: reason
+                    });
+                    if (error) throw error;
+                    el('gov-owner-dialog').close();
+                    showFeedback('Organization ownership has been transferred. Your access is being refreshed.');
+                    const { data, error: optionsError } = await state.client.rpc('list_my_organization_governance_options');
+                    if (optionsError) throw optionsError;
+                    state.options = Array.isArray(data) ? data : [];
+                    const select = el('gov-organization-select');
+                    if (!state.options.length) {
+                        el('gov-workspace').classList.add('hidden');
+                        el('gov-complete').textContent = 'Ownership transfer completed successfully. Your previous Owner access has ended. Return to the Dashboard to continue.';
+                        el('gov-complete').classList.remove('hidden');
+                        return;
+                    }
+                    select.innerHTML = '<option value="">Choose an organization</option>' + state.options.map((option) =>
+                        '<option value="' + escapeHtml(option.organization_id) + '">' +
+                        escapeHtml(option.organization_name || 'Organization') + ' · ' +
+                        escapeHtml((option.role_codes || []).map(humanize).join(', ')) + '</option>'
+                    ).join('');
+                    const retained = state.options.find((option) => option.organization_id === state.selectedOrganizationId);
+                    const next = retained || state.options[0];
+                    select.value = next.organization_id;
+                    await loadDirectory(next.organization_id);
+                    showFeedback('Organization ownership has been transferred successfully.');
+                } catch (error) {
+                    console.error('[organization-governance] ownership transfer failed:', error);
+                    el('gov-owner-error').textContent = 'We could not complete the ownership transfer. The previous Owner assignment remains unchanged unless the secure handover succeeded.';
+                    el('gov-owner-error').classList.remove('hidden');
+                } finally {
+                    submit.disabled = false;
+                    submit.textContent = 'Confirm ownership transfer';
+                }
+            });
+        }
+
         function renderDirectory(directory) {
             const organization = directory.organization || {};
             const branches = Array.isArray(directory.branches) ? directory.branches : [];
@@ -281,6 +446,7 @@
                 }
 
                 const select = el('gov-organization-select');
+                bindGovernanceActions();
                 select.innerHTML = '<option value="">Choose an organization</option>' + state.options.map((option) =>
                     '<option value="' + escapeHtml(option.organization_id) + '">' +
                     escapeHtml(option.organization_name || 'Organization') + ' · ' +
