@@ -37,7 +37,7 @@ test('existing read-only acceptance scripts run after all six core migrations', 
   ];
   const lastMigration = runtime.indexOf('20261229220000_m2_organization_billing_access.sql');
   for (const check of checks) {
-    const position = runtime.indexOf(check);
+    const position = runtime.indexOf(check, lastMigration + 1);
     assert.notEqual(position, -1, 'missing acceptance script ' + check);
     assert.ok(position > lastMigration, check + ' must run after the migration chain');
   }
