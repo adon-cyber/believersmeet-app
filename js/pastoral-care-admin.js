@@ -5,7 +5,7 @@
 (function () {
     'use strict';
 
-    const state = { client: null, profile: null, roster: [], routes: [], policy: null };
+    const state = { client: null, profile: null, churchId: null, branchContext: null, branchScopeMode: 'legacy-primary', roster: [], routes: [], policy: null };
     const $ = id => document.getElementById(id);
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -56,11 +56,45 @@
             .maybeSingle();
 
         if (error) throw error;
-        if (!profile || profile.role !== 'church_admin' ||
-            profile.status !== 'active' || profile.is_blocked === true || !profile.church_id) {
-            throw new Error('Only the active Church Admin for this church can configure Pastoral Care.');
+        if (!profile || profile.status !== 'active' || profile.is_blocked === true) {
+            throw new Error('An active, unblocked account is required to configure Pastoral Care.');
         }
+
         state.profile = profile;
+        state.branchContext = await (window.BelieversMeetBranchContextReady || Promise.resolve(null));
+        state.churchId = state.branchContext
+            ? (state.branchContext.getSelectedBranchId?.() || null)
+            : (profile.church_id || null);
+
+        if (!state.churchId) {
+            throw new Error('Your account has no active, approved branch membership for Pastoral Care.');
+        }
+
+        // The server decides whether this user can administer Pastoral Care on
+        // this exact branch. An Organization role or profile role is not enough.
+        const { data: canManageBranch, error: branchPermissionError } = await state.client.rpc(
+            'can_manage_pastoral_care_configuration',
+            { p_church_id: state.churchId }
+        );
+
+        if (branchPermissionError) {
+            if (!isUnavailableRpc(branchPermissionError)) throw branchPermissionError;
+
+            // Old installations may not have branch-scoped Pastoral Care yet.
+            // Preserve the old Church Admin path only for the legacy primary
+            // church. Never fall back to that path for a secondary branch.
+            if (profile.role !== 'church_admin' ||
+                (state.branchContext && state.churchId !== profile.church_id)) {
+                throw new Error('Branch-specific Pastoral Care authorization is not deployed for the selected branch yet.');
+            }
+            state.branchScopeMode = 'legacy-primary';
+        } else {
+            if (canManageBranch !== true) {
+                throw new Error('You do not have Pastoral Care administration permission for the selected branch.');
+            }
+            state.branchScopeMode = 'branch';
+        }
+
         return true;
     }
 
@@ -91,7 +125,7 @@
         const host = $('pastoral-care-pastor-roster');
 
         if (!state.roster.length) {
-            host.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-500 sm:col-span-2">No active, unblocked Pastors are currently eligible. Appoint an eligible Pastor through the church member-management workflow first.</div>';
+            host.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-500 sm:col-span-2">No active, unblocked Pastors are currently eligible for this branch. Appoint an eligible Pastor through the branch member-management workflow first.</div>';
             $('pastoral-care-route-state').textContent = 'No eligible Pastors available.';
             $('pastoral-care-save-routes').disabled = true;
             return;
@@ -117,15 +151,30 @@
     }
 
     async function loadWorkspace() {
-        const [policyResult, rosterResult, routesResult] = await Promise.all([
+        const [policyResult, routesResult] = await Promise.all([
             state.client.rpc('get_pastoral_care_admin_policy', {
-                p_church_id: state.profile.church_id
+                p_church_id: state.churchId
             }),
-            state.client.rpc('get_pastoral_care_route_roster'),
             state.client.rpc('get_pastoral_care_routes', {
-                p_church_id: state.profile.church_id
+                p_church_id: state.churchId
             })
         ]);
+
+        let rosterResult = state.branchScopeMode === 'branch'
+            ? await state.client.rpc('get_pastoral_care_route_roster', {
+                p_church_id: state.churchId
+            })
+            : await state.client.rpc('get_pastoral_care_route_roster');
+
+        if (rosterResult.error && isUnavailableRpc(rosterResult.error) &&
+            state.branchScopeMode === 'branch' &&
+            state.profile.role === 'church_admin' &&
+            state.churchId === state.churchId) {
+            // The primary-branch fallback is safe only when the selected
+            // context is still the original church and the legacy role matches.
+            state.branchScopeMode = 'legacy-primary';
+            rosterResult = await state.client.rpc('get_pastoral_care_route_roster');
+        }
 
         const failed = [policyResult, rosterResult, routesResult].find(result => result.error);
         if (failed?.error) {
@@ -174,7 +223,7 @@
         button.disabled = true;
         try {
             const { error } = await state.client.rpc('set_pastoral_care_intake_policy', {
-                p_church_id: state.profile.church_id,
+                p_church_id: state.churchId,
                 p_is_enabled: enabled,
                 p_consent_version: enabled ? consentVersion : null,
                 p_consent_text: enabled ? consentText : null,
@@ -208,7 +257,7 @@
         button.disabled = true;
         try {
             const { data, error } = await state.client.rpc('set_pastoral_care_routes', {
-                p_church_id: state.profile.church_id,
+                p_church_id: state.churchId,
                 p_pastor_profile_ids: selected
             });
             if (error) throw error;

@@ -13,6 +13,8 @@ const accountingHtml = read('accounting.html');
 const attendance = read('js/attendance.js');
 const attendanceHtml = read('attendance.html');
 const groups = read('groups.html');
+const pastoral = read('js/pastoral-care-admin.js');
+const pastoralHtml = read('pastoral-care-admin.html');
 const migration = read('supabase/migrations/20261230080000_m2_active_branch_context_options.sql');
 const runtime = read('tests/m2-organization-core-postgres17.runtime.sql');
 
@@ -30,7 +32,7 @@ test('selector is opt-in and remains hidden on unsupported or single-context pag
   assert.match(workspaceNav, /!document\.body\.hasAttribute\('data-bm-active-branch-workspace'\)/);
   assert.match(workspaceNav, /options\.length <= 1/);
   assert.match(workspaceCss, /\.bm-workspace-branch-context\.hidden \{ display: none !important; \}/);
-  for (const html of [accountingHtml, attendanceHtml, groups]) {
+  for (const html of [accountingHtml, attendanceHtml, groups, pastoralHtml]) {
     assert.match(html, /data-bm-active-branch-workspace="true"/);
   }
 });
@@ -53,6 +55,16 @@ test('Attendance and Groups request the selected branch without changing profile
   assert.match(groups, /\.eq\('church_id',\s*activeGroupChurchId\)/);
   assert.equal((groups.match(/currentUserProfile\.church_id/g) || []).length, 1,
     'the legacy primary church ID may appear only as the one-branch fallback');
+});
+
+test('Pastoral Care authorizes and reads routes against the selected branch', () => {
+  assert.match(pastoral, /can_manage_pastoral_care_configuration/);
+  assert.match(pastoral, /state\.branchContext[\s\S]*?state\.churchId/);
+  assert.match(pastoral, /get_pastoral_care_route_roster', \{\s*p_church_id:\s*state\.churchId/);
+  assert.match(pastoral, /get_pastoral_care_admin_policy'[\s\S]*?p_church_id:\s*state\.churchId/);
+  assert.match(pastoral, /get_pastoral_care_routes'[\s\S]*?p_church_id:\s*state\.churchId/);
+  assert.match(pastoral, /state\.branchContext && state\.churchId !== profile\.church_id/);
+  assert.match(pastoral, /state\.branchScopeMode = 'legacy-primary'/);
 });
 
 test('branch context options never create membership or update the legacy profile pointer', () => {
