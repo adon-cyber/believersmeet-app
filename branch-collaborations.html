@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Branch Collaborations | BelieversMeet</title>
+  <meta name="description" content="Coordinate joint ministry initiatives across branches in your church organization.">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth-guard.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body{background:#f5f7fb}
+    .bm-collab-card{border:1px solid #e2e8f0;border-radius:1.1rem;background:#fff;box-shadow:0 8px 28px rgba(15,23,42,.045)}
+    .bm-collab-label{color:#64748b;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+    .bm-collab-control{width:100%;min-height:2.9rem;border:1px solid #cbd5e1;border-radius:.8rem;background:#fff;padding:.68rem .85rem;color:#0f172a}
+    .bm-collab-control:focus{outline:3px solid rgba(37,99,235,.15);border-color:#2563eb}
+    .bm-collab-button{border:1px solid #dbe3ef;border-radius:.75rem;padding:.65rem .9rem;font-size:.84rem;font-weight:750;color:#334155;background:#fff}
+    .bm-collab-button.primary{border-color:#1d4ed8;color:#fff;background:#1d4ed8}
+    .bm-collab-button.danger{border-color:#fecaca;color:#b91c1c;background:#fff}
+    .bm-collab-button:disabled{opacity:.5;cursor:not-allowed}
+    .bm-collab-badge{display:inline-flex;align-items:center;border-radius:999px;padding:.28rem .62rem;font-size:.72rem;font-weight:800;background:#eff6ff;color:#1d4ed8}
+    .bm-collab-badge.active{background:#ecfdf5;color:#047857}
+    .bm-collab-badge.pending{background:#fff7ed;color:#c2410c}
+    .bm-collab-badge.completed{background:#f1f5f9;color:#475569}
+    .bm-collab-badge.declined,.bm-collab-badge.cancelled{background:#fef2f2;color:#b91c1c}
+    .bm-collab-branch{display:flex;align-items:flex-start;gap:.65rem;border:1px solid #e2e8f0;border-radius:.8rem;padding:.75rem;background:#fff}
+    .bm-collab-branch input{margin-top:.2rem;accent-color:#1d4ed8}
+    .bm-collab-dialog{width:min(520px,calc(100vw - 2rem));border:0;border-radius:1rem;padding:0;box-shadow:0 24px 80px rgba(15,23,42,.25)}
+    .bm-collab-dialog::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(3px)}
+    @media(max-width:640px){.bm-collab-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>
+</head>
+<body class="min-h-screen text-slate-900">
+  <div id="navbar"></div>
+  <script src="js/workspace-nav.js?v=20261230-p3-2-collaboration"></script>
+
+  <main class="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+    <header class="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Organization workspace</p>
+        <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Branch Collaborations</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Bring branches together around outreach, worship, training and shared ministry programmes. Each invited branch chooses whether to participate.</p>
+      </div>
+      <a href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Dashboard
+      </a>
+    </header>
+
+    <section id="collab-loading" class="bm-collab-card mb-6 p-5" aria-live="polite">
+      <div class="flex items-center gap-3 text-sm font-semibold text-slate-600">
+        <i class="fa-solid fa-circle-notch fa-spin text-blue-700" aria-hidden="true"></i> Loading your collaboration access…
+      </div>
+    </section>
+    <section id="collab-error" class="mb-6 hidden rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="alert">
+      <h2 class="font-extrabold">Branch Collaborations are not available</h2>
+      <p id="collab-error-message" class="mt-1 leading-6">We could not confirm your access to an approved branch.</p>
+    </section>
+    <section id="collab-workspace" class="hidden">
+      <div class="bm-collab-card mb-6 grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,.7fr)] md:items-end">
+        <div>
+          <label class="bm-collab-label" for="collab-organization">Organization</label>
+          <select id="collab-organization" class="bm-collab-control mt-2"></select>
+          <p class="mt-2 text-xs leading-5 text-slate-500">Only organizations with at least one branch you are authorized to coordinate are listed.</p>
+        </div>
+        <div class="rounded-xl bg-blue-50 px-4 py-3">
+          <div class="flex items-center gap-2 text-sm font-extrabold text-blue-950"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Branch-by-branch approval</div>
+          <p class="mt-1 text-xs leading-5 text-blue-900">A proposal does not enroll a branch automatically. An eligible leader from each invited branch must accept or decline.</p>
+        </div>
+      </div>
+
+      <div id="collab-feedback" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm font-semibold" role="status" aria-live="polite"></div>
+
+      <section class="bm-collab-card mb-6 p-5">
+        <div class="mb-5">
+          <p class="bm-collab-label">Start a shared initiative</p>
+          <h2 class="mt-1 text-xl font-extrabold text-slate-950">Propose a collaboration</h2>
+          <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-500">Choose a host branch where you have an active responsibility, then invite approved partner branches in this organization.</p>
+        </div>
+        <form id="collab-create-form" class="space-y-4">
+          <div class="grid gap-4 md:grid-cols-2">
+            <div>
+              <label class="bm-collab-label" for="collab-host-branch">Host branch</label>
+              <select id="collab-host-branch" class="bm-collab-control mt-2" required></select>
+            </div>
+            <div>
+              <label class="bm-collab-label" for="collab-category">Initiative type</label>
+              <select id="collab-category" class="bm-collab-control mt-2" required>
+                <option value="outreach">Community outreach</option>
+                <option value="joint_worship">Joint worship service</option>
+                <option value="training">Ministry training</option>
+                <option value="ministry_program">Shared ministry programme</option>
+                <option value="resource_sharing">Resource sharing</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="bm-collab-label" for="collab-title">Initiative title</label>
+              <input id="collab-title" class="bm-collab-control mt-2" type="text" minlength="5" maxlength="120" required placeholder="e.g. Joint Community Outreach Weekend">
+            </div>
+            <div class="md:col-span-2">
+              <label class="bm-collab-label" for="collab-summary">What are you proposing?</label>
+              <textarea id="collab-summary" class="bm-collab-control mt-2" rows="3" minlength="10" maxlength="2000" required placeholder="Describe the purpose, expected activities and how partner branches can participate."></textarea>
+            </div>
+            <div>
+              <label class="bm-collab-label" for="collab-start">Proposed start (optional)</label>
+              <input id="collab-start" class="bm-collab-control mt-2" type="datetime-local">
+            </div>
+            <div>
+              <label class="bm-collab-label" for="collab-end">Proposed end (optional)</label>
+              <input id="collab-end" class="bm-collab-control mt-2" type="datetime-local">
+            </div>
+          </div>
+          <div>
+            <p class="bm-collab-label">Invite partner branches</p>
+            <div id="collab-partner-branches" class="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <p class="text-sm text-slate-500">Choose an organization to view approved branches.</p>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">Invite at least one and no more than nineteen partner branches. A branch cannot invite itself.</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <p class="max-w-2xl text-xs leading-5 text-slate-500">This workspace coordinates proposals only. It does not transfer members or share private finance, giving or Pastoral Care records.</p>
+            <button id="collab-create-submit" type="submit" class="bm-collab-button primary"><i class="fa-solid fa-paper-plane mr-1" aria-hidden="true"></i> Send collaboration proposal</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="bm-collab-card overflow-hidden">
+        <div class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p class="bm-collab-label">Shared ministry activity</p>
+            <h2 class="mt-1 text-xl font-extrabold text-slate-950">Collaboration proposals</h2>
+            <p class="mt-1 text-xs text-slate-500">Only collaboration records linked to a branch you are authorized to coordinate are shown.</p>
+          </div>
+          <div class="w-full sm:w-56">
+            <label for="collab-filter" class="sr-only">Filter collaborations</label>
+            <select id="collab-filter" class="bm-collab-control">
+              <option value="all">All statuses</option>
+              <option value="pending">Awaiting responses</option>
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+              <option value="declined">Declined</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div id="collab-list" class="space-y-4 p-5">
+          <p class="text-sm text-slate-500">Choose an organization to load collaboration proposals.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="collab-close-dialog" class="bm-collab-dialog" aria-labelledby="collab-close-title">
+    <form id="collab-close-form" class="p-6">
+      <div class="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <p class="bm-collab-label">Collaboration update</p>
+          <h2 id="collab-close-title" class="mt-1 text-xl font-extrabold text-slate-950">Complete collaboration</h2>
+          <p id="collab-close-description" class="mt-1 text-sm text-slate-600">Record why this collaboration is being closed.</p>
+        </div>
+        <button id="collab-close-dismiss" type="button" class="bm-collab-button" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <label for="collab-close-reason" class="bm-collab-label">Reason (required)</label>
+      <textarea id="collab-close-reason" class="bm-collab-control mt-2" rows="4" minlength="10" maxlength="500" required placeholder="Enter a reason between 10 and 500 characters."></textarea>
+      <p id="collab-close-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="collab-close-cancel" type="button" class="bm-collab-button">Cancel</button>
+        <button id="collab-close-submit" type="submit" class="bm-collab-button primary">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="js/branch-collaborations.js?v=20261230-p3-2-ui"></script>
+</body>
+</html>
