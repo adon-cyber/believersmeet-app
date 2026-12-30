@@ -213,7 +213,7 @@ BEGIN
     END IF;
 
     v_month_start := (
-        pg_catalog.date_trunc('month', pg_catalog.current_date)::date
+        pg_catalog.date_trunc('month', pg_catalog.statement_timestamp())::date
         - ((p_months - 1) * interval '1 month')
     )::date;
 
@@ -232,7 +232,7 @@ BEGIN
 
     SELECT
         pg_catalog.count(DISTINCT ministry_group.id),
-        pg_catalog.count(DISTINCT group_member.user_id)
+        pg_catalog.count(DISTINCT eligible_group_member.user_id)
       INTO v_group_count, v_group_participant_count
       FROM public.groups AS ministry_group
       JOIN public.church_organization_branches AS branch
@@ -287,7 +287,7 @@ BEGIN
 
     WITH month_series AS (
         SELECT (
-            pg_catalog.date_trunc('month', pg_catalog.current_date)::date
+            pg_catalog.date_trunc('month', pg_catalog.statement_timestamp())::date
             - (series.month_offset * interval '1 month')
         )::date AS month_start
         FROM pg_catalog.generate_series(0, p_months - 1) AS series(month_offset)
@@ -299,7 +299,7 @@ BEGIN
           FROM private.organization_intelligence_eligible_branch_members(p_organization_id) AS eligible_member
          WHERE eligible_member.joined_at IS NOT NULL
            AND eligible_member.joined_at >= v_month_start::timestamptz
-           AND eligible_member.joined_at < (pg_catalog.current_date + interval '1 day')::timestamptz
+           AND eligible_member.joined_at < (CURRENT_DATE + interval '1 day')::timestamptz
          GROUP BY pg_catalog.date_trunc('month', eligible_member.joined_at)::date
     )
     SELECT COALESCE(
@@ -324,7 +324,7 @@ BEGIN
 
     WITH month_series AS (
         SELECT (
-            pg_catalog.date_trunc('month', pg_catalog.current_date)::date
+            pg_catalog.date_trunc('month', pg_catalog.statement_timestamp())::date
             - (series.month_offset * interval '1 month')
         )::date AS month_start
         FROM pg_catalog.generate_series(0, p_months - 1) AS series(month_offset)
@@ -348,7 +348,7 @@ BEGIN
            AND branch.branch_status = 'approved'
          WHERE attendance_session.status = 'closed'
            AND attendance_session.starts_at >= v_month_start::timestamptz
-           AND attendance_session.starts_at < (pg_catalog.current_date + interval '1 day')::timestamptz
+           AND attendance_session.starts_at < (CURRENT_DATE + interval '1 day')::timestamptz
          GROUP BY pg_catalog.date_trunc('month', attendance_session.starts_at)::date
     )
     SELECT COALESCE(
