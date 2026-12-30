@@ -84,6 +84,10 @@ test('public analytics endpoints are SECURITY DEFINER and use an empty search pa
 
 test('all small member cohorts are suppressed in summaries and monthly trends', () => {
   assert.match(migration, /v_minimum_cohort integer := 10/);
+  assert.match(migration, /private\.organization_intelligence_cohort_band/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION private\.organization_intelligence_cohort_band\(bigint\)/);
+  assert.match(migration, /\* 5;/);
+
   assert.match(migration, /v_active_member_count >= v_minimum_cohort/);
   assert.match(migration, /v_group_participant_count >= v_minimum_cohort/);
   assert.match(migration, /v_attendance_participant_count >= v_minimum_cohort/);
