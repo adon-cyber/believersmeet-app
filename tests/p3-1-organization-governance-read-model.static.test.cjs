@@ -85,6 +85,10 @@ test('the governance workspace uses secured directory and role RPCs without dire
   assert.match(page, /gov-role-reason/);
   assert.match(page, /minlength="10" maxlength="500"/);
   assert.match(page, /window\.confirm\(/);
+  assert.match(page, /data-gov-role-open/);
+  assert.match(page, /gov-owner-transfer-open/);
+  assert.match(page, /gov-owner-target/);
+  assert.match(page, /transferSucceeded/);
   assert.match(page, /member\.account_eligible === true/);
   assert.doesNotMatch(page, /\.from\(['"](?:church_organizations|church_organization_branches|organization_memberships|branch_memberships|organization_role_assignments|branch_role_assignments)['"]\)/);
   assert.match(navigation, /client\.rpc\('list_my_organization_governance_options'\)/);
