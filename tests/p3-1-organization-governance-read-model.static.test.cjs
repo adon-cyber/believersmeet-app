@@ -15,6 +15,9 @@ test('P3.1-A governance directory derives identity from auth.uid and uses a lock
   assert.match(migration, /v_actor_id uuid := auth\.uid\(\)/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_my_organization_governance_directory\(uuid\)\s+FROM PUBLIC, anon/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_governance_directory\(uuid\)\s+TO authenticated/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.list_my_organization_governance_options\\(\\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.list_my_organization_governance_options\\(\\)\\s+TO authenticated/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\\.list_my_organization_governance_options\\(\\)\\s+FROM PUBLIC, anon/);
 });
 
 test('only active eligible Organization Owners and Administrators can read the directory', () => {
@@ -48,6 +51,473 @@ test('the PostgreSQL 17 contract fixture exercises cross-organization, role and 
     '$cross_org_denied
   ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
   assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+  for (const scenario of [
+    '$owner_options});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$branch_admin_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$auditor_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$finance_viewer_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$member_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$stale_snapshot_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$blocked_profile_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    'P3.1-A: direct client table SELECT access must remain revoked.'
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$admin_options});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$branch_admin_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$auditor_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$finance_viewer_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$member_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$stale_snapshot_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$blocked_profile_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    'P3.1-A: direct client table SELECT access must remain revoked.'
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$auditor_options_denied});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$branch_admin_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$auditor_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$finance_viewer_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$member_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$stale_snapshot_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$blocked_profile_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    'P3.1-A: direct client table SELECT access must remain revoked.'
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$finance_viewer_options_denied});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$branch_admin_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$auditor_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$finance_viewer_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$member_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$stale_snapshot_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$blocked_profile_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    'P3.1-A: direct client table SELECT access must remain revoked.'
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$blocked_options_denied});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$branch_admin_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$auditor_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$finance_viewer_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$member_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$stale_snapshot_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    '$blocked_profile_denied
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+,
+    'P3.1-A: direct client table SELECT access must remain revoked.'
+  ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230090000_p31_organization_governance_read_model\.sql/);
+});
+
+test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
+  assert.match(design, /Organisation membership does not create branch membership/);
+  assert.match(design, /Existing financial roles[\s\S]*must not be copied into organisation roles/);
+  assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
+  assert.match(design, /Branch Admin authority never extends to another branch/);
+});
+
+  ]) assert.ok(runtime.includes(scenario), 'missing options scenario: ' + scenario);
 });
 
 test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicitly separate', () => {
