@@ -1517,15 +1517,18 @@
             .filter(Boolean)
             .join(' ')
             .toLowerCase();
-        return error?.code === 'PGRST202'
-            || error?.code === '42883'
-            || (message.includes(String(functionName || '').toLowerCase())
-                && (/could not find the function|does not exist|schema cache/.test(message)));
+        const functionNameLower = String(functionName || '').toLowerCase();
+        const referencesExpectedFunction = functionNameLower
+            && message.includes(functionNameLower);
+        return Boolean(referencesExpectedFunction)
+            && (error?.code === 'PGRST202'
+                || error?.code === '42883'
+                || /could not find the function|does not exist|schema cache/.test(message));
     }
 
     function canUseLegacyPrimaryBranchEventApi() {
         const profile = currentUserProfile;
-        if (!profile?.church_id || profile.status !== 'active' || profile.is_blocked === true) return false;
+        if (!profile?.church_id || profile.status !== 'active' || profile.is_blocked !== false) return false;
         if (profile.role === 'church_admin') return true;
         return profile.role === 'admin' && profile.is_approved === true;
     }
