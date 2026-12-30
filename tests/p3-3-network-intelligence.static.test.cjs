@@ -293,7 +293,7 @@ test('P3.3 leadership report print action uses the loaded aggregate report only'
   assert.match(uiPage, /id="intelligence-print-organization"/);
   assert.match(uiPage, /id="intelligence-print-period"/);
   assert.match(uiPage, /id="intelligence-print-generated"/);
-  assert.match(uiScript, /state\.report && !?state\.activity/);
+  assert.match(uiScript, /!state\.report \|\| !state\.activity/);
   assert.match(uiScript, /window\.print\(\)/);
   assert.match(uiScript, /intelligence-print'\)\.disabled = false/);
   assert.match(uiScript, /intelligence-print'\)\.disabled = true/);
