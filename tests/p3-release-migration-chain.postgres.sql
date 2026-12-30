@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Cumulative compatibility rehearsal:
 -- 1) Build the M2 organization/billing foundation in a disposable PG17 database.
@@ -6,7 +6,7 @@
 -- 3) Apply every P3 migration in its integrated release order.
 -- This fixture never connects to BelieversMeet Staging or Production.
 
-\\ir m2-organization-core-postgres17.runtime.sql
+\ir m2-organization-core-postgres17.runtime.sql
 
 -- The M2 core fixture intentionally uses a small auth.users contract only
 -- where P3.1 invitation acceptance needs confirmed-email state.
@@ -89,14 +89,14 @@ CREATE TABLE public.rsvps (
 
 -- Ordered P3 release migrations: governance, delegation, audit, invitations,
 -- collaboration, then privacy-preserving network and activity intelligence.
-\\ir ../supabase/migrations/20261230150000_p31_organization_governance_read_model.sql
-\\ir ../supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql
-\\ir ../supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql
-\\ir ../supabase/migrations/20261230180000_p31_governance_audit_read_model.sql
-\\ir ../supabase/migrations/20261230190000_p31_organization_member_invitations.sql
-\\ir ../supabase/migrations/20261230200000_p32_inter_branch_collaborations.sql
-\\ir ../supabase/migrations/20261230210000_p33_network_intelligence_foundation.sql
-\\ir ../supabase/migrations/20261230220000_p33_event_programme_intelligence.sql
+\ir ../supabase/migrations/20261230150000_p31_organization_governance_read_model.sql
+\ir ../supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql
+\ir ../supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql
+\ir ../supabase/migrations/20261230180000_p31_governance_audit_read_model.sql
+\ir ../supabase/migrations/20261230190000_p31_organization_member_invitations.sql
+\ir ../supabase/migrations/20261230200000_p32_inter_branch_collaborations.sql
+\ir ../supabase/migrations/20261230210000_p33_network_intelligence_foundation.sql
+\ir ../supabase/migrations/20261230220000_p33_event_programme_intelligence.sql
 
 DO $assert_release_chain$
 BEGIN
