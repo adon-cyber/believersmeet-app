@@ -189,10 +189,69 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.list_my_organization_governance_options()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT COALESCE(
+        jsonb_agg(
+            jsonb_build_object(
+                'organization_id', organization.id,
+                'organization_name', organization.name,
+                'organization_status', organization.status,
+                'primary_church_id', organization.primary_church_id,
+                'billing_currency', organization.billing_currency,
+                'role_codes', (
+                    SELECT COALESCE(
+                        jsonb_agg(role_assignment.role_code ORDER BY role_assignment.role_code),
+                        '[]'::jsonb
+                    )
+                    FROM public.organization_role_assignments AS role_assignment
+                    WHERE role_assignment.organization_id = organization.id
+                      AND role_assignment.user_id = auth.uid()
+                      AND role_assignment.role_code IN ('owner', 'administrator')
+                      AND role_assignment.assignment_status = 'active'
+                      AND role_assignment.revoked_at IS NULL
+                )
+            )
+            ORDER BY organization.name, organization.id
+        ),
+        '[]'::jsonb
+    )
+    FROM public.church_organizations AS organization
+    JOIN public.organization_memberships AS membership
+      ON membership.organization_id = organization.id
+    JOIN public.profiles AS actor
+      ON actor.id = membership.user_id
+    JOIN public.organization_role_assignments AS role_assignment
+      ON role_assignment.organization_id = organization.id
+     AND role_assignment.user_id = actor.id
+    WHERE actor.id = auth.uid()
+      AND actor.status = 'active'
+      AND COALESCE(actor.is_blocked, false) IS FALSE
+      AND membership.membership_status = 'active'
+      AND membership.profile_status_snapshot = 'active'
+      AND membership.profile_is_blocked_snapshot IS FALSE
+      AND role_assignment.role_code IN ('owner', 'administrator')
+      AND role_assignment.assignment_status = 'active'
+      AND role_assignment.revoked_at IS NULL;
+$function$;
+
+REVOKE ALL ON FUNCTION public.list_my_organization_governance_options()
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_my_organization_governance_options()
+    TO authenticated;
+
 REVOKE ALL ON FUNCTION public.get_my_organization_governance_directory(uuid)
     FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_governance_directory(uuid)
     TO authenticated;
+
+COMMENT ON FUNCTION public.list_my_organization_governance_options() IS
+    'P3.1-A returns only organization choices for which the caller has an active, eligible Owner or Administrator assignment. Exposes no member details or direct table access.';
 
 COMMENT ON FUNCTION public.get_my_organization_governance_directory(uuid) IS
     'P3.1-A read-only directory for active, eligible Organization Owners and Administrators. Returns organization membership and explicit branch membership/role assignments only; does not grant direct table access or expose financial, pastoral, audit-detail, donor or private-message records.';
