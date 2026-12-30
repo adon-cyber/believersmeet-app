@@ -242,6 +242,7 @@ SELECT pg_temp.expect_denied(
 
 -- The collaboration options RPC returns only organizations with manageable
 -- branches and marks exactly which branch the current actor can host from.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
 SELECT pg_temp.assert_true(
     (public.list_my_branch_collaboration_options()->0->>'organization_id')
         = '10000000-0000-0000-0000-000000000001',
