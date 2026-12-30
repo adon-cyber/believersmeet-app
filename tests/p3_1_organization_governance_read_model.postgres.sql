@@ -458,6 +458,20 @@ BEGIN
 END;
 $owner_options$;
 
+-- An Owner of a single-branch organization receives no new organization
+-- governance navigation; the legacy church-admin experience remains available.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+DO $single_branch_owner_options_denied$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-A: single-branch Owner received new organization governance navigation.';
+    END IF;
+END;
+$single_branch_owner_options_denied$;
+
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 DO $admin_options$
 DECLARE
@@ -982,6 +996,19 @@ BEGIN
     END IF;
 END;
 $owner_audit_history$;
+
+-- Governance History is also hidden from single-branch organizations.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+DO $single_branch_owner_audit_options_denied$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_audit_options();
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-E: single-branch Owner received new organization audit navigation.';
+    END IF;
+END;
+$single_branch_owner_audit_options_denied$;
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
 DO $auditor_audit_history$
