@@ -1,0 +1,175 @@
+# P3.1 — Organization Governance and Delegation
+
+Status: architecture proposal on `work/p3-1-organization-governance-20261230`. This document does not add database objects, change runtime permissions, or authorize a Staging/Production deployment.
+
+Baseline: M2 organization/branch foundation candidate at `0261bfdfef2539a9ea6464413b3cc6ae27e9f5df`. The M2 migrations remain candidate work and must pass their release gates before deployment. Do not replay the full Preview migration directory against Staging; reconcile the exact Staging-applied migration-source manifest first.
+
+## 1. Outcome
+
+Give an organisation's authorised leaders a clear, auditable way to manage organisation membership, assign organisation roles, and delegate explicitly scoped branch responsibilities.
+
+A single-branch church must retain its familiar church workspace. Organisation governance controls appear only when an organisation has multiple branches or when an authorised organisation-level administrator opens the organisation workspace.
+
+The governing rule is:
+
+**Organisation authority manages the organisation. Branch authority manages only the explicitly assigned branch. Neither automatically grants access to another branch's restricted records.**
+
+## 2. Reuse the M2 identity and role model
+
+P3.1 must extend the existing M2 structures rather than create a second role system:
+
+- `public.church_organizations` — organisation identity and lifecycle.
+- `public.church_organization_branches` — the one-to-many organisation-to-church/branch mapping. Existing church UUIDs remain unchanged.
+- `public.organization_memberships` — organisation membership and global account-eligibility snapshots.
+- `public.branch_memberships` — explicit membership of an individual branch.
+- `public.organization_role_assignments` — organisation-scoped role grants.
+- `public.branch_role_assignments` — branch-scoped role grants.
+- `private.organization_audit_log` — private, organisation-scoped administrative history.
+
+The initial role catalog is the M2 catalog:
+
+| Scope | Role | Intended authority |
+|---|---|---|
+| Organisation | Owner | Organisation identity, branch structure, owner/administrator assignments, organisation membership governance and billing-contact control. |
+| Organisation | Administrator | Routine organisation administration and only the branch operations explicitly delegated to them. Cannot grant themselves Owner or take over billing authority. |
+| Organisation | Auditor | Approved consolidated, read-only reporting and governance history; no unrestricted raw transaction or confidential ministry access. |
+| Organisation | Finance Viewer | Approved aggregate financial reporting only; no raw journals, posting, approvals, reconciliation, refunds or payment actions. |
+| Branch | Branch Admin | Administrative operations within the specifically assigned branch and permitted functions. |
+| Branch | Pastor | Pastoral/ministry responsibilities in the specifically assigned branch; confidential case notes remain assigned-caregiver-only. |
+| Branch | Deacon | Branch-scoped ministry responsibilities. |
+| Branch | Group Leader | Branch-scoped group responsibilities. |
+| Branch | Event Manager | Branch-scoped event and volunteer responsibilities. |
+
+Existing financial roles (including Accountant, Finance Admin and Financial Approver) remain in the separate branch-level Finance role model. They must not be copied into organisation roles or implied by an organisation role.
+
+Platform Super Admin remains separately controlled by the private platform-admin allowlist. It is not an organisation role.
+
+## 3. Membership and delegation rules
+
+1. Organisation membership does not create branch membership.
+2. An organisation role does not by itself permit a person to read or edit branch attendance, member, visitor, event, finance, storage or pastoral records.
+3. A branch role grant must name one branch and a user with an eligible organisation membership and an explicit membership in that same branch.
+4. The branch must belong to the selected organisation. A role assignment cannot be attached to a branch from another organisation.
+5. Existing `branch_role_assignments` are the first-line explicit branch-delegation records. Use their `granted_by`, `grant_reason`, assignment status, grant source and revocation metadata. Do not introduce a generic arbitrary-permission table unless an acceptance case proves that the existing branch-role model cannot express the required delegation.
+6. Organisation Administrators may not create or modify Owner, Administrator, billing-contact or financial-role grants. Owner-only controls must be protected by server-side checks.
+7. Branch Admin authority never extends to another branch. A person serving in two branches requires separate active branch memberships and role assignments in both.
+8. Revoking or suspending a role in one branch must not silently remove a separately granted role in another branch.
+9. A global account block or deactivation must suspend effective access everywhere through the M2 eligibility lifecycle. Re-activation must not silently resurrect a revoked grant.
+10. Role and membership changes must be auditable and transactional: either the authorised change and its audit record both commit, or neither does.
+
+## 4. Owner continuity and non-escalation
+
+- An organisation must never be left without an eligible active Owner through an ordinary self-service operation.
+- Owner transfer must verify the incoming Owner is an active, unblocked organisation member with current eligibility snapshots.
+- The transfer must grant the incoming Owner and retire or demote the outgoing Owner in one transaction, with an immutable audit event.
+- A user cannot grant themselves a higher role, approve their own elevation, or bypass the organisation scope check by changing a client-supplied organisation or church ID.
+- An Administrator cannot assign Owner or Administrator, change the billing contact, or alter platform Super Admin status.
+- A Branch Admin cannot assign themselves into another branch or into a financial role.
+- If no eligible Owner remains because an account is deleted or globally blocked, recovery must use a separate privileged recovery process with explicit audit evidence. Do not create an implicit automatic Owner.
+
+The implementation must decide whether an organisation may have multiple simultaneous Owners. Until that decision is approved in the acceptance fixtures, do not add a database constraint that assumes exactly one Owner.
+
+## 5. Privacy and separation boundaries
+
+- Organisation Auditor receives only documented aggregates and a limited, purpose-appropriate governance audit view. No direct access to raw financial journals, payment credentials, donor-level private information or pastoral records.
+- Organisation Finance Viewer receives permitted aggregate financial views only. It cannot create, edit, submit, approve, post, reconcile, reverse or refund.
+- Finance maker-checker separation remains branch-level. The preparer cannot approve their own journal, reconciliation or budget decision.
+- Pastoral Care notes remain visible only to the assigned, active caregiver with the correct branch permission. Owner, Administrator, Auditor and Finance Viewer roles do not bypass that boundary.
+- Beneficiary/welfare, counselling, child-protection, private message and sensitive member information are excluded from general organisation dashboards and audit payloads.
+- Audit details must record administrative facts (actor, target, organisation, branch, action, reason, timestamp and safe before/after role metadata) but must not copy case notes, credentials, authentication tokens or private message contents.
+- Every exposed table remains RLS-enabled. Client UI visibility is supplementary; RPC, RLS and Storage controls enforce access server-side.
+
+## 6. Governance actions to design
+
+The first implementation slice should provide secure, auditable actions for:
+
+1. Read the organisation directory and current organisation/branch membership status.
+2. Add or remove eligible organisation members using the approved invitation/onboarding path.
+3. Assign, suspend, reactivate and revoke organisation roles within the actor's authority.
+4. Assign, suspend and revoke branch roles for a selected branch without changing the user's membership in other branches.
+5. Transfer organisation ownership without a zero-owner interval.
+6. Review a permission-filtered organisation governance history.
+7. Show the actor the exact organisation and branch scope before confirming a sensitive change.
+
+Do not build a broad permission editor in the first slice. Start with the fixed role catalog above and explicitly tested role transitions. New permission codes require a documented use case, security review and tests before implementation.
+
+## 7. Server-side implementation requirements
+
+Every mutating action must be implemented by a narrowly scoped server-side RPC or trusted service. Required controls:
+
+- Derive the actor from `auth.uid()`; never trust a client-supplied actor ID.
+- Check active, unblocked profile state and organisation-membership eligibility.
+- Check the actor's active organisation role and, for branch operations, exact branch membership and role/delegation.
+- Verify the selected branch is mapped to the selected organisation.
+- Validate the target user's organisation and branch memberships independently.
+- Use fixed role allowlists; reject unknown or higher-privilege role transitions.
+- Require a meaningful reason for privileged grant, revocation and ownership-transfer actions.
+- Write `private.organization_audit_log` in the same transaction as the change.
+- Use function-level empty `search_path` on SECURITY DEFINER routines and schema-qualify object references.
+- Revoke execution from PUBLIC and anon; grant only the exact authenticated/trusted caller roles required.
+- Do not grant direct client writes to membership, role-assignment or audit tables.
+- Keep role assignment, revocation and audit history idempotent and safe under retry.
+- Return human-readable outcome messages to the UI; never expose raw SQL errors, role internals or RPC names.
+
+## 8. Acceptance scenarios before implementation is considered complete
+
+### Organisation scope
+- A member of Organisation X cannot enumerate or read Organisation Y.
+- Organisation membership alone cannot read a branch's private attendance, visitors, events, member details, files or Finance records.
+- A branch role granted in Branch A does not work in Branch B.
+- A target branch from another organisation is rejected even if the actor is an Owner or Administrator.
+
+### Role administration
+- An Owner can perform approved Owner-level governance actions.
+- An Administrator can perform only the documented routine actions and cannot grant Owner, Administrator or billing-contact control.
+- An Auditor has only permitted aggregate and audit views.
+- A Finance Viewer cannot access raw journals or perform financial mutations.
+- Unknown role codes, self-elevation, unauthorised escalation and duplicate active grants are rejected.
+- Suspending or revoking one branch role leaves a separately granted role in another branch unchanged.
+
+### Ownership and audit
+- Owner transfer is atomic, checks the target's current eligibility and leaves at least one active Owner.
+- An unauthorised user cannot transfer ownership or remove the last active Owner.
+- Each successful governance change has exactly one corresponding audit record with actor, target, organisation, branch (when relevant), reason and timestamp.
+- A failed change leaves no audit record that falsely implies success.
+- Audit records cannot be edited or deleted by client roles.
+
+### Finance and Pastoral Care
+- Organisation roles never grant branch financial roles.
+- Finance maker-checker separation remains enforced.
+- Organisation Owner/Administrator/Auditor/Finance Viewer cannot read confidential Pastoral Care follow-up notes unless the user independently qualifies as the assigned active caregiver.
+- General governance reports and audit details exclude confidential pastoral, welfare, child-protection and private-message contents.
+
+### Compatibility
+- Existing single-branch churches retain their current UI and workflows.
+- Existing church UUIDs, branch membership provenance, subscription bill-to branch, invoices, payments, currency and merchant settlement are unchanged.
+- A person in multiple branches is still counted once for organisation billing.
+- Existing explicit invitations and revoked/removed membership states are preserved.
+
+## 9. Delivery sequence
+
+**P3.1-A — Governance contracts and read model**
+- Confirm the role-transition matrix and the precise Owner/Admin authority.
+- Define read-only organisation and branch membership views.
+- Add disposable PostgreSQL 17 fixtures for positive and negative access cases.
+
+**P3.1-B — Secure role lifecycle**
+- Implement audited grant, suspend, reactivate, revoke and ownership-transfer RPCs.
+- Add tests for non-escalation, owner continuity, cross-branch isolation, eligibility snapshots and atomic audit.
+
+**P3.1-C — Governance workspace**
+- Add the organisation governance interface for authorised roles.
+- Make the selected organisation and branch explicit in every management screen.
+- Preserve the existing single-church experience.
+
+**P3.1-D — Acceptance and release evidence**
+- Run static, PostgreSQL 17 runtime, role/account browser and mobile acceptance.
+- Reconcile the Staging migration-source manifest before any Staging migration replay.
+- Do not apply any candidate migration to Staging without separate explicit authorisation. Production remains untouched.
+
+## 10. Current dependencies and non-goals
+
+- Depends on the M2.3 organization/branch identity, membership and role-assignment foundation and the M2.4 lifecycle/security compatibility work.
+- M2 candidate migrations are not a release. Their complete acceptance, the Staging migration-source manifest and the applicable browser checks remain release gates.
+- This phase does not redesign branch Finance roles, Pastoral Care assignment rules, billing/settlement ownership, platform Super Admin permissions or the existing church UUID model.
+- This phase does not deploy or apply migrations. It first establishes the authority contract and executable acceptance cases.
