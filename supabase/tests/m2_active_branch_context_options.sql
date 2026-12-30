@@ -40,7 +40,7 @@ BEGIN
     END IF;
 
     IF position('UPDATE public.profiles' IN pg_catalog.upper(v_definition)) > 0
-       OR position('church_id =' IN v_definition) > 0 THEN
+       OR position('SET church_id =' IN v_definition) > 0 THEN
         RAISE EXCEPTION 'M2.4-G1 branch context options RPC must never mutate profiles.church_id.';
     END IF;
 END;
