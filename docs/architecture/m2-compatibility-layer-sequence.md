@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: The combined M2.3 through M2.4-D2 candidate migration sequence and all six stage-specific acceptance scripts passed in disposable PostgreSQL 17 on 30 December 2026. M2.4-E1/E2/E3 and M2.4-F1/F2A/F2B/F2C candidate slices also passed their separate feature-level CI checks. M2.4-G UI/API compatibility and full Staging release preflight remain pending. No M2.3/M2.4 SQL has been applied to Staging or Production.
+Status: The combined M2.3 through M2.4-D2 candidate migration sequence and all six stage-specific acceptance scripts passed in disposable PostgreSQL 17 on 30 December 2026. M2.4-E1/E2/E3 and M2.4-F1/F2A/F2B/F2C candidate slices also passed their separate feature-level CI checks. M2.4-G single-branch navigation options are now tested on P3.1/P3.2/P3.3 stacked candidates; shared active-branch context and browser acceptance remain open. No M2.3/M2.4 SQL has been applied to Staging or Production.
 
 ## Goal
 
@@ -204,12 +204,16 @@ The public event directory must preserve the current exclusion of invite-only ev
 
 ## M2.4-G — UI and API compatibility
 
-- Single-branch organizations continue to use the existing dashboard and church-specific navigation.
-- New organization navigation appears only when the user belongs to a multi-branch organization and has the relevant organization role.
-- A branch selector changes the active branch context but does not silently change the user's underlying branch memberships.
-- Branch-specific admin workspaces list only rows from the active branch unless an explicitly authorized organization aggregate endpoint is used.
+**Completed compatibility slice — single-branch navigation suppression.** P3.1, P3.2 and P3.3 candidate option RPCs now require at least two approved branches before offering the new Governance, Governance History, Collaboration or Network Intelligence workspace. The new single-branch tests passed in the PostgreSQL 17 workflows for P3.1 (52802122870, 52802133832), P3.2 (52801870928, 52801881546), P3.3 (52802337290, 52802346150) and the P3.3-C Reports stack (52802523820, 52802532725). These changes do not rewrite profiles.church_id, create branch membership, or replace the existing single-branch dashboard/navigation.
+
+**Still open — shared active-branch context and browser acceptance.** Current Governance UI selects an organization; Collaboration selects a host branch for a collaboration action; Network Intelligence selects an organization. There is not yet one shared active-branch selector/context provider used by branch-specific admin workspaces. Existing pages continue to use their legacy primary-church context unless their own feature RPC already takes an explicit branch ID.
+
+- A shared branch selector must be backed by a server-authorized options/context contract and return only explicit active branch memberships with eligible role scope. A global Organization Owner/Administrator role must not silently grant access to every branch.
+- Changing active branch context must not change profiles.church_id or create/revive branch memberships. Revoked/stale branch selections must fail closed.
+- Migrate branch-specific admin workspaces in small feature groups so each reads/writes only the selected authorized branch. Organization aggregate endpoints remain explicit and aggregate-only.
 - Organization Auditor and Finance Viewer endpoints return aggregate results only, never raw branch transaction or pastoral rows.
-- Keep Super Admin authorization in `private.platform_admins`; organization roles never imply platform privileges.
+- Keep Super Admin authorization in private.platform_admins; organization roles never imply platform privileges.
+- Complete browser acceptance for the single-branch dashboard, multi-branch navigation, branch switching and per-workspace row isolation before enabling multi-branch operations in Staging.
 
 ## M2.4 acceptance gates
 
@@ -230,7 +234,7 @@ The public event directory must preserve the current exclusion of invite-only ev
 
 - M2.3 through M2.4-D2 passed together in disposable PostgreSQL 17, with a checkpoint after each migration stage. Apply them only as one reviewed, ordered Staging release sequence; do not apply M2.3 alone.
 - M2.4-E/F feature slices passed their individual PostgreSQL/static workflows, but the full migration chain including E/F and real cross-branch Staging/browser acceptance remain required before enabling multi-branch operations.
-- Complete the M2.4-G UI/API compatibility audit: preserve single-branch UI, explicit branch membership, active-branch data scoping and platform Super Admin isolation.
+- Complete the remaining M2.4-G shared active-branch context provider, incremental workspace adoption, stale-selection fail-closed tests and browser acceptance. The single-branch navigation suppression portion is complete and verified on the stacked P3.1/P3.2/P3.3/Reports candidates.
 - Preserve the 146-entry Staging migration-source manifest and complete the migration replay preflight before any Staging migration application.
 - Keep Production untouched throughout the Staging/Preview acceptance cycle.
 
