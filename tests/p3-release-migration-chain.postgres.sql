@@ -8,6 +8,14 @@
 
 \ir m2-organization-core-postgres17.runtime.sql
 
+-- Bring the minimal M2 core fixture profile row shape up to the full existing
+-- application profile contract used by governance directory and invitations.
+ALTER TABLE public.profiles
+    ADD COLUMN IF NOT EXISTS username text,
+    ADD COLUMN IF NOT EXISTS full_name text,
+    ADD COLUMN IF NOT EXISTS display_name text,
+    ADD COLUMN IF NOT EXISTS email text;
+
 -- The M2 core fixture intentionally uses a small auth.users contract only
 -- where P3.1 invitation acceptance needs confirmed-email state.
 CREATE TABLE auth.users (
