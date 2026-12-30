@@ -94,6 +94,14 @@ test('public analytics endpoints are SECURITY DEFINER and use an empty search pa
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_intelligence\(uuid, integer\)[\s\S]*?TO authenticated/);
 });
 
+test('Network Intelligence navigation is limited to organizations with at least two approved branches', () => {
+  const body = functionBody('public.list_my_organization_intelligence_options');
+  assert.match(body, /approved_branch\.organization_id = organization\.id/);
+  assert.match(body, /approved_branch\.branch_status = 'approved'/);
+  assert.match(body, /\) >= 2/);
+  assert.match(fixture, /single-branch Owner receives no Network Intelligence navigation/);
+});
+
 test('all small member cohorts are suppressed in summaries and monthly trends', () => {
   assert.match(migration, /v_minimum_cohort integer := 10/);
   assert.match(migration, /private\.organization_intelligence_cohort_band/);
