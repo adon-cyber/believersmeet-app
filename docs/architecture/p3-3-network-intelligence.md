@@ -28,8 +28,9 @@ Finance Viewer and branch-only roles do not receive this organization-wide analy
 - All metrics are organization-wide; no branch names, IDs or per-branch rows are returned.
 - No member IDs, names, emails, group names, rosters, individual attendance rows or free-text records are returned.
 - Active members are deduplicated across all eligible branches.
-- Membership and group participant counts require at least 10 distinct eligible people to be displayed.
-- Attendance metrics and monthly trend cells require at least 10 distinct eligible attendees; smaller cohorts return a null value and a suppression flag.
+- Membership and group participant counts require at least 10 distinct eligible people to be displayed and are returned in fixed ten-person bands (for example, 20–29), not as exact counts.
+- Attendance participant metrics and monthly trend cells require at least 10 distinct eligible attendees; smaller cohorts return a null value and a suppression flag. Visible participant counts are returned in ten-person bands.
+- Present/late share is rounded to the nearest five percentage points to make single-mark changes less revealing.
 - Group totals are suppressed when fewer than 3 groups exist.
 - The dashboard displays the suppression rule to readers; privacy is enforced in SQL, not only in JavaScript.
 - No donation, payment, settlement, accounting journal, finance or Pastoral Care data is read.
