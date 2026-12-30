@@ -132,7 +132,7 @@ test('Governance invitation UI shares one-time links and keeps tokens out of the
   const invitationList = getBlock(governancePage, 'function renderInvitations(invitations)', 'async function submitCreateInvitation');
   assert.ok(invitationList.length > 0);
   assert.doesNotMatch(invitationList, /invitation_token/);
-  assert.match(governancePage, /invitationUrl\.searchParams\.set\('invite', data\.invitation_token\)/);
+  assert.match(governancePage, /inviteUrl\.searchParams\.set\('invite', data\.invitation_token\)/);
   const scripts = inlineScripts(governancePage);
   assert.equal(scripts.length, 1, 'expected one inline Governance page script');
   assert.doesNotThrow(() => new vm.Script(scripts[0]), 'Governance invitation controls script must parse');
