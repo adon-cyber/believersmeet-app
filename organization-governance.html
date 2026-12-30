@@ -295,6 +295,8 @@
                     el('gov-role-error').classList.remove('hidden');
                     return;
                 }
+                if ((target.action === 'revoke' || target.action === 'suspend') &&
+                    !window.confirm(humanize(target.action) + ' this organization role for the selected person?')) return;
                 const submit = el('gov-role-submit');
                 submit.disabled = true;
                 submit.textContent = 'Saving…';
@@ -334,6 +336,7 @@
                 const confirmed = window.confirm('Transfer ownership of this organization to the selected person? This changes who holds the Owner role.');
                 if (!confirmed) return;
                 const submit = el('gov-owner-submit');
+                let transferSucceeded = false;
                 submit.disabled = true;
                 submit.textContent = 'Transferring…';
                 try {
@@ -343,6 +346,7 @@
                         p_reason: reason
                     });
                     if (error) throw error;
+                    transferSucceeded = true;
                     el('gov-owner-dialog').close();
                     showFeedback('Organization ownership has been transferred. Your access is being refreshed.');
                     const { data, error: optionsError } = await state.client.rpc('list_my_organization_governance_options');
@@ -366,9 +370,15 @@
                     await loadDirectory(next.organization_id);
                     showFeedback('Organization ownership has been transferred successfully.');
                 } catch (error) {
-                    console.error('[organization-governance] ownership transfer failed:', error);
-                    el('gov-owner-error').textContent = 'We could not complete the ownership transfer. The previous Owner assignment remains unchanged unless the secure handover succeeded.';
-                    el('gov-owner-error').classList.remove('hidden');
+                    console.error('[organization-governance] ownership transfer follow-up failed:', error);
+                    if (transferSucceeded) {
+                        el('gov-workspace').classList.add('hidden');
+                        el('gov-complete').textContent = 'Ownership transfer was completed successfully. We could not refresh your organization list, so reload this page to see your updated access.';
+                        el('gov-complete').classList.remove('hidden');
+                    } else {
+                        el('gov-owner-error').textContent = 'We could not complete the ownership transfer. No ownership change was recorded.';
+                        el('gov-owner-error').classList.remove('hidden');
+                    }
                 } finally {
                     submit.disabled = false;
                     submit.textContent = 'Confirm ownership transfer';
