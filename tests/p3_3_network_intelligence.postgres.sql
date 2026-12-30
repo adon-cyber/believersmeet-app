@@ -432,13 +432,13 @@ SELECT pg_temp.assert_true(
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', false);
 SELECT pg_temp.assert_true(
-    (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000001')->'overview'->>'active_members')::integer = 21,
+    (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000001')->'overview'->>'active_members') = '20–29',
     'Organization Auditor can read aggregates'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
 SELECT pg_temp.assert_true(
-    (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000001')->'overview'->>'active_members')::integer = 21,
+    (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000001')->'overview'->>'active_members') = '20–29',
     'Organization Administrator can read aggregates'
 );
 
