@@ -1416,7 +1416,7 @@ BEGIN
     );
     IF jsonb_array_length(v_empty->'items') <> 0
        OR v_empty->>'has_more' <> 'false'
-       OR v_empty->'next_cursor' IS NOT NULL THEN
+       OR v_empty->>'next_cursor' IS NOT NULL THEN
         RAISE EXCEPTION 'P3.1-E: empty audit page did not return a clean empty result.';
     END IF;
 END;
