@@ -22,7 +22,14 @@
   }
 
   function numberFormat(value) {
+    if (value == null || value === '') return '—';
+    if (typeof value === 'string' && /\d+\s*[–-]\s*\d+/.test(value)) return value;
     return new Intl.NumberFormat().format(Number(value || 0));
+  }
+
+  function bucketLowerBound(value) {
+    const match = /^(\d+)/.exec(String(value ?? '').replace(/,/g, ''));
+    return match ? Number(match[1]) : 0;
   }
 
   function showError(message) {
@@ -120,7 +127,7 @@
         'Present/late share',
         overview.attendance_mark_share_percent == null
           ? '—'
-          : Number(overview.attendance_mark_share_percent).toFixed(1) + '%',
+          : Math.round(Number(overview.attendance_mark_share_percent)) + '%, rounded',
         'Share of recorded marks that were present or late; not a roster attendance rate.',
         overview.attendance_marks_suppressed === true,
         'fa-chart-pie'
@@ -153,17 +160,17 @@
 
     const visibleValues = items
       .filter((item) => item.suppressed !== true && item[valueKey] != null)
-      .map((item) => Number(item[valueKey]));
+      .map((item) => bucketLowerBound(item[valueKey]));
     const maximum = Math.max(1, ...visibleValues);
 
     target.innerHTML = items.map((item) => {
       const suppressed = item.suppressed === true || item[valueKey] == null;
-      const value = suppressed ? null : Number(item[valueKey]);
+      const value = suppressed ? null : bucketLowerBound(item[valueKey]);
       const width = suppressed ? 0 : Math.max(2, Math.round((value / maximum) * 100));
       const visual = suppressed
         ? '<span class="bm-intel-suppressed">Hidden</span>'
         : '<div class="bm-intel-track"><div class="bm-intel-fill" style="width:' + width + '%"></div></div>';
-      const display = suppressed ? '—' : numberFormat(value);
+      const display = suppressed ? '—' : String(item[valueKey]);
       return '<div class="bm-intel-trend-row">' +
         '<span class="month">' + escapeHtml(monthLabel(item.month)) + '</span>' +
         '<div class="min-w-0">' + visual + '</div>' +
