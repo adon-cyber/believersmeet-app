@@ -11,6 +11,7 @@ const joinPage = read('join-church.html');
 const signupEdge = read('supabase/functions/member-signup/index.ts');
 const invitationMigration = read('supabase/migrations/20261230130000_p31_organization_member_invitations.sql');
 const successPage = read('member-invitation-accepted.html');
+const governancePage = read('organization-governance.html');
 
 function getBlock(source, startText, endText) {
   const start = source.indexOf(startText);
@@ -116,4 +117,23 @@ test('invitation acceptance is atomic and does not create leadership or finance 
   assert.doesNotMatch(accept, /INSERT INTO public\.organization_role_assignments|INSERT INTO public\.branch_role_assignments|UPDATE public\.profiles\s+SET\s+church_id/i);
   assert.match(invitationMigration, /REVOKE ALL ON TABLE private\.organization_member_invitations/);
   assert.match(invitationMigration, /FORCE ROW LEVEL SECURITY/);
+});
+
+
+test('Governance invitation UI shares one-time links and keeps tokens out of the invitation list', () => {
+  assert.match(governancePage, /Member invitations/);
+  assert.match(governancePage, /create_my_organization_member_invitation/);
+  assert.match(governancePage, /list_my_organization_member_invitations/);
+  assert.match(governancePage, /revoke_my_organization_member_invitation/);
+  assert.match(governancePage, /actorCanManageBranch\(branch\.church_id\)/);
+  assert.match(governancePage, /navigator\.clipboard\.writeText\(link\)/);
+  assert.match(governancePage, /Create a one-time link and share it/);
+  assert.match(governancePage, /The token will not appear again in the invitation list/);
+  const invitationList = getBlock(governancePage, 'function renderInvitations(invitations)', 'async function submitCreateInvitation');
+  assert.ok(invitationList.length > 0);
+  assert.doesNotMatch(invitationList, /invitation_token/);
+  assert.match(governancePage, /invitationUrl\.searchParams\.set\('invite', data\.invitation_token\)/);
+  const scripts = inlineScripts(governancePage);
+  assert.equal(scripts.length, 1, 'expected one inline Governance page script');
+  assert.doesNotThrow(() => new vm.Script(scripts[0]), 'Governance invitation controls script must parse');
 });
