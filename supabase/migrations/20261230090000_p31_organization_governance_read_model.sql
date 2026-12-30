@@ -100,6 +100,13 @@ BEGIN
                     'email', profile.email,
                     'account_status', profile.status,
                     'account_blocked', COALESCE(profile.is_blocked, false),
+                    'account_eligible', (
+                        profile.status = 'active'
+                        AND COALESCE(profile.is_blocked, false) IS FALSE
+                        AND membership.membership_status = 'active'
+                        AND membership.profile_status_snapshot = 'active'
+                        AND membership.profile_is_blocked_snapshot IS FALSE
+                    ),
                     'membership_status', membership.membership_status,
                     'membership_source', membership.membership_source,
                     'joined_at', membership.joined_at,
