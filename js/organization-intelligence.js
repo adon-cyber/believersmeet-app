@@ -1,0 +1,277 @@
+(function () {
+  'use strict';
+
+  const state = {
+    client: null,
+    options: [],
+    selectedOrganizationId: null,
+    report: null,
+    loading: false
+  };
+
+  const el = (id) => document.getElementById(id);
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
+  }
+
+  function numberFormat(value) {
+    return new Intl.NumberFormat().format(Number(value || 0));
+  }
+
+  function showError(message) {
+    el('intelligence-loading').classList.add('hidden');
+    el('intelligence-workspace').classList.add('hidden');
+    el('intelligence-error-message').textContent = message;
+    el('intelligence-error').classList.remove('hidden');
+  }
+
+  function showFeedback(message, type = 'success') {
+    const target = el('intelligence-feedback');
+    target.textContent = message;
+    target.classList.remove(
+      'hidden',
+      'border-emerald-200', 'bg-emerald-50', 'text-emerald-900',
+      'border-red-200', 'bg-red-50', 'text-red-800'
+    );
+    if (type === 'error') {
+      target.classList.add('border-red-200', 'bg-red-50', 'text-red-800');
+    } else {
+      target.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-900');
+    }
+  }
+
+  function renderOrganizationOptions() {
+    const select = el('intelligence-organization');
+    select.innerHTML = state.options.map((option) =>
+      '<option value="' + escapeHtml(option.organization_id) + '">' +
+        escapeHtml(option.organization_name || 'Organization') +
+      '</option>'
+    ).join('');
+
+    if (state.options.length) {
+      state.selectedOrganizationId = state.options[0].organization_id;
+      select.value = state.selectedOrganizationId;
+    }
+  }
+
+  function metricCard(title, value, note, suppressed, icon) {
+    const display = suppressed
+      ? '<span class="text-base font-extrabold text-amber-800">Suppressed</span>'
+      : '<span class="bm-intel-metric-value">' + escapeHtml(value) + '</span>';
+    const detail = suppressed
+      ? 'This cohort is below the privacy threshold.'
+      : note;
+    return '<article class="bm-intel-metric">' +
+      '<div class="mb-3 flex items-center justify-between gap-3">' +
+        '<p class="bm-intel-label">' + escapeHtml(title) + '</p>' +
+        '<span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><i class="fa-solid ' + escapeHtml(icon) + '" aria-hidden="true"></i></span>' +
+      '</div>' +
+      '<div class="min-h-9">' + display + '</div>' +
+      '<p class="bm-intel-muted mt-2">' + escapeHtml(detail) + '</p>' +
+    '</article>';
+  }
+
+  function renderOverview(report) {
+    const overview = report?.overview || {};
+    const cards = [
+      metricCard(
+        'Approved branches',
+        numberFormat(overview.approved_branches),
+        'Active, approved branches in this organization.',
+        false,
+        'fa-building'
+      ),
+      metricCard(
+        'Active members',
+        numberFormat(overview.active_members),
+        'Unique active people across the network, deduplicated across branches.',
+        overview.active_members_suppressed === true,
+        'fa-users'
+      ),
+      metricCard(
+        'Groups',
+        numberFormat(overview.groups),
+        'Groups across approved branches. Totals below three are hidden.',
+        overview.groups_suppressed === true,
+        'fa-people-group'
+      ),
+      metricCard(
+        'Group participants',
+        numberFormat(overview.group_participants),
+        'Distinct eligible members in approved Groups.',
+        overview.group_participants_suppressed === true,
+        'fa-user-group'
+      ),
+      metricCard(
+        'Attendance participants · 90 days',
+        numberFormat(overview.attendance_participants_90d),
+        'Distinct active members marked present or late in closed sessions.',
+        overview.attendance_participants_suppressed === true,
+        'fa-clipboard-check'
+      ),
+      metricCard(
+        'Present/late share',
+        overview.attendance_mark_share_percent == null
+          ? '—'
+          : Number(overview.attendance_mark_share_percent).toFixed(1) + '%',
+        'Share of recorded marks that were present or late; not a roster attendance rate.',
+        overview.attendance_marks_suppressed === true,
+        'fa-chart-pie'
+      ),
+      metricCard(
+        'Closed sessions · 90 days',
+        numberFormat(overview.attendance_sessions_90d),
+        'Sessions with recorded attendance, across the network.',
+        overview.attendance_participants_suppressed === true,
+        'fa-calendar-check'
+      )
+    ];
+    el('intelligence-overview').innerHTML = cards.join('');
+  }
+
+  function monthLabel(value) {
+    const match = /^(\d{4})-(\d{2})$/.exec(String(value || ''));
+    if (!match) return String(value || '');
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
+    return date.toLocaleDateString([], { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+
+  function renderTrend(targetId, rows, valueKey, unitLabel) {
+    const target = el(targetId);
+    const items = Array.isArray(rows) ? rows : [];
+    if (!items.length) {
+      target.innerHTML = '<p class="text-sm text-slate-500">No trend data is available for this period.</p>';
+      return;
+    }
+
+    const visibleValues = items
+      .filter((item) => item.suppressed !== true && item[valueKey] != null)
+      .map((item) => Number(item[valueKey]));
+    const maximum = Math.max(1, ...visibleValues);
+
+    target.innerHTML = items.map((item) => {
+      const suppressed = item.suppressed === true || item[valueKey] == null;
+      const value = suppressed ? null : Number(item[valueKey]);
+      const width = suppressed ? 0 : Math.max(2, Math.round((value / maximum) * 100));
+      const visual = suppressed
+        ? '<span class="bm-intel-suppressed">Hidden</span>'
+        : '<div class="bm-intel-track"><div class="bm-intel-fill" style="width:' + width + '%"></div></div>';
+      const display = suppressed ? '—' : numberFormat(value);
+      return '<div class="bm-intel-trend-row">' +
+        '<span class="month">' + escapeHtml(monthLabel(item.month)) + '</span>' +
+        '<div class="min-w-0">' + visual + '</div>' +
+        '<span class="value" aria-label="' + escapeHtml(display + ' ' + unitLabel) + '">' + escapeHtml(display) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderReport(report) {
+    state.report = report;
+    renderOverview(report);
+    renderTrend(
+      'intelligence-membership-trend',
+      report?.membership_trend,
+      'new_members',
+      'new active member joiners'
+    );
+    renderTrend(
+      'intelligence-attendance-trend',
+      report?.attendance_trend,
+      'participants',
+      'attendance participants'
+    );
+
+    const asOf = report?.as_of ? new Date(report.as_of) : null;
+    el('intelligence-as-of').textContent = asOf && !Number.isNaN(asOf.getTime())
+      ? 'Report generated ' + asOf.toLocaleString()
+      : 'Report generated successfully.';
+  }
+
+  async function loadReport() {
+    if (!state.selectedOrganizationId || state.loading) return;
+    state.loading = true;
+    const refresh = el('intelligence-refresh');
+    refresh.disabled = true;
+    refresh.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Refreshing…';
+    el('intelligence-overview').innerHTML = '<p class="text-sm text-slate-500">Calculating organization-wide aggregates…</p>';
+
+    try {
+      const { data, error } = await state.client.rpc('get_my_organization_intelligence', {
+        p_organization_id: state.selectedOrganizationId,
+        p_months: 6
+      });
+      if (error) throw error;
+      if (!data?.overview) throw new Error('The organization intelligence report was empty.');
+      renderReport(data);
+      el('intelligence-feedback').classList.add('hidden');
+    } catch (error) {
+      console.error('[organization-intelligence] report load failed:', error);
+      el('intelligence-overview').innerHTML = '';
+      showFeedback(
+        'We could not load this organization intelligence report. Check your current organization access and try again.',
+        'error'
+      );
+    } finally {
+      state.loading = false;
+      refresh.disabled = false;
+      refresh.innerHTML = '<i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh';
+    }
+  }
+
+  async function initialize() {
+    let attempts = 0;
+    while (!(window.sbClient || window.supabaseClient) && attempts < 30) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      attempts++;
+    }
+
+    state.client = window.sbClient || window.supabaseClient;
+    if (!state.client?.auth) {
+      showError('The secure connection could not be initialized. Refresh and sign in again.');
+      return;
+    }
+
+    try {
+      const { data: authData, error: authError } = await state.client.auth.getUser();
+      if (authError || !authData?.user) {
+        window.location.replace('login.html');
+        return;
+      }
+
+      const { data, error } = await state.client.rpc('list_my_organization_intelligence_options');
+      if (error) throw error;
+      state.options = Array.isArray(data) ? data : [];
+      if (!state.options.length) {
+        showError('Your account does not currently have an active Organization Owner, Administrator or Auditor assignment.');
+        return;
+      }
+
+      renderOrganizationOptions();
+      el('intelligence-organization').addEventListener('change', (event) => {
+        state.selectedOrganizationId = event.target.value;
+        void loadReport();
+      });
+      el('intelligence-refresh').addEventListener('click', () => { void loadReport(); });
+
+      el('intelligence-loading').classList.add('hidden');
+      el('intelligence-workspace').classList.remove('hidden');
+      await loadReport();
+    } catch (error) {
+      console.error('[organization-intelligence] initialization failed:', error);
+      showError('Organization intelligence could not be initialized. The organization and branch intelligence services must be available in this environment.');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { void initialize(); }, { once: true });
+  } else {
+    void initialize();
+  }
+})();
