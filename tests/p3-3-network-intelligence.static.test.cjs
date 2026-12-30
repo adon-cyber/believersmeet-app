@@ -133,7 +133,7 @@ test('P3.3 workspace uses the shared shell and exposes aggregate privacy notes',
   assert.match(uiPage, /js\/workspace-nav\.js/);
   assert.match(uiPage, /js\/organization-intelligence\.js/);
   assert.match(uiPage, /minimum cohort/i);
-  assert.match(uiPage, /No member names/i);
+  assert.match(uiPage, /member names, emails/i);
   assert.match(uiPage, /id="intelligence-overview"/);
   assert.match(uiPage, /id="intelligence-membership-trend"/);
   assert.match(uiPage, /id="intelligence-attendance-trend"/);
