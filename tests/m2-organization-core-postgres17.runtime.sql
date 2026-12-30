@@ -337,11 +337,11 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub',
-    '20000000-0000-4000-8000-000000000005', false);
+    '20000000-0000-4000-8000-000000000006', false);
   v_options := public.list_my_active_branch_context_options();
   IF pg_catalog.jsonb_array_length(v_options) <> 1
-     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000004","is_primary":true}]'::jsonb) THEN
-    RAISE EXCEPTION 'M2.4-G1 failed: single-branch applicant did not receive only their explicit primary branch option.';
+     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000003"}]'::jsonb) THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: single-branch member did not receive only their explicit active secondary-branch option.';
   END IF;
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub',
