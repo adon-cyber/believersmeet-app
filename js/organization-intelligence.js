@@ -7,6 +7,7 @@
     selectedOrganizationId: null,
     report: null,
     activity: null,
+    reportMonths: 6,
     loading: false
   };
 
@@ -279,16 +280,33 @@
     );
 
     const asOf = report?.as_of ? new Date(report.as_of) : null;
-    el('intelligence-as-of').textContent = asOf && !Number.isNaN(asOf.getTime())
-      ? 'Report generated ' + asOf.toLocaleString()
-      : 'Report generated successfully.';
+    const generatedAt = asOf && !Number.isNaN(asOf.getTime())
+      ? asOf.toLocaleString()
+      : 'Generated successfully';
+    const selectedOrganization = state.options.find(
+      (option) => option.organization_id === state.selectedOrganizationId
+    );
+    const organizationName = selectedOrganization?.organization_name || 'Organization';
+
+    el('intelligence-as-of').textContent =
+      'Report generated ' + generatedAt + ' · ' + state.reportMonths + '-month trend period';
+    el('intelligence-print-organization').textContent = organizationName;
+    el('intelligence-print-period').textContent = 'Last ' + state.reportMonths + ' months';
+    el('intelligence-print-generated').textContent = 'Generated ' + generatedAt;
+    el('intelligence-print').disabled = false;
   }
 
   async function loadReport() {
     if (!state.selectedOrganizationId || state.loading) return;
     state.loading = true;
     const refresh = el('intelligence-refresh');
+    const organizationSelect = el('intelligence-organization');
+    const periodSelect = el('intelligence-report-months');
+    const printButton = el('intelligence-print');
     refresh.disabled = true;
+    organizationSelect.disabled = true;
+    periodSelect.disabled = true;
+    printButton.disabled = true;
     refresh.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Refreshing…';
     el('intelligence-overview').innerHTML = '<p class="text-sm text-slate-500">Calculating organization-wide aggregates…</p>';
     el('intelligence-activity-overview').innerHTML = '<p class="text-sm text-slate-500">Calculating Event and Programme aggregates…</p>';
@@ -297,11 +315,11 @@
       const [summaryResult, activityResult] = await Promise.all([
         state.client.rpc('get_my_organization_intelligence', {
           p_organization_id: state.selectedOrganizationId,
-          p_months: 6
+          p_months: state.reportMonths
         }),
         state.client.rpc('get_my_organization_activity_intelligence', {
           p_organization_id: state.selectedOrganizationId,
-          p_months: 6
+          p_months: state.reportMonths
         })
       ]);
       if (summaryResult.error) throw summaryResult.error;
@@ -315,6 +333,7 @@
       console.error('[organization-intelligence] report load failed:', error);
       el('intelligence-overview').innerHTML = '';
       el('intelligence-activity-overview').innerHTML = '';
+      el('intelligence-print').disabled = true;
       showFeedback(
         'We could not load all organization intelligence sections. Check your current organization access and try again.',
         'error'
@@ -322,6 +341,8 @@
     } finally {
       state.loading = false;
       refresh.disabled = false;
+      organizationSelect.disabled = false;
+      periodSelect.disabled = false;
       refresh.innerHTML = '<i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh';
     }
   }
@@ -359,7 +380,23 @@
         state.selectedOrganizationId = event.target.value;
         void loadReport();
       });
+      el('intelligence-report-months').addEventListener('change', (event) => {
+        const nextPeriod = Number(event.target.value);
+        if (![3, 6, 9, 12].includes(nextPeriod)) {
+          event.target.value = String(state.reportMonths);
+          return;
+        }
+        state.reportMonths = nextPeriod;
+        void loadReport();
+      });
       el('intelligence-refresh').addEventListener('click', () => { void loadReport(); });
+      el('intelligence-print').addEventListener('click', () => {
+        if (!state.report || !state.activity) {
+          showFeedback('Load a complete report before printing.', 'error');
+          return;
+        }
+        window.print();
+      });
 
       el('intelligence-loading').classList.add('hidden');
       el('intelligence-workspace').classList.remove('hidden');

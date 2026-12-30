@@ -4,9 +4,11 @@ on:
   pull_request:
     branches:
       - work/p3-2-inter-branch-collaboration-20261230
+      - work/p3-3-network-intelligence-20261230
   push:
     branches:
       - work/p3-3-network-intelligence-20261230
+      - work/p3-3-network-intelligence-reports-20261230
 
 permissions:
   contents: read

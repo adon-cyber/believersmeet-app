@@ -83,6 +83,20 @@ The current `rsvps` schema does not contain an RSVP timestamp. The dashboard the
 
 No event or programme IDs, titles, branch IDs/names, member IDs/names/emails, individual registrations, individual RSVPs, payment details or free-text data appear in the RPC response. All output remains organization-wide aggregate data and uses the same Owner/Administrator/Auditor permission check as P3.3-A.
 
+## P3.3-C — Leadership Report Centre
+
+The report-centre slice adds presentation and print controls to the existing read-only aggregate endpoints. It does not add reporting tables, materialized views, exports of source rows or additional permissions.
+
+- Leaders can select a 3-, 6-, 9- or 12-month trend period.
+- The selected period is passed to both membership/attendance and event/programme analytics RPCs; the dashboard refreshes all trend panels together.
+- The report heading shows the selected organization, reporting period and generation time.
+- The Print Leadership Report action calls the browser print dialog for the currently loaded aggregate report. It does not fetch or construct a separate export.
+- The A4 print layout hides navigation, filters and action controls, keeps the aggregate report sections, and avoids splitting cards across pages where possible.
+- The same privacy thresholds, role checks and server-side suppression apply to screen and print output.
+- The print report includes aggregate membership, Groups, attendance, Events and Ministry Programme sections. It contains no individual rows, member information, branch-level comparisons, payments or pastoral content.
+
+A report is enabled for printing only after both read-only report calls return successfully. The print layout is presentation-only; browser acceptance remains gated on a working Preview deployment.
+
 ## Next release gates
 
 1. Pass static and PostgreSQL 17 tests on GitHub Actions.
