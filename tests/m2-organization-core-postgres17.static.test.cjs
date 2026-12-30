@@ -16,6 +16,7 @@ test('core M2 migrations are included in dependency order in one disposable Post
     '20261229200000_m2_profile_branch_role_mirror.sql',
     '20261229210000_m2_organization_billing_entitlement.sql',
     '20261229220000_m2_organization_billing_access.sql',
+    '20261230080000_m2_active_branch_context_options.sql',
   ];
   let previous = -1;
   for (const migration of migrations) {
@@ -33,7 +34,8 @@ test('read-only acceptance checkpoints execute immediately after their prerequis
     ['20261229190000_m2_profile_membership_lifecycle.sql', 'm2_profile_membership_lifecycle.sql', '20261229200000_m2_profile_branch_role_mirror.sql'],
     ['20261229200000_m2_profile_branch_role_mirror.sql', 'm2_profile_branch_role_mirror.sql', '20261229210000_m2_organization_billing_entitlement.sql'],
     ['20261229210000_m2_organization_billing_entitlement.sql', 'm2_organization_billing_entitlement.sql', '20261229220000_m2_organization_billing_access.sql'],
-    ['20261229220000_m2_organization_billing_access.sql', 'm2_organization_billing_access.sql', null],
+    ['20261229220000_m2_organization_billing_access.sql', 'm2_organization_billing_access.sql', '20261230080000_m2_active_branch_context_options.sql'],
+    ['20261230080000_m2_active_branch_context_options.sql', 'm2_active_branch_context_options.sql', null],
   ];
   for (const [migration, check, nextMigration] of stages) {
     const migrationPosition = runtime.indexOf(migration);
@@ -82,6 +84,20 @@ test('secondary branch approval requires an existing eligible Owner and never cr
     'rejected additional-branch approval changed its pending lifecycle state',
   ]) {
     assert.ok(runtime.includes(marker), 'missing secondary-branch ownership assertion: ' + marker);
+  }
+});
+
+test('active branch context is an explicit-membership options RPC and is part of the integrated migration chain', () => {
+  assert.ok(runtime.includes('20261230080000_m2_active_branch_context_options.sql'));
+  for (const marker of [
+    'list_my_active_branch_context_options',
+    'member with two explicit active branch memberships',
+    'Organization Owner received a branch option without explicit branch membership',
+    'pending branch/organization membership was exposed as an active context',
+    'revoked branch membership remained selectable',
+    'unauthenticated caller received branch context options',
+  ]) {
+    assert.ok(runtime.includes(marker), 'missing branch context integration assertion: ' + marker);
   }
 });
 
