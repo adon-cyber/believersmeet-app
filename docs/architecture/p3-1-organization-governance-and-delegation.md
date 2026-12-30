@@ -8,11 +8,25 @@ Implemented in this candidate:
 - `public.list_my_organization_governance_options()` returns only organizations where the caller is an active, eligible Owner or Administrator. It supplies the organization selector without allowing the client to enumerate organization IDs.
 - `public.get_my_organization_governance_directory(uuid)` returns the selected organization, branch list, organization memberships, organization role assignments and explicit branch memberships/role assignments. The RPC derives the actor from `auth.uid()`, validates current profile state and M2.4 eligibility snapshots, and enforces the selected organization boundary.
 - Both RPCs use SECURITY DEFINER with an empty search path, revoke direct execution from PUBLIC/anon, and grant only authenticated execution. The underlying M2 membership/role tables keep their direct client grants revoked.
-- `organization-governance.html` is a read-only workspace. It loads its organization choices and directory through these RPCs; it does not query protected membership/role tables directly and does not expose role mutation actions.
+- `organization-governance.html` loads its organization choices and directory through the secured RPCs. It does not query protected membership/role tables directly. Its management forms call only the P3.1-B role lifecycle RPCs, require a reason, confirm destructive actions, and do not expose branch-role or financial-role mutation.
 - `js/workspace-nav.js` shows the Organization Governance link only when the options RPC confirms an eligible Owner/Administrator assignment. Missing migrations or permission errors fail closed, leaving the existing single-church workspace unchanged.
 - The PostgreSQL 17 fixture covers Owner/Administrator access, branch-only/Auditor/Finance Viewer/member denial, cross-organization isolation, blocked/stale eligibility denial, selector restrictions, and no direct authenticated table SELECT. Static tests cover the RPC, UI and navigation boundary.
 
 Validation: P3.1 Organization Governance PostgreSQL 17 workflow passed on the candidate commit `3ee8140840dd6b2c1e85810b2f0ed8acf681d8cf`. This is isolated disposable test data only; it is not a Staging database test.
+
+## P3.1-C implementation status — organization governance workspace
+
+The first interactive workspace slice is now implemented in `organization-governance.html` and `js/workspace-nav.js`:
+
+- Owners can grant, suspend, reactivate and revoke Administrator, Auditor and Finance Viewer assignments, subject to the server-side authority matrix.
+- Administrators can manage Auditor and Finance Viewer roles only; the UI does not offer Administrator assignment controls to them.
+- The role dialog requires a 10–500 character reason. Suspend/revoke actions and Owner transfer require an explicit confirmation.
+- Owner transfer is shown only to an active Owner and only when another active, eligible organization member is available. The server RPC remains the final authority and performs the atomic handover.
+- After a successful action, the directory is refreshed through the authorized read RPC. A successful handover that removes the caller's governance access shows a completion message instead of trying to keep the old workspace open.
+- A current eligibility flag is returned by the read model so the UI does not offer grants or handovers to inactive, blocked or stale-snapshot accounts. Server-side checks remain authoritative.
+- Branch-role delegation and financial-role changes remain intentionally outside this workspace; those controls must use separate branch-scoped permissions and acceptance tests.
+
+Validation: the static suite parses the inline workspace script and asserts its RPC-only data access, role-action controls, reason requirements, confirmation behavior and server-scope gates. The P3.1 PostgreSQL 17 workflow passed on commit `fd4101f3660c041ee54d66b554d6aeeb6114a589` for both static contracts and the M2/P3.1 disposable runtime fixture.
 
 ## P3.1-B implementation status — secure organization role lifecycle
 
@@ -27,7 +41,7 @@ The following candidate functions are now implemented in `20261230100000_p31_org
 
 Validation: the latest P3.1 PostgreSQL 17 workflow passed on commit `c9172e8b23f71badad0b3c1aa772316566c71062`. Its disposable fixture now exercises role grant, duplicate-grant idempotency, suspend/reactivate/revoke, Owner/Admin authority differences, self-escalation denial, cross-organization target denial, blocked-target Owner handover denial, atomic ownership transfer, organization selector visibility after transfer, final assignment state, and audit-row counts. Static contracts and PostgreSQL 17 runtime tests both passed.
 
-Still not included in P3.1-A/B: member invitation/onboarding workflow, branch-role delegation UI/actions, billing-contact transfer, audit-history UI, and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices.
+Still not included in P3.1-A/B/C: member invitation/onboarding workflow, branch-role delegation UI/actions, billing-contact transfer, audit-history UI, and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices.
 
 
 Release dependency remains unchanged: M2.3/M2.4 must first pass their full release gates, and the exact Staging-applied migration-source manifest must be reconciled before any migration replay/application. Do not apply the P3.1-A migration to Staging by itself.
