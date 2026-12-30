@@ -6,10 +6,10 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-
 const migration = read('supabase/migrations/20261230130000_m2_visitor_branch_scope.sql');
 const visitorJs = read('js/visitors.js');
 const visitorHtml = read('visitors.html');
+const runtime = read('tests/m2-visitor-branch-scope.runtime.sql');
 
 test('Visitor Branch Admin authorization is exact-branch and excludes platform admins', () => {
   assert.match(migration, /private\.m2_finance_user_has_branch_role\(\s*auth\.uid\(\),\s*p_church_id,\s*'branch_admin'\s*\)/);
@@ -82,9 +82,24 @@ test('Visitors UI uses its dedicated Branch Admin-only selector and explicit bra
   assert.doesNotThrow(() => new vm.Script(visitorJs, { filename: 'visitors.js' }));
 });
 
-test('visitor mutation RPCs resolve their protected visitor row and preserve existing owner-only grants', () => {
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.assign_church_visitor/);
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.link_church_visitor_to_member/);
-  assert.match(migration, /ALTER FUNCTION public\.get_church_visitors\(uuid, integer, integer\) OWNER TO postgres/);
-  assert.match(migration, /FROM PUBLIC, anon, authenticated, service_role/);
+test('runtime fixture exercises secondary-branch CRM, unrelated admins, worker assignment and revocation', () => {
+  for (const marker of [
+    'tests/church-visitor-management.runtime.sql',
+    '20261230130000_m2_visitor_branch_scope.sql',
+    'get_my_visitor_admin_branch_options',
+    'secondary-branch register',
+    'unrelated Church Admin',
+    'ordinary branch member',
+    'explicitly assigned secondary-branch worker',
+    'revoked branch member retained access'
+  ]) assert.ok(runtime.includes(marker), 'missing Visitor runtime scenario: ' + marker);
+
+  assert.match(runtime, /SET church_id|UPDATE public\.profiles/);
+  assert.match(runtime, /profiles\.church_id/);
+});
+
+test('Visitor migration never grants direct access to private PII tables or browser execution to helpers', () => {
+  assert.match(migration, /REVOKE ALL ON FUNCTION private\.can_manage_church_visitors\(uuid\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION private\.can_access_assigned_church_visitor\(uuid\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_visitor_admin_branch_options\(\)[\s\S]*?TO authenticated/);
 });
