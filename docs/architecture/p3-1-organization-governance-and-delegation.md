@@ -1,6 +1,6 @@
 # P3.1 — Organization Governance and Delegation
 
-Status: architecture proposal on `work/p3-1-organization-governance-20261230`. This document does not add database objects, change runtime permissions, or authorize a Staging/Production deployment.
+Status: P3.1-A candidate implementation on `work/p3-1-organization-governance-20261230`. It adds one read-only governance directory RPC and disposable PostgreSQL 17/static acceptance tests. It does not change runtime permissions on Staging/Production or authorize a deployment.
 
 Baseline: M2 organization/branch foundation candidate at `0261bfdfef2539a9ea6464413b3cc6ae27e9f5df`. The M2 migrations remain candidate work and must pass their release gates before deployment. Do not replay the full Preview migration directory against Staging; reconcile the exact Staging-applied migration-source manifest first.
 
@@ -92,6 +92,21 @@ The first implementation slice should provide secure, auditable actions for:
 7. Show the actor the exact organisation and branch scope before confirming a sensitive change.
 
 Do not build a broad permission editor in the first slice. Start with the fixed role catalog above and explicitly tested role transitions. New permission codes require a documented use case, security review and tests before implementation.
+
+## 6A. P3.1-A read-only directory boundary
+
+The first implementation slice adds `public.get_my_organization_governance_directory(uuid)` as a read-only server-side entry point.
+
+- Only an active, unblocked user with an active organization membership, current M2.4 account-eligibility snapshots, and an active Owner or Administrator assignment may call it.
+- Organization membership alone, Branch Admin, Pastor, Deacon, Group Leader, Event Manager, Auditor and Finance Viewer do not receive this people-management directory.
+- The caller's identity is derived from `auth.uid()`; the requested organization ID is always checked against that actor's own active organization membership and role.
+- The response contains organization metadata, the organization's branches, organization membership status, and explicit branch membership/role status. It is not a grant of access to underlying tables.
+- Member identity fields are limited to display name and email for the Owner/Administrator directory. Phone, private profile content, financial data, payments, donor records, pastoral cases/notes, child-protection/welfare data and private messages are not returned.
+- The function uses SECURITY DEFINER with an empty search_path, schema-qualified objects, execution granted only to authenticated callers, and no direct client SELECT grants on M2 governance tables.
+- Audit-history access is intentionally not bundled into this directory. A separate Auditor/Owner/Admin read surface will expose only allow-listed administrative metadata after the audit payload contract is implemented.
+- P3.1-A is read-only: it does not invite/remove members, grant/suspend/revoke roles, change billing contacts or transfer ownership.
+
+The M2 schema currently permits more than one active Owner assignment. P3.1-A preserves that model and adds no single-owner constraint. P3.1-B must enforce that ordinary owner removal/transfer never leaves an organization without at least one active, eligible Owner, and must perform transfer plus audit atomically.
 
 ## 7. Server-side implementation requirements
 
