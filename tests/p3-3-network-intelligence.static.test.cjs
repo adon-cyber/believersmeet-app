@@ -275,3 +275,37 @@ test('PostgreSQL fixture covers privacy, roles, aggregate metrics and small-netw
   assert.match(fixture, /aggregate output contains no person, group or branch identities/);
   assert.match(fixture, /monthly joiner trend returns cohorts of 10 or more/);
 });
+
+
+test('P3.3 leadership report centre supports only approved 3, 6, 9 and 12 month periods', () => {
+  assert.match(uiPage, /id="intelligence-report-months"/);
+  for (const period of [3, 6, 9, 12]) {
+    assert.match(uiPage, new RegExp('<option value="' + period + '"'));
+  }
+  assert.match(uiScript, /reportMonths:\s*6/);
+  assert.match(uiScript, /\[3,\s*6,\s*9,\s*12\]\.includes\(nextPeriod\)/);
+  assert.equal((uiScript.match(/p_months:\s*state\.reportMonths/g) || []).length, 2);
+});
+
+test('P3.3 leadership report print action uses the loaded aggregate report only', () => {
+  assert.match(uiPage, /id="intelligence-print"/);
+  assert.match(uiPage, /id="intelligence-print-header"/);
+  assert.match(uiPage, /id="intelligence-print-organization"/);
+  assert.match(uiPage, /id="intelligence-print-period"/);
+  assert.match(uiPage, /id="intelligence-print-generated"/);
+  assert.match(uiScript, /state\.report && !?state\.activity/);
+  assert.match(uiScript, /window\.print\(\)/);
+  assert.match(uiScript, /intelligence-print'\)\.disabled = false/);
+  assert.match(uiScript, /intelligence-print'\)\.disabled = true/);
+  assert.doesNotMatch(uiScript, /state\.client\.from\s*\(/);
+});
+
+test('P3.3 print stylesheet hides navigation and controls while retaining report cards', () => {
+  assert.match(uiPage, /@media print/);
+  assert.match(uiPage, /@page\s*\{\s*size:A4 portrait/);
+  assert.match(uiPage, /#navbar,.no-print\{display:none!important\}/);
+  assert.match(uiPage, /#intelligence-print-header\{display:block!important/);
+  assert.match(uiPage, /break-inside:avoid/);
+  assert.match(uiPage, /class="no-print mb-7/);
+  assert.match(uiPage, /class="no-print mb-6/);
+});
