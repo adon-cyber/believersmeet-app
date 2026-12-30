@@ -78,7 +78,7 @@ BEGIN
           ON ba.organization_id = s.organization_id
         WHERE s.church_id IS DISTINCT FROM ba.bill_to_church_id
     ) THEN
-        RAISE EXCEPTION 'M2.4-D1 found a subscription whose church_id differs from the organization's original bill-to branch.';
+        RAISE EXCEPTION 'M2.4-D1 found a subscription whose church_id differs from the organization original bill-to branch.';
     END IF;
 
     IF EXISTS (
