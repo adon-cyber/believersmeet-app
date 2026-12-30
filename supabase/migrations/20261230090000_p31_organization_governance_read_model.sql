@@ -211,7 +211,7 @@ AS $function$
                     )
                     FROM public.organization_role_assignments AS role_assignment
                     WHERE role_assignment.organization_id = organization.id
-                      AND role_assignment.user_id = auth.uid()
+                      AND role_assignment.user_id = actor.id
                       AND role_assignment.role_code IN ('owner', 'administrator')
                       AND role_assignment.assignment_status = 'active'
                       AND role_assignment.revoked_at IS NULL
@@ -226,18 +226,21 @@ AS $function$
       ON membership.organization_id = organization.id
     JOIN public.profiles AS actor
       ON actor.id = membership.user_id
-    JOIN public.organization_role_assignments AS role_assignment
-      ON role_assignment.organization_id = organization.id
-     AND role_assignment.user_id = actor.id
     WHERE actor.id = auth.uid()
       AND actor.status = 'active'
       AND COALESCE(actor.is_blocked, false) IS FALSE
       AND membership.membership_status = 'active'
       AND membership.profile_status_snapshot = 'active'
       AND membership.profile_is_blocked_snapshot IS FALSE
-      AND role_assignment.role_code IN ('owner', 'administrator')
-      AND role_assignment.assignment_status = 'active'
-      AND role_assignment.revoked_at IS NULL;
+      AND EXISTS (
+          SELECT 1
+          FROM public.organization_role_assignments AS eligible_role
+          WHERE eligible_role.organization_id = organization.id
+            AND eligible_role.user_id = actor.id
+            AND eligible_role.role_code IN ('owner', 'administrator')
+            AND eligible_role.assignment_status = 'active'
+            AND eligible_role.revoked_at IS NULL
+      );
 $function$;
 
 REVOKE ALL ON FUNCTION public.list_my_organization_governance_options()
