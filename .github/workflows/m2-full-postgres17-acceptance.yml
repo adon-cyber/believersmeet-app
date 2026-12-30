@@ -1,0 +1,192 @@
+name: M2 full PostgreSQL 17 acceptance matrix
+
+on:
+  push:
+    branches:
+      - 'work/m2-organization-branch-foundation-20261229'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-full-postgres17-acceptance
+  cancel-in-progress: true
+
+jobs:
+  full-m2-postgres17:
+    name: Full M2 feature acceptance on isolated PostgreSQL 17 instances
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      pg-core:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_core_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_core_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      pg-finance-pastoral:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_finance_pastoral_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_finance_pastoral_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      pg-groups-attendance:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_groups_attendance_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_groups_attendance_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      pg-events-volunteers:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_events_volunteers_test
+        ports:
+          - 5435:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_events_volunteers_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      pg-event-drafts:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_event_drafts_test
+        ports:
+          - 5436:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_event_drafts_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      pg-visitors:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_visitors_test
+        ports:
+          - 5437:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_visitors_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run all M2 and Visitor reporting static security contracts
+        run: >
+          node --test
+          tests/m2-*.static.test.cjs
+          tests/p1-visitor-backend.static.test.cjs
+          tests/p1-visitor-ui.static.test.cjs
+          tests/p1-reporting.static.test.cjs
+
+      - name: Run M2.3 through M2.4-G1 organization and billing chain
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_m2_core_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-organization-core-postgres17.runtime.sql
+
+      - name: Run M2.4-E Finance, Pastoral Care and explicit-access acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5433/believersmeet_m2_finance_pastoral_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-branch-scope-postgres17.runtime.sql
+
+      - name: Run M2.4-F Groups and Attendance acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5434/believersmeet_m2_groups_attendance_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-branch-scope-groups-attendance.runtime.sql
+
+      - name: Run M2.4-F Events and Volunteers acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5435/believersmeet_m2_events_volunteers_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-branch-events-volunteers.runtime.sql
+
+      - name: Run M2.4-F branch-selected Event, drafts and banner-storage acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5436/believersmeet_m2_event_drafts_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-branch-selected-event-drafts.runtime.sql
+
+      - name: Run M2.4-G2 Visitor CRM, reporting, export-audit and revocation acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5437/believersmeet_m2_visitors_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-visitor-branch-scope.runtime.sql
