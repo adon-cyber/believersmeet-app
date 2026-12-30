@@ -1,0 +1,383 @@
+\set ON_ERROR_STOP on
+
+-- Minimal PostgreSQL 17 contract fixture matching the M2.3/M2.4 columns used
+-- by P3.1-A. This is disposable test data; it does not connect to Staging.
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+
+CREATE SCHEMA auth;
+CREATE SCHEMA private;
+
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+GRANT USAGE ON SCHEMA auth TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+
+CREATE TABLE public.profiles (
+    id uuid PRIMARY KEY,
+    username text,
+    full_name text,
+    display_name text,
+    email text,
+    status text NOT NULL,
+    is_blocked boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE public.churches (
+    id uuid PRIMARY KEY,
+    name text NOT NULL
+);
+
+CREATE TABLE public.church_organizations (
+    id uuid PRIMARY KEY,
+    name text NOT NULL,
+    primary_church_id uuid NOT NULL,
+    country_code text,
+    billing_currency text NOT NULL DEFAULT 'UGX',
+    status text NOT NULL DEFAULT 'active',
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.church_organization_branches (
+    organization_id uuid NOT NULL,
+    church_id uuid NOT NULL,
+    branch_code text,
+    branch_status text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (organization_id, church_id),
+    UNIQUE (church_id)
+);
+
+CREATE TABLE public.organization_memberships (
+    id uuid PRIMARY KEY,
+    organization_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    membership_status text NOT NULL,
+    membership_source text NOT NULL,
+    invited_by uuid,
+    joined_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    profile_status_snapshot text NOT NULL,
+    profile_is_blocked_snapshot boolean NOT NULL,
+    UNIQUE (organization_id, user_id)
+);
+
+CREATE TABLE public.branch_memberships (
+    id uuid PRIMARY KEY,
+    organization_id uuid NOT NULL,
+    church_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    membership_status text NOT NULL,
+    membership_source text NOT NULL,
+    is_approved boolean NOT NULL DEFAULT false,
+    is_billable_member boolean NOT NULL DEFAULT false,
+    joined_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    profile_status_snapshot text NOT NULL,
+    profile_is_blocked_snapshot boolean NOT NULL
+);
+
+CREATE TABLE public.organization_role_assignments (
+    id uuid PRIMARY KEY,
+    organization_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    role_code text NOT NULL,
+    assignment_status text NOT NULL,
+    assignment_source text NOT NULL,
+    granted_by uuid,
+    grant_reason text NOT NULL,
+    granted_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz,
+    revoked_by uuid,
+    revocation_reason text
+);
+
+CREATE TABLE public.branch_role_assignments (
+    id uuid PRIMARY KEY,
+    organization_id uuid NOT NULL,
+    church_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    role_code text NOT NULL,
+    assignment_status text NOT NULL,
+    assignment_source text NOT NULL,
+    granted_by uuid,
+    grant_reason text NOT NULL,
+    granted_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz,
+    revoked_by uuid,
+    revocation_reason text
+);
+
+ALTER TABLE public.church_organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.church_organization_branches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_memberships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.branch_memberships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_role_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.branch_role_assignments ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE
+    public.church_organizations,
+    public.church_organization_branches,
+    public.organization_memberships,
+    public.branch_memberships,
+    public.organization_role_assignments,
+    public.branch_role_assignments
+FROM PUBLIC, anon, authenticated;
+
+\ir ../supabase/migrations/20261230090000_p31_organization_governance_read_model.sql
+
+INSERT INTO public.profiles (id, username, full_name, display_name, email, status, is_blocked) VALUES
+('00000000-0000-0000-0000-000000000001', 'owner-a', 'Owner A Full', 'Owner A', 'owner-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000002', 'admin-a', 'Admin A Full', 'Admin A', 'admin-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000003', 'auditor-a', 'Auditor A Full', 'Auditor A', 'auditor-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000004', 'finance-viewer-a', 'Finance Viewer A', 'Finance Viewer A', 'finance-viewer-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000005', 'branch-admin-a', 'Branch Admin A', 'Branch Admin A', 'branch-admin-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000006', 'member-a', 'Member A Full', 'Member A', 'member-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000007', 'stale-owner-a', 'Stale Owner A', 'Stale Owner A', 'stale-owner-a@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000008', 'blocked-owner-a', 'Blocked Owner A', 'Blocked Owner A', 'blocked-owner-a@example.test', 'active', true),
+('00000000-0000-0000-0000-000000000009', 'owner-b', 'Owner B Full', 'Owner B', 'owner-b@example.test', 'active', false);
+
+INSERT INTO public.churches (id, name) VALUES
+('20000000-0000-0000-0000-000000000001', 'Amen Miracle Primary'),
+('20000000-0000-0000-0000-000000000002', 'Amen Miracle East'),
+('20000000-0000-0000-0000-000000000003', 'Other Organization Primary');
+
+INSERT INTO public.church_organizations (id, name, primary_church_id, billing_currency, status) VALUES
+('10000000-0000-0000-0000-000000000001', 'Amen Miracle Organization', '20000000-0000-0000-0000-000000000001', 'UGX', 'active'),
+('10000000-0000-0000-0000-000000000002', 'Other Organization', '20000000-0000-0000-0000-000000000003', 'UGX', 'active');
+
+INSERT INTO public.church_organization_branches (organization_id, church_id, branch_code, branch_status) VALUES
+('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'HQ', 'approved'),
+('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'EAST', 'approved'),
+('10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 'HQ', 'approved');
+
+INSERT INTO public.organization_memberships (
+    id, organization_id, user_id, membership_status, membership_source,
+    profile_status_snapshot, profile_is_blocked_snapshot
+) VALUES
+('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000007', 'active', 'administrator_assignment', 'inactive', false),
+('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000008', 'active', 'administrator_assignment', 'active', true),
+('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'active', 'administrator_assignment', 'active', false);
+
+INSERT INTO public.branch_memberships (
+    id, organization_id, church_id, user_id, membership_status, membership_source,
+    is_approved, is_billable_member, profile_status_snapshot, profile_is_blocked_snapshot
+) VALUES
+('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'active', 'administrator_assignment', true, false, 'active', false),
+('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', true, true, 'active', false);
+
+INSERT INTO public.organization_role_assignments (
+    id, organization_id, user_id, role_code, assignment_status, assignment_source, grant_reason
+) VALUES
+('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'owner', 'active', 'administrator_assignment', 'Initial owner'),
+('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'administrator', 'active', 'administrator_assignment', 'Organization admin'),
+('50000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'auditor', 'active', 'administrator_assignment', 'Read-only audit role'),
+('50000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 'finance_viewer', 'active', 'administrator_assignment', 'Aggregate finance role'),
+('50000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000007', 'owner', 'active', 'administrator_assignment', 'Stale global eligibility snapshot'),
+('50000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000008', 'owner', 'active', 'administrator_assignment', 'Blocked profile'),
+('50000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'owner', 'active', 'administrator_assignment', 'Other organization owner');
+
+INSERT INTO public.branch_role_assignments (
+    id, organization_id, church_id, user_id, role_code, assignment_status, assignment_source, grant_reason
+) VALUES
+('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'branch_admin', 'active', 'administrator_assignment', 'Primary branch administrator');
+
+-- Verify the definer, fixed search_path, least-privilege EXECUTE grant,
+-- and lack of direct client SELECT grants on M2 governance tables.
+DO $test$
+DECLARE
+    v_security_definer boolean;
+    v_config text[];
+BEGIN
+    SELECT procedure.prosecdef, procedure.proconfig
+      INTO v_security_definer, v_config
+      FROM pg_catalog.pg_proc AS procedure
+      JOIN pg_catalog.pg_namespace AS namespace
+        ON namespace.oid = procedure.pronamespace
+     WHERE namespace.nspname = 'public'
+       AND procedure.proname = 'get_my_organization_governance_directory'
+       AND pg_catalog.pg_get_function_identity_arguments(procedure.oid) = 'p_organization_id uuid';
+
+    IF v_security_definer IS DISTINCT FROM true
+       OR NOT (COALESCE(v_config, ARRAY[]::text[]) @> ARRAY['search_path=""']) THEN
+        RAISE EXCEPTION 'P3.1-A: governance directory must be SECURITY DEFINER with an empty search_path.';
+    END IF;
+
+    IF NOT has_function_privilege('authenticated', 'public.get_my_organization_governance_directory(uuid)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.get_my_organization_governance_directory(uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'P3.1-A: only authenticated clients may execute the governance directory RPC.';
+    END IF;
+
+    IF has_table_privilege('authenticated', 'public.organization_memberships', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.branch_memberships', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.organization_role_assignments', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.branch_role_assignments', 'SELECT') THEN
+        RAISE EXCEPTION 'P3.1-A: direct client table SELECT access must remain revoked.';
+    END IF;
+END;
+$test$;
+
+SET ROLE authenticated;
+
+-- Owner can read the selected organization, its branches and memberships.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $owner_test$
+DECLARE
+    v_directory jsonb;
+    v_branch_admin jsonb;
+BEGIN
+    v_directory := public.get_my_organization_governance_directory(
+        '10000000-0000-0000-0000-000000000001'
+    );
+
+    IF v_directory #>> '{organization,name}' <> 'Amen Miracle Organization'
+       OR jsonb_array_length(v_directory->'branches') <> 2
+       OR jsonb_array_length(v_directory->'members') <> 8 THEN
+        RAISE EXCEPTION 'P3.1-A: owner did not receive the correct organization-scoped directory.';
+    END IF;
+
+    SELECT member.value
+      INTO v_branch_admin
+      FROM jsonb_array_elements(v_directory->'members') AS member(value)
+     WHERE member.value->>'email' = 'branch-admin-a@example.test';
+
+    IF v_branch_admin IS NULL
+       OR jsonb_array_length(v_branch_admin->'branch_memberships') <> 1
+       OR v_branch_admin #>> '{branch_memberships,0,church_id}' <> '20000000-0000-0000-0000-000000000001'
+       OR v_branch_admin #>> '{branch_memberships,0,roles,0,role_code}' <> 'branch_admin' THEN
+        RAISE EXCEPTION 'P3.1-A: branch membership or role was not scoped to its explicitly assigned branch.';
+    END IF;
+
+    IF v_directory::text LIKE '%Other Organization%'
+       OR v_directory::text LIKE '%owner-b@example.test%' THEN
+        RAISE EXCEPTION 'P3.1-A: the directory leaked another organization.';
+    END IF;
+
+    IF v_directory::text ~* '(pastoral_care|note_text|donor|payment_credentials|private_messages)' THEN
+        RAISE EXCEPTION 'P3.1-A: the directory exposed restricted ministry or financial content.';
+    END IF;
+END;
+$owner_test$;
+
+-- Administrator has the same read-only directory surface.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $admin_test$
+DECLARE
+    v_directory jsonb;
+BEGIN
+    v_directory := public.get_my_organization_governance_directory(
+        '10000000-0000-0000-0000-000000000001'
+    );
+    IF v_directory->'organization'->>'id' <> '10000000-0000-0000-0000-000000000001' THEN
+        RAISE EXCEPTION 'P3.1-A: active Organization Administrator could not read their own directory.';
+    END IF;
+END;
+$admin_test$;
+
+-- Branch Admin, Auditor, Finance Viewer and ordinary organization members
+-- do not receive the people-management directory.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+DO $branch_admin_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'P3.1-A: branch-only administrator unexpectedly read the organization directory.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$branch_admin_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+DO $auditor_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'P3.1-A: Auditor unexpectedly read the people-management directory.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$auditor_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+DO $finance_viewer_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'P3.1-A: Finance Viewer unexpectedly read the people-management directory.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$finance_viewer_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', false);
+DO $member_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'P3.1-A: ordinary organization member unexpectedly read the directory.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$member_denied$;
+
+-- Even an Owner cannot substitute a different organization ID.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $cross_org_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000002');
+        RAISE EXCEPTION 'P3.1-A: Owner crossed organization boundaries.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$cross_org_denied$;
+
+-- Current profile state and both M2.4 account snapshots must be eligible.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000007', false);
+DO $stale_snapshot_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'P3.1-A: Owner with stale account snapshot unexpectedly retained directory access.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$stale_snapshot_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000008', false);
+DO $blocked_profile_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_directory('10000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'P3.1-A: blocked Owner unexpectedly retained directory access.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$blocked_profile_denied$;
+
+RESET ROLE;
+
+SELECT 'P3.1-A organization governance read-model tests passed.' AS result;
