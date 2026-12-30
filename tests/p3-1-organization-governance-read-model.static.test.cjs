@@ -9,6 +9,7 @@ const migration = read('supabase/migrations/20261230090000_p31_organization_gove
 const roleMigration = read('supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql');
 const branchRoleMigration = read('supabase/migrations/20261230110000_p31_branch_role_lifecycle.sql');
 const auditMigration = read('supabase/migrations/20261230120000_p31_governance_audit_read_model.sql');
+const invitationMigration = read('supabase/migrations/20261230130000_p31_organization_member_invitations.sql');
 const runtime = read('tests/p3_1_organization_governance_read_model.postgres.sql');
 const design = read('docs/architecture/p3-1-organization-governance-and-delegation.md');
 
@@ -193,6 +194,8 @@ test('P3.1-E audit history permissions separate audit visibility from reason vis
   assert.match(auditMigration, /audit\.action LIKE 'organization_role_%'/);
   assert.match(auditMigration, /audit\.action = 'organization_owner_transferred'/);
   assert.match(auditMigration, /audit\.action LIKE 'branch_role_%'/);
+  assert.match(auditMigration, /audit\.action LIKE 'organization_invitation_%'/);
+  assert.match(auditMigration, /audit\.action LIKE 'branch_invitation_%'/);
   assert.match(auditMigration, /p_limit > 100/);
   assert.match(auditMigration, /p_before_id/);
   assert.match(auditMigration, /REVOKE ALL ON FUNCTION public\.get_my_organization_governance_audit/);
@@ -233,4 +236,47 @@ test('P3.1-E runtime fixtures cover role redaction, cursor pagination and access
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-E runtime scenario: ' + scenario);
   assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230120000_p31_governance_audit_read_model\.sql/);
   assert.match(runtime, /jsonb_array_length\(v_second->'items'\) <> 3/);
+});
+
+
+test('P3.1-F invitation RPCs are private-token, verified-email and least-privilege scoped', () => {
+  assert.match(invitationMigration, /CREATE TABLE private\.organization_member_invitations/);
+  assert.match(invitationMigration, /invitation_token uuid NOT NULL DEFAULT gen_random_uuid\(\)/);
+  assert.match(invitationMigration, /CREATE UNIQUE INDEX organization_member_invitations_one_pending_per_target_scope/);
+  assert.match(invitationMigration, /ALTER TABLE private\.organization_member_invitations FORCE ROW LEVEL SECURITY/);
+  assert.match(invitationMigration, /REVOKE ALL ON TABLE private\.organization_member_invitations/);
+  assert.match(invitationMigration, /CREATE OR REPLACE FUNCTION public\.create_my_organization_member_invitation\(/);
+  assert.match(invitationMigration, /CREATE OR REPLACE FUNCTION public\.list_my_organization_member_invitations\(/);
+  assert.match(invitationMigration, /CREATE OR REPLACE FUNCTION public\.revoke_my_organization_member_invitation\(/);
+  assert.match(invitationMigration, /CREATE OR REPLACE FUNCTION public\.accept_my_organization_member_invitation\(/);
+  assert.match(invitationMigration, /CREATE OR REPLACE FUNCTION public\.check_organization_member_invitation_signup\(/);
+  assert.match(invitationMigration, /auth_user\.email_confirmed_at/);
+  assert.match(invitationMigration, /v_auth_email IS DISTINCT FROM v_invitation_email/);
+  assert.match(invitationMigration, /'organization_invitation'/);
+  assert.match(invitationMigration, /'branch_invitation'/);
+  assert.match(invitationMigration, /is_billable_member,[\s\S]*\(v_profile_role = 'member'\)/);
+  assert.match(invitationMigration, /role_assignment\.role_code = 'owner'/);
+  assert.match(invitationMigration, /branch_role\.role_code = 'branch_admin'/);
+  assert.match(invitationMigration, /GRANT EXECUTE ON FUNCTION public\.check_organization_member_invitation_signup\(uuid, text\)\s+TO service_role/);
+  assert.doesNotMatch(invitationMigration, /INSERT INTO public\.organization_role_assignments|INSERT INTO public\.branch_role_assignments|UPDATE public\.profiles\s+SET church_id/i);
+});
+
+test('P3.1-F runtime fixture covers invite scopes, email verification, one-use tokens and audit redaction', () => {
+  for (const scenario of [
+    '$p31f_owner_create$',
+    '$p31f_admin_scope$',
+    '$p31f_branch_admin_only_denied$',
+    '$p31f_signup_preflight$',
+    '$p31f_unverified_email_denied$',
+    '$p31f_accept_org_and_branch$',
+    '$p31f_rejected_invites$',
+    '$p31f_owner_revoke$',
+    '$p31f_auditor_redaction$',
+    '$p31f_privileged_final_assertions$'
+  ]) assert.ok(runtime.includes(scenario), 'missing P3.1-F runtime scenario: ' + scenario);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230130000_p31_organization_member_invitations\.sql/);
+  assert.match(runtime, /CREATE TABLE auth\.users/);
+  assert.match(runtime, /CREATE ROLE service_role NOLOGIN/);
+  assert.match(runtime, /branch_membership_created' <> 'false'/);
+  assert.match(runtime, /branch_membership_created' <> 'true'/);
 });
