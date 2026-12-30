@@ -249,6 +249,15 @@ SELECT pg_temp.assert_true(
     'delegated Administrator sees only the organization where they can manage a branch'
 );
 
+-- The second organization has one approved branch and an eligible Owner.
+-- It must not receive a collaboration workspace with no possible partner.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000007', false);
+SELECT pg_temp.assert_true(
+    public.list_my_branch_collaboration_options() = '[]'::jsonb,
+    'single-branch Owner receives no inter-branch collaboration navigation'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
 SELECT pg_temp.assert_true(
     (
         SELECT
