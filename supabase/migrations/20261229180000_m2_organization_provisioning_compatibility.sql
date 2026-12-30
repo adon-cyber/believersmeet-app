@@ -315,61 +315,90 @@ BEGIN
 
     PERFORM private.m2_refresh_organization_lifecycle(v_organization_id);
 
-    -- The existing approval RPC promotes the applicant to Church Admin before
-    -- changing churches.status to approved. Assign the initial Organization
-    -- Owner only after the same-branch active/unblocked profile gate is true.
+    -- The existing approval RPC promotes the independent church applicant
+    -- to Church Admin before approving the organization's primary branch.
+    -- Only that primary branch can establish the initial Organization Owner.
+    -- An additional branch inherits the existing organization's governance;
+    -- its approval must never create a second Owner from a branch applicant.
     IF NEW.status = 'approved' AND OLD.status IS DISTINCT FROM 'approved' THEN
-        SELECT p.id
-          INTO v_owner_user_id
-          FROM public.profiles AS p
-         WHERE p.id = NEW.applicant_user_id
-           AND p.church_id = NEW.id
-           AND p.role = 'church_admin'
-           AND p.status = 'active'
-           AND COALESCE(p.is_blocked, false) IS FALSE;
+        IF EXISTS (
+            SELECT 1
+            FROM public.church_organizations AS o
+            WHERE o.id = v_organization_id
+              AND o.primary_church_id = NEW.id
+        ) THEN
+            SELECT p.id
+              INTO v_owner_user_id
+              FROM public.profiles AS p
+             WHERE p.id = NEW.applicant_user_id
+               AND p.church_id = NEW.id
+               AND p.role = 'church_admin'
+               AND p.status = 'active'
+               AND COALESCE(p.is_blocked, false) IS FALSE;
 
-        IF v_owner_user_id IS NULL THEN
-            RAISE EXCEPTION 'Church approval requires its applicant to be an active, unblocked Church Admin on the same branch.'
+            IF v_owner_user_id IS NULL THEN
+                RAISE EXCEPTION 'Primary church approval requires its applicant to be an active, unblocked Church Admin on the same branch.'
+                    USING ERRCODE = '42501';
+            END IF;
+
+            IF NOT EXISTS (
+                SELECT 1
+                FROM public.organization_memberships AS om
+                WHERE om.organization_id = v_organization_id
+                  AND om.user_id = v_owner_user_id
+            ) OR NOT EXISTS (
+                SELECT 1
+                FROM public.branch_memberships AS bm
+                WHERE bm.organization_id = v_organization_id
+                  AND bm.church_id = NEW.id
+                  AND bm.user_id = v_owner_user_id
+            ) THEN
+                RAISE EXCEPTION 'Primary church approval requires the applicant organization and branch memberships to be provisioned.'
+                    USING ERRCODE = '23503';
+            END IF;
+
+            INSERT INTO public.organization_role_assignments (
+                organization_id,
+                user_id,
+                role_code,
+                assignment_status,
+                assignment_source,
+                grant_reason,
+                granted_at
+            )
+            VALUES (
+                v_organization_id,
+                v_owner_user_id,
+                'owner',
+                'active',
+                'legacy_applicant_owner',
+                'Initial owner assigned after the existing church approval RPC verified the same-branch active Church Admin applicant.',
+                pg_catalog.statement_timestamp()
+            )
+            ON CONFLICT (organization_id, user_id, role_code)
+            WHERE assignment_status = 'active' AND revoked_at IS NULL
+            DO NOTHING;
+        ELSIF NOT EXISTS (
+            SELECT 1
+            FROM public.organization_role_assignments AS ora
+            JOIN public.profiles AS p
+              ON p.id = ora.user_id
+            JOIN public.organization_memberships AS om
+              ON om.organization_id = ora.organization_id
+             AND om.user_id = ora.user_id
+            WHERE ora.organization_id = v_organization_id
+              AND ora.role_code = 'owner'
+              AND ora.assignment_status = 'active'
+              AND ora.revoked_at IS NULL
+              AND p.status = 'active'
+              AND COALESCE(p.is_blocked, false) IS FALSE
+              AND om.membership_status = 'active'
+              AND om.profile_status_snapshot = 'active'
+              AND om.profile_is_blocked_snapshot IS FALSE
+        ) THEN
+            RAISE EXCEPTION 'An additional branch requires an existing active, eligible Organization Owner before approval.'
                 USING ERRCODE = '42501';
         END IF;
-
-        IF NOT EXISTS (
-            SELECT 1
-            FROM public.organization_memberships AS om
-            WHERE om.organization_id = v_organization_id
-              AND om.user_id = v_owner_user_id
-        ) OR NOT EXISTS (
-            SELECT 1
-            FROM public.branch_memberships AS bm
-            WHERE bm.organization_id = v_organization_id
-              AND bm.church_id = NEW.id
-              AND bm.user_id = v_owner_user_id
-        ) THEN
-            RAISE EXCEPTION 'Church approval requires the applicant organization and branch memberships to be provisioned.'
-                USING ERRCODE = '23503';
-        END IF;
-
-        INSERT INTO public.organization_role_assignments (
-            organization_id,
-            user_id,
-            role_code,
-            assignment_status,
-            assignment_source,
-            grant_reason,
-            granted_at
-        )
-        VALUES (
-            v_organization_id,
-            v_owner_user_id,
-            'owner',
-            'active',
-            'legacy_applicant_owner',
-            'Initial owner assigned after the existing church approval RPC verified the same-branch active Church Admin applicant.',
-            pg_catalog.statement_timestamp()
-        )
-        ON CONFLICT (organization_id, user_id, role_code)
-        WHERE assignment_status = 'active' AND revoked_at IS NULL
-        DO NOTHING;
     END IF;
 
     RETURN NEW;
