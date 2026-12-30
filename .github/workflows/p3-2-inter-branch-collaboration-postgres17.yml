@@ -3,10 +3,10 @@ name: P3.2 Inter-Branch Collaboration PostgreSQL 17
 on:
   pull_request:
     branches:
-      - work/p3-1-organization-governance-20261230
+      - work/p3-release-validation-20261230
   push:
     branches:
-      - work/p3-2-inter-branch-collaboration-20261230
+      - work/p3-release-validation-20261230
 
 permissions:
   contents: read
