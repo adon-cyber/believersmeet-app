@@ -186,6 +186,8 @@ INSERT INTO public.church_subscriptions (
 \ir ../supabase/tests/m2_organization_billing_entitlement.sql
 \ir ../supabase/migrations/20261229220000_m2_organization_billing_access.sql
 \ir ../supabase/tests/m2_organization_billing_access.sql
+\ir ../supabase/migrations/20261230080000_m2_active_branch_context_options.sql
+\ir ../supabase/tests/m2_active_branch_context_options.sql
 
 -- Add a second approved branch to Church A's organization. Disable the
 -- independent-church provisioning trigger only for this fixture insert.
@@ -310,7 +312,67 @@ INSERT INTO public.church_subscriptions (
   30000, 100, 150, 'monthly', 1, 7, false
 );
 
--- All acceptance checkpoints below run immediately after their prerequisite migration stage.
+-- Shared branch context is derived from explicit active branch membership,
+-- not an Organization Owner/Administrator role or the legacy profile pointer.
+DO $branch_context_runtime$
+DECLARE
+  v_options jsonb;
+BEGIN
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000002', false);
+  v_options := public.list_my_active_branch_context_options();
+  IF pg_catalog.jsonb_array_length(v_options) <> 2
+     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000001"}]'::jsonb)
+     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000003"}]'::jsonb) THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: member with two explicit active branch memberships did not receive exactly those two branch options.';
+  END IF;
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000001', false);
+  v_options := public.list_my_active_branch_context_options();
+  IF pg_catalog.jsonb_array_length(v_options) <> 1
+     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000001","is_primary":true}]'::jsonb)
+     OR (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000003"}]'::jsonb) THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: Organization Owner received a branch option without explicit branch membership.';
+  END IF;
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000005', false);
+  v_options := public.list_my_active_branch_context_options();
+  IF pg_catalog.jsonb_array_length(v_options) <> 1
+     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000004","is_primary":true}]'::jsonb) THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: single-branch applicant did not receive only their explicit primary branch option.';
+  END IF;
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000004', false);
+  IF public.list_my_active_branch_context_options() <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: pending branch/organization membership was exposed as an active context.';
+  END IF;
+
+  UPDATE public.branch_memberships
+     SET membership_status = 'revoked',
+         updated_at = pg_catalog.statement_timestamp()
+   WHERE user_id = '20000000-0000-4000-8000-000000000002'
+     AND church_id = '10000000-0000-4000-8000-000000000003';
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000002', false);
+  v_options := public.list_my_active_branch_context_options();
+  IF pg_catalog.jsonb_array_length(v_options) <> 1
+     OR NOT (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000001"}]'::jsonb)
+     OR (v_options @> '[{"branch_id":"10000000-0000-4000-8000-000000000003"}]'::jsonb) THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: revoked branch membership remained selectable or removed another branch.';
+  END IF;
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub', '', false);
+  IF public.list_my_active_branch_context_options() <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'M2.4-G1 failed: unauthenticated caller received branch context options.';
+  END IF;
+END;
+$branch_context_runtime$;
+
+-- All acceptance checkpoints above run immediately after their prerequisite migration stage.
 
 DO $integration_assertions$
 DECLARE
