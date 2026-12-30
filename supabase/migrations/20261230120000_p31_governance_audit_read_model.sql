@@ -7,6 +7,12 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
+CREATE INDEX IF NOT EXISTS organization_audit_log_governance_history_idx
+    ON private.organization_audit_log (organization_id, created_at DESC, id DESC)
+    WHERE action LIKE 'organization_role_%'
+       OR action = 'organization_owner_transferred'
+       OR action LIKE 'branch_role_%';
+
 CREATE OR REPLACE FUNCTION public.list_my_organization_audit_options()
 RETURNS jsonb
 LANGUAGE sql
@@ -73,6 +79,7 @@ SET search_path = ''
 AS $function$
 DECLARE
     v_actor_id uuid := auth.uid();
+    v_is_authorized boolean := false;
     v_can_read_reason boolean := false;
     v_has_more boolean := false;
     v_items jsonb := '[]'::jsonb;
@@ -98,27 +105,49 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    SELECT
-        COALESCE(pg_catalog.bool_or(role_assignment.role_code IN ('owner', 'administrator')), false)
-      INTO v_can_read_reason
-      FROM public.profiles AS actor
-      JOIN public.organization_memberships AS membership
-        ON membership.user_id = actor.id
-       AND membership.organization_id = p_organization_id
-      JOIN public.organization_role_assignments AS role_assignment
-        ON role_assignment.user_id = actor.id
-       AND role_assignment.organization_id = p_organization_id
-     WHERE actor.id = v_actor_id
-       AND actor.status = 'active'
-       AND COALESCE(actor.is_blocked, false) IS FALSE
-       AND membership.membership_status = 'active'
-       AND membership.profile_status_snapshot = 'active'
-       AND membership.profile_is_blocked_snapshot IS FALSE
-       AND role_assignment.role_code IN ('owner', 'administrator', 'auditor')
-       AND role_assignment.assignment_status = 'active'
-       AND role_assignment.revoked_at IS NULL;
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles AS actor
+        JOIN public.organization_memberships AS membership
+          ON membership.user_id = actor.id
+         AND membership.organization_id = p_organization_id
+        JOIN public.organization_role_assignments AS role_assignment
+          ON role_assignment.user_id = actor.id
+         AND role_assignment.organization_id = p_organization_id
+        WHERE actor.id = v_actor_id
+          AND actor.status = 'active'
+          AND COALESCE(actor.is_blocked, false) IS FALSE
+          AND membership.membership_status = 'active'
+          AND membership.profile_status_snapshot = 'active'
+          AND membership.profile_is_blocked_snapshot IS FALSE
+          AND role_assignment.role_code IN ('owner', 'administrator', 'auditor')
+          AND role_assignment.assignment_status = 'active'
+          AND role_assignment.revoked_at IS NULL
+    )
+      INTO v_is_authorized;
 
-    IF NOT FOUND THEN
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles AS actor
+        JOIN public.organization_memberships AS membership
+          ON membership.user_id = actor.id
+         AND membership.organization_id = p_organization_id
+        JOIN public.organization_role_assignments AS role_assignment
+          ON role_assignment.user_id = actor.id
+         AND role_assignment.organization_id = p_organization_id
+        WHERE actor.id = v_actor_id
+          AND actor.status = 'active'
+          AND COALESCE(actor.is_blocked, false) IS FALSE
+          AND membership.membership_status = 'active'
+          AND membership.profile_status_snapshot = 'active'
+          AND membership.profile_is_blocked_snapshot IS FALSE
+          AND role_assignment.role_code IN ('owner', 'administrator')
+          AND role_assignment.assignment_status = 'active'
+          AND role_assignment.revoked_at IS NULL
+    )
+      INTO v_can_read_reason;
+
+    IF NOT v_is_authorized THEN
         RAISE EXCEPTION 'You do not have permission to view this organization governance history.'
             USING ERRCODE = '42501';
     END IF;
@@ -215,7 +244,7 @@ BEGIN
                     'occurred_at', page_event.created_at
                 )
                 ORDER BY page_event.row_number
-            ),
+            ) FILTER (WHERE page_event.id IS NOT NULL),
             '[]'::jsonb
         ),
         COALESCE(page_meta.has_more, false),
