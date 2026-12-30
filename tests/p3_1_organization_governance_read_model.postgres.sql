@@ -8,6 +8,19 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
 
+CREATE TABLE private.organization_audit_log (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id uuid NOT NULL,
+    branch_church_id uuid,
+    actor_user_id uuid,
+    target_user_id uuid,
+    action text NOT NULL,
+    details jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE private.organization_audit_log ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.organization_audit_log FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid
 LANGUAGE sql
@@ -118,6 +131,10 @@ CREATE TABLE public.branch_role_assignments (
     revocation_reason text
 );
 
+CREATE UNIQUE INDEX organization_role_assignments_one_active_role
+    ON public.organization_role_assignments (organization_id, user_id, role_code)
+    WHERE assignment_status = 'active' AND revoked_at IS NULL;
+
 ALTER TABLE public.church_organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.church_organization_branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_memberships ENABLE ROW LEVEL SECURITY;
@@ -135,6 +152,7 @@ REVOKE ALL ON TABLE
 FROM PUBLIC, anon, authenticated;
 
 \ir ../supabase/migrations/20261230090000_p31_organization_governance_read_model.sql
+\ir ../supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql
 
 INSERT INTO public.profiles (id, username, full_name, display_name, email, status, is_blocked) VALUES
 ('00000000-0000-0000-0000-000000000001', 'owner-a', 'Owner A Full', 'Owner A', 'owner-a@example.test', 'active', false),
@@ -443,6 +461,380 @@ BEGIN
 END;
 $blocked_options_denied$;
 
+-- P3.1-B role lifecycle is authorized, auditable, and cannot remove the last owner.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $admin_cannot_grant_admin$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_organization_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000006',
+            'administrator',
+            'grant',
+            'Test role grant for administrator escalation'
+        );
+        RAISE EXCEPTION 'P3.1-B: Administrator unexpectedly granted an Administrator role.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$admin_cannot_grant_admin$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+DO $branch_admin_cannot_manage_org_roles$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_organization_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000006',
+            'auditor',
+            'grant',
+            'Test role grant by branch-only admin'
+        );
+        RAISE EXCEPTION 'P3.1-B: Branch Admin unexpectedly changed an organization role.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$branch_admin_cannot_manage_org_roles$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+DO $auditor_cannot_manage_org_roles$
+BEGIN
+    BEGIN
+        PERFORM public.manage_my_organization_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000006',
+            'finance_viewer',
+            'grant',
+            'Test role grant by Auditor'
+        );
+        RAISE EXCEPTION 'P3.1-B: Auditor unexpectedly changed an organization role.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$auditor_cannot_manage_org_roles$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $owner_role_lifecycle$
+DECLARE
+    v_result jsonb;
+    v_audit_count integer;
+    v_assignment_count integer;
+BEGIN
+    -- Self-escalation is prohibited even for an Owner.
+    BEGIN
+        PERFORM public.manage_my_organization_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000001',
+            'auditor',
+            'grant',
+            'Test self role escalation prevention'
+        );
+        RAISE EXCEPTION 'P3.1-B: Owner unexpectedly changed their own role.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    -- Owner role is excluded from the generic mutation RPC.
+    BEGIN
+        PERFORM public.manage_my_organization_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002',
+            'owner',
+            'revoke',
+            'Test owner revocation exclusion'
+        );
+        RAISE EXCEPTION 'P3.1-B: generic role RPC unexpectedly changed an Owner role.';
+    EXCEPTION WHEN invalid_parameter_value THEN
+        NULL;
+    END;
+
+    -- Grant is audited exactly once; retry is idempotent and does not duplicate.
+    v_result := public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'auditor',
+        'grant',
+        'Test approved governance role grant'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-B: Owner could not grant an Auditor role.';
+    END IF;
+
+    v_result := public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'auditor',
+        'grant',
+        'Test repeat of existing governance role grant'
+    );
+    IF v_result->>'status' <> 'already_assigned' THEN
+        RAISE EXCEPTION 'P3.1-B: repeated role grant was not idempotent.';
+    END IF;
+
+    SELECT count(*)::integer INTO v_assignment_count
+      FROM public.organization_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'auditor'
+       AND assignment_status = 'active'
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::integer INTO v_audit_count
+      FROM private.organization_audit_log
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND action = 'organization_role_grant'
+       AND target_user_id = '00000000-0000-0000-0000-000000000006';
+
+    IF v_assignment_count <> 1 OR v_audit_count <> 1 THEN
+        RAISE EXCEPTION 'P3.1-B: role grant or idempotent audit behavior is incorrect.';
+    END IF;
+
+    -- Owner can grant an Administrator; only an Owner can do so.
+    v_result := public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'administrator',
+        'grant',
+        'Owner approved new organization administrator'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-B: Owner could not grant an Administrator role.';
+    END IF;
+
+    -- An organization role cannot be granted to a user who belongs only to another organization.
+    BEGIN
+        PERFORM public.manage_my_organization_role_assignment(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000009',
+            'auditor',
+            'grant',
+            'Test cross organization role grant denial'
+        );
+        RAISE EXCEPTION 'P3.1-B: cross-organization role grant unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$owner_role_lifecycle$;
+
+-- Administrators may manage routine Auditor/Finance Viewer roles only.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $admin_role_lifecycle$
+DECLARE
+    v_result jsonb;
+    v_status text;
+    v_revoked_at timestamptz;
+BEGIN
+    v_result := public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'finance_viewer',
+        'grant',
+        'Administrator approved aggregate finance view'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-B: Administrator could not grant Finance Viewer.';
+    END IF;
+
+    PERFORM public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'auditor',
+        'suspend',
+        'Temporary governance role suspension'
+    );
+
+    SELECT assignment_status INTO v_status
+      FROM public.organization_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'auditor'
+       AND revoked_at IS NULL
+     ORDER BY granted_at DESC
+     LIMIT 1;
+
+    IF v_status <> 'suspended' THEN
+        RAISE EXCEPTION 'P3.1-B: Auditor role was not suspended.';
+    END IF;
+
+    PERFORM public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'auditor',
+        'reactivate',
+        'Approved return to governance auditor duties'
+    );
+
+    SELECT assignment_status INTO v_status
+      FROM public.organization_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'auditor'
+       AND revoked_at IS NULL
+     ORDER BY granted_at DESC
+     LIMIT 1;
+
+    IF v_status <> 'active' THEN
+        RAISE EXCEPTION 'P3.1-B: suspended Auditor role was not reactivated.';
+    END IF;
+
+    PERFORM public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'finance_viewer',
+        'revoke',
+        'Finance viewer access no longer required'
+    );
+
+    SELECT assignment_status, revoked_at
+      INTO v_status, v_revoked_at
+      FROM public.organization_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000006'
+       AND role_code = 'finance_viewer'
+     ORDER BY granted_at DESC
+     LIMIT 1;
+
+    IF v_status <> 'revoked' OR v_revoked_at IS NULL THEN
+        RAISE EXCEPTION 'P3.1-B: Finance Viewer revocation did not record its revoked state.';
+    END IF;
+
+    -- A revoked grant requires a new grant; it is never silently reactivated.
+    v_result := public.manage_my_organization_role_assignment(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000006',
+        'finance_viewer',
+        'grant',
+        'New approved finance viewer assignment after revocation'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-B: new grant after revocation did not create a new assignment.';
+    END IF;
+
+    IF NOT has_table_privilege('authenticated', 'private.organization_audit_log', 'SELECT') THEN
+        -- This branch is intentionally inverted below; client SELECT must be denied.
+        RAISE NOTICE 'Private audit history is not directly readable by authenticated.';
+    ELSE
+        RAISE EXCEPTION 'P3.1-B: authenticated client can directly read the private organization audit log.';
+    END IF;
+END;
+$admin_role_lifecycle$;
+
+-- An Owner can atomically hand over ownership to an active organization member.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $owner_transfer$
+DECLARE
+    v_result jsonb;
+    v_owner_count integer;
+BEGIN
+    v_result := public.transfer_my_organization_ownership(
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000002',
+        'Founder handover to the approved successor'
+    );
+
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-B: ownership handover did not succeed.';
+    END IF;
+
+    SELECT count(*)::integer INTO v_owner_count
+      FROM public.organization_role_assignments AS assignment
+      JOIN public.profiles AS profile ON profile.id = assignment.user_id
+      JOIN public.organization_memberships AS membership
+        ON membership.organization_id = assignment.organization_id
+       AND membership.user_id = assignment.user_id
+     WHERE assignment.organization_id = '10000000-0000-0000-0000-000000000001'
+       AND assignment.role_code = 'owner'
+       AND assignment.assignment_status = 'active'
+       AND assignment.revoked_at IS NULL
+       AND profile.status = 'active'
+       AND COALESCE(profile.is_blocked, false) IS FALSE
+       AND membership.membership_status = 'active'
+       AND membership.profile_status_snapshot = 'active'
+       AND membership.profile_is_blocked_snapshot IS FALSE;
+
+    IF v_owner_count < 1 THEN
+        RAISE EXCEPTION 'P3.1-B: ownership handover left the organization without an eligible active Owner.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.organization_role_assignments
+        WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+          AND user_id = '00000000-0000-0000-0000-000000000001'
+          AND role_code = 'owner'
+          AND assignment_status = 'active'
+          AND revoked_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'P3.1-B: outgoing Owner retained active Owner status after handover.';
+    END IF;
+END;
+$owner_transfer$;
+
+-- The new Owner must not hand ownership to a blocked/ineligible member.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $blocked_owner_transfer_denied$
+DECLARE
+    v_audit_before integer;
+    v_audit_after integer;
+BEGIN
+    SELECT count(*)::integer INTO v_audit_before
+      FROM private.organization_audit_log
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001';
+
+    BEGIN
+        PERFORM public.transfer_my_organization_ownership(
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000008',
+            'Attempted transfer to a blocked account'
+        );
+        RAISE EXCEPTION 'P3.1-B: ownership transfer to blocked account unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    SELECT count(*)::integer INTO v_audit_after
+      FROM private.organization_audit_log
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001';
+
+    IF v_audit_after <> v_audit_before THEN
+        RAISE EXCEPTION 'P3.1-B: failed ownership transfer wrote an audit record.';
+    END IF;
+END;
+$blocked_owner_transfer_denied$;
+
+-- The incoming Owner now has the governance options; the outgoing Owner does not.
+DO $owner_transfer_visibility$
+DECLARE
+    v_old_owner_options jsonb;
+    v_new_owner_options jsonb;
+    v_audit_count integer;
+BEGIN
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+    v_old_owner_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_old_owner_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-B: outgoing Owner retained governance navigation after handover.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+    v_new_owner_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_new_owner_options) <> 1 THEN
+        RAISE EXCEPTION 'P3.1-B: incoming Owner did not receive governance navigation after handover.';
+    END IF;
+
+    SELECT count(*)::integer INTO v_audit_count
+      FROM private.organization_audit_log
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001';
+
+    IF v_audit_count <> 8 THEN
+        RAISE EXCEPTION 'P3.1-B: successful governance changes did not produce exactly one audit row each (expected 8, got %).', v_audit_count;
+    END IF;
+END;
+$owner_transfer_visibility$;
+
 RESET ROLE;
 
-SELECT 'P3.1-A organization governance read-model tests passed.' AS result;
+SELECT 'P3.1-A/P3.1-B organization governance tests passed.' AS result;
