@@ -46,6 +46,7 @@ CREATE TABLE public.profiles (
     full_name text,
     display_name text,
     email text,
+    role text NOT NULL DEFAULT 'member',
     status text NOT NULL,
     is_blocked boolean NOT NULL DEFAULT false
 );
@@ -1586,4 +1587,620 @@ $branch_admin_audit_denied$;
 
 RESET ROLE;
 
-SELECT 'P3.1-A/P3.1-B organization governance tests passed.' AS result;
+-- P3.1-F privileged fixture setup. User 11 is an Organization Administrator
+-- delegated as Branch Admin only in the East branch. User 12 is a new, unverified
+-- invitee with no organization or branch membership yet.
+INSERT INTO public.profiles (
+    id, username, full_name, display_name, email, role, status, is_blocked
+)
+VALUES
+(
+    '00000000-0000-0000-0000-000000000011',
+    'invite-admin-a',
+    'Invitation Admin A',
+    'Invitation Admin A',
+    'invite-admin@example.test',
+    'church_admin',
+    'active',
+    false
+),
+(
+    '00000000-0000-0000-0000-000000000012',
+    'invitee-a',
+    'Invitee A',
+    'Invitee A',
+    'invitee@example.test',
+    'member',
+    'active',
+    false
+);
+
+INSERT INTO public.organization_memberships (
+    id, organization_id, user_id, membership_status, membership_source,
+    profile_status_snapshot, profile_is_blocked_snapshot
+)
+VALUES (
+    '30000000-0000-0000-0000-000000000011',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000011',
+    'active',
+    'administrator_assignment',
+    'active',
+    false
+);
+
+INSERT INTO public.branch_memberships (
+    id, organization_id, church_id, user_id, membership_status, membership_source,
+    is_approved, is_billable_member, profile_status_snapshot, profile_is_blocked_snapshot
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000011',
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000011',
+    'active',
+    'administrator_assignment',
+    true,
+    false,
+    'active',
+    false
+);
+
+INSERT INTO public.organization_role_assignments (
+    id, organization_id, user_id, role_code, assignment_status, assignment_source, grant_reason
+)
+VALUES (
+    '50000000-0000-0000-0000-000000000011',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000011',
+    'administrator',
+    'active',
+    'administrator_assignment',
+    'P3.1-F delegated branch invitation test'
+);
+
+INSERT INTO public.branch_role_assignments (
+    id, organization_id, church_id, user_id, role_code, assignment_status, assignment_source, grant_reason
+)
+VALUES (
+    '60000000-0000-0000-0000-000000000011',
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000011',
+    'branch_admin',
+    'active',
+    'administrator_assignment',
+    'P3.1-F delegated East invitation test'
+);
+
+INSERT INTO auth.users (id, email, email_confirmed_at, confirmed_at)
+VALUES
+(
+    '00000000-0000-0000-0000-000000000012',
+    'invitee@example.test',
+    NULL,
+    NULL
+),
+(
+    '00000000-0000-0000-0000-000000000011',
+    'invite-admin@example.test',
+    pg_catalog.statement_timestamp(),
+    pg_catalog.statement_timestamp()
+);
+
+CREATE TEMP TABLE p31f_test_invitations (
+    invitation_key text PRIMARY KEY,
+    invitation_id uuid NOT NULL,
+    invitation_token uuid NOT NULL
+);
+GRANT SELECT, INSERT ON TABLE p31f_test_invitations TO authenticated, service_role;
+
+SET ROLE authenticated;
+
+-- Owner creates an organization-only and a branch-scoped invitation for the
+-- same email. Different scopes are independent; duplicate pending invitations
+-- within one scope are rejected.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $p31f_owner_create$
+DECLARE
+    v_org jsonb;
+    v_branch jsonb;
+    v_duplicate_failed boolean := false;
+    v_list jsonb;
+BEGIN
+    v_org := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'invitee@example.test',
+        NULL,
+        168
+    );
+    IF v_org->>'status' <> 'created'
+       OR v_org->>'scope' <> 'organization'
+       OR v_org->>'invitation_token' IS NULL THEN
+        RAISE EXCEPTION 'P3.1-F: Owner could not create an organization invitation.';
+    END IF;
+
+    INSERT INTO p31f_test_invitations VALUES (
+        'organization_main',
+        (v_org->>'invitation_id')::uuid,
+        (v_org->>'invitation_token')::uuid
+    );
+
+    BEGIN
+        PERFORM public.create_my_organization_member_invitation(
+            '10000000-0000-0000-0000-000000000001',
+            'invitee@example.test',
+            NULL,
+            168
+        );
+        RAISE EXCEPTION 'P3.1-F: duplicate pending organization invitation unexpectedly succeeded.';
+    EXCEPTION WHEN unique_violation THEN
+        v_duplicate_failed := true;
+    END;
+
+    IF NOT v_duplicate_failed THEN
+        RAISE EXCEPTION 'P3.1-F: duplicate organization invitation was not rejected.';
+    END IF;
+
+    v_branch := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'invitee@example.test',
+        '20000000-0000-0000-0000-000000000002',
+        168
+    );
+    IF v_branch->>'status' <> 'created'
+       OR v_branch->>'scope' <> 'branch'
+       OR v_branch->>'invitation_token' IS NULL THEN
+        RAISE EXCEPTION 'P3.1-F: Owner could not create an East branch invitation.';
+    END IF;
+
+    INSERT INTO p31f_test_invitations VALUES (
+        'branch_main',
+        (v_branch->>'invitation_id')::uuid,
+        (v_branch->>'invitation_token')::uuid
+    );
+
+    v_branch := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'revokee@example.test',
+        '20000000-0000-0000-0000-000000000002',
+        168
+    );
+    INSERT INTO p31f_test_invitations VALUES (
+        'branch_admin_revoke',
+        (v_branch->>'invitation_id')::uuid,
+        (v_branch->>'invitation_token')::uuid
+    );
+
+    v_org := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'revokee@example.test',
+        NULL,
+        168
+    );
+    INSERT INTO p31f_test_invitations VALUES (
+        'organization_revoke',
+        (v_org->>'invitation_id')::uuid,
+        (v_org->>'invitation_token')::uuid
+    );
+
+    v_org := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'expiree@example.test',
+        NULL,
+        168
+    );
+    INSERT INTO p31f_test_invitations VALUES (
+        'organization_expire',
+        (v_org->>'invitation_id')::uuid,
+        (v_org->>'invitation_token')::uuid
+    );
+
+    v_org := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'different@example.test',
+        NULL,
+        168
+    );
+    INSERT INTO p31f_test_invitations VALUES (
+        'organization_email_mismatch',
+        (v_org->>'invitation_id')::uuid,
+        (v_org->>'invitation_token')::uuid
+    );
+
+    v_list := public.list_my_organization_member_invitations(
+        '10000000-0000-0000-0000-000000000001',
+        50
+    );
+    IF jsonb_array_length(v_list) <> 6
+       OR v_list::text LIKE '%invitation_token%' THEN
+        RAISE EXCEPTION 'P3.1-F: Owner invitation listing omitted records or exposed a token.';
+    END IF;
+END;
+$p31f_owner_create$;
+
+-- A delegated Organization Administrator may invite to the exact branch where
+-- they have Branch Admin. They may not invite organization-wide or to another branch.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', false);
+DO $p31f_admin_scope$
+DECLARE
+    v_result jsonb;
+    v_list jsonb;
+    v_id uuid;
+    v_revoke jsonb;
+    v_org_invite_denied boolean := false;
+    v_wrong_branch_denied boolean := false;
+BEGIN
+    v_result := public.create_my_organization_member_invitation(
+        '10000000-0000-0000-0000-000000000001',
+        'admin-invite@example.test',
+        '20000000-0000-0000-0000-000000000002',
+        72
+    );
+    IF v_result->>'status' <> 'created' OR v_result->>'scope' <> 'branch' THEN
+        RAISE EXCEPTION 'P3.1-F: delegated Administrator could not invite to the authorized branch.';
+    END IF;
+    v_id := (v_result->>'invitation_id')::uuid;
+    INSERT INTO p31f_test_invitations VALUES (
+        'admin_branch_invitation', v_id, (v_result->>'invitation_token')::uuid
+    );
+
+    BEGIN
+        PERFORM public.create_my_organization_member_invitation(
+            '10000000-0000-0000-0000-000000000001',
+            'admin-org-invite@example.test',
+            NULL,
+            72
+        );
+        RAISE EXCEPTION 'P3.1-F: Administrator unexpectedly created an organization-wide invitation.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_org_invite_denied := true;
+    END;
+
+    BEGIN
+        PERFORM public.create_my_organization_member_invitation(
+            '10000000-0000-0000-0000-000000000001',
+            'admin-other-branch@example.test',
+            '20000000-0000-0000-0000-000000000001',
+            72
+        );
+        RAISE EXCEPTION 'P3.1-F: Administrator unexpectedly invited a member to a non-delegated branch.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_wrong_branch_denied := true;
+    END;
+
+    IF NOT v_org_invite_denied OR NOT v_wrong_branch_denied THEN
+        RAISE EXCEPTION 'P3.1-F: delegated Administrator scope restrictions were not enforced.';
+    END IF;
+
+    v_list := public.list_my_organization_member_invitations(
+        '10000000-0000-0000-0000-000000000001',
+        50
+    );
+    IF jsonb_array_length(v_list) <> 3
+       OR EXISTS (
+            SELECT 1
+            FROM jsonb_array_elements(v_list) AS item
+            WHERE item->>'scope' <> 'branch'
+               OR item->>'church_id' <> '20000000-0000-0000-0000-000000000002'
+       )
+       OR v_list::text LIKE '%invitation_token%' THEN
+        RAISE EXCEPTION 'P3.1-F: Administrator invitation list crossed branch scope or exposed a token.';
+    END IF;
+
+    v_revoke := public.revoke_my_organization_member_invitation(
+        v_id,
+        'The selected branch invite is no longer required.'
+    );
+    IF v_revoke->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-F: delegated Administrator could not revoke their branch invitation.';
+    END IF;
+END;
+$p31f_admin_scope$;
+
+-- A Branch Admin without an Organization Administrator assignment cannot issue
+-- or inspect P3.1-F invitations through the governance invitation RPCs.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+DO $p31f_branch_admin_only_denied$
+BEGIN
+    BEGIN
+        PERFORM public.create_my_organization_member_invitation(
+            '10000000-0000-0000-0000-000000000001',
+            'branch-only@example.test',
+            '20000000-0000-0000-0000-000000000001',
+            72
+        );
+        RAISE EXCEPTION 'P3.1-F: Branch Admin without organization Admin role unexpectedly created an invitation.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        PERFORM public.list_my_organization_member_invitations(
+            '10000000-0000-0000-0000-000000000001',
+            50
+        );
+        RAISE EXCEPTION 'P3.1-F: Branch Admin without organization Admin role unexpectedly listed invitations.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$p31f_branch_admin_only_denied$;
+
+-- The signup Edge Function's service-role preflight validates token/email but
+-- does not disclose token metadata to authenticated browser clients.
+RESET ROLE;
+SET ROLE service_role;
+DO $p31f_signup_preflight$
+DECLARE
+    v_valid_token uuid;
+BEGIN
+    SELECT invitation_token INTO v_valid_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_main';
+
+    IF public.check_organization_member_invitation_signup(
+        v_valid_token,
+        'invitee@example.test'
+    ) IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'P3.1-F: service-role signup preflight rejected a valid invitation.';
+    END IF;
+
+    IF public.check_organization_member_invitation_signup(
+        v_valid_token,
+        'someone-else@example.test'
+    ) IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'P3.1-F: service-role signup preflight accepted the wrong email.';
+    END IF;
+END;
+$p31f_signup_preflight$;
+
+RESET ROLE;
+
+-- The target must verify their Supabase Auth email before consuming a token.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', false);
+SET ROLE authenticated;
+DO $p31f_unverified_email_denied$
+DECLARE
+    v_token uuid;
+BEGIN
+    SELECT invitation_token INTO v_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_main';
+
+    BEGIN
+        PERFORM public.accept_my_organization_member_invitation(v_token);
+        RAISE EXCEPTION 'P3.1-F: unverified email unexpectedly accepted an invitation.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$p31f_unverified_email_denied$;
+
+RESET ROLE;
+UPDATE auth.users
+   SET email_confirmed_at = pg_catalog.statement_timestamp(),
+       confirmed_at = pg_catalog.statement_timestamp()
+ WHERE id = '00000000-0000-0000-0000-000000000012';
+
+SET ROLE authenticated;
+DO $p31f_accept_org_and_branch$
+DECLARE
+    v_org_token uuid;
+    v_branch_token uuid;
+    v_result jsonb;
+BEGIN
+    SELECT invitation_token INTO v_org_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_main';
+    SELECT invitation_token INTO v_branch_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'branch_main';
+
+    v_result := public.accept_my_organization_member_invitation(v_org_token);
+    IF v_result->>'status' <> 'success'
+       OR v_result->>'scope' <> 'organization'
+       OR v_result->>'organization_membership_created' <> 'true'
+       OR v_result->>'branch_membership_created' <> 'false' THEN
+        RAISE EXCEPTION 'P3.1-F: organization-only invitation did not create only organization membership.';
+    END IF;
+
+    -- Retrying the same token is safe but cannot create a second membership.
+    v_result := public.accept_my_organization_member_invitation(v_org_token);
+    IF v_result->>'status' <> 'already_accepted' THEN
+        RAISE EXCEPTION 'P3.1-F: repeated organization invitation acceptance was not idempotent.';
+    END IF;
+
+    v_result := public.accept_my_organization_member_invitation(v_branch_token);
+    IF v_result->>'status' <> 'success'
+       OR v_result->>'scope' <> 'branch'
+       OR v_result->>'organization_membership_created' <> 'false'
+       OR v_result->>'branch_membership_created' <> 'true' THEN
+        RAISE EXCEPTION 'P3.1-F: branch invitation did not create exactly the invited branch membership.';
+    END IF;
+
+    v_result := public.accept_my_organization_member_invitation(v_branch_token);
+    IF v_result->>'status' <> 'already_accepted' THEN
+        RAISE EXCEPTION 'P3.1-F: repeated branch invitation acceptance was not idempotent.';
+    END IF;
+END;
+$p31f_accept_org_and_branch$;
+
+DO $p31f_rejected_invites$
+DECLARE
+    v_token uuid;
+    v_result jsonb;
+    v_expire_token uuid;
+    v_mismatch_token uuid;
+    v_revoked_token uuid;
+BEGIN
+    SELECT invitation_token INTO v_expire_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_expire';
+    v_result := public.accept_my_organization_member_invitation(v_expire_token);
+    IF v_result->>'status' <> 'expired' THEN
+        RAISE EXCEPTION 'P3.1-F: expired invitation was not rejected with an expired result.';
+    END IF;
+
+    SELECT invitation_token INTO v_mismatch_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_email_mismatch';
+    BEGIN
+        PERFORM public.accept_my_organization_member_invitation(v_mismatch_token);
+        RAISE EXCEPTION 'P3.1-F: invitation for a different email was unexpectedly accepted.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    SELECT invitation_token INTO v_revoked_token
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_revoke';
+    BEGIN
+        PERFORM public.accept_my_organization_member_invitation(v_revoked_token);
+        RAISE EXCEPTION 'P3.1-F: revoked invitation was unexpectedly accepted.';
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        NULL;
+    END;
+END;
+$p31f_rejected_invites$;
+
+-- Owners can revoke organization-wide invitations; a branch-scoped Admin
+-- cannot revoke or enumerate organization-wide invitations.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $p31f_owner_revoke$
+DECLARE
+    v_id uuid;
+    v_result jsonb;
+    v_directory jsonb;
+    v_invitee jsonb;
+    v_history jsonb;
+BEGIN
+    SELECT invitation_id INTO v_id
+      FROM p31f_test_invitations
+     WHERE invitation_key = 'organization_revoke';
+
+    v_result := public.revoke_my_organization_member_invitation(
+        v_id,
+        'The organization no longer needs this pending invitation.'
+    );
+    IF v_result->>'status' <> 'success' THEN
+        RAISE EXCEPTION 'P3.1-F: Owner could not revoke an organization-wide invitation.';
+    END IF;
+
+    v_directory := public.get_my_organization_governance_directory(
+        '10000000-0000-0000-0000-000000000001'
+    );
+
+    SELECT member INTO v_invitee
+      FROM jsonb_array_elements(v_directory->'members') AS member
+     WHERE member->>'user_id' = '00000000-0000-0000-0000-000000000012';
+
+    IF v_invitee IS NULL
+       OR jsonb_array_length(v_invitee->'organization_roles') <> 0
+       OR jsonb_array_length(v_invitee->'branch_memberships') <> 1
+       OR v_invitee #>> '{branch_memberships,0,church_id}' <> '20000000-0000-0000-0000-000000000002'
+       OR jsonb_array_length(v_invitee #> '{branch_memberships,0,roles}') <> 0 THEN
+        RAISE EXCEPTION 'P3.1-F: accepted invites granted an unexpected branch or organization role.';
+    END IF;
+
+    v_history := public.get_my_organization_governance_audit(
+        '10000000-0000-0000-0000-000000000001', NULL, NULL, 100
+    );
+    IF NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_history->'items') AS item
+         WHERE item->>'action' = 'organization_invitation_accepted'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_history->'items') AS item
+         WHERE item->>'action' = 'branch_invitation_accepted'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_history->'items') AS item
+         WHERE item->>'action' = 'organization_invitation_revoked'
+    ) THEN
+        RAISE EXCEPTION 'P3.1-F: invitation lifecycle audit events are missing from governance history.';
+    END IF;
+END;
+$p31f_owner_revoke$;
+
+-- Auditor sees invitation events but never their free-text revocation reason.
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+DO $p31f_auditor_redaction$
+DECLARE
+    v_history jsonb;
+BEGIN
+    v_history := public.get_my_organization_governance_audit(
+        '10000000-0000-0000-0000-000000000001', NULL, NULL, 100
+    );
+    IF v_history->>'can_view_reasons' <> 'false'
+       OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(v_history->'items') AS item
+             WHERE item->>'reason' IS NOT NULL
+       )
+       OR NOT EXISTS (
+            SELECT 1 FROM jsonb_array_elements(v_history->'items') AS item
+             WHERE item->>'action' = 'branch_invitation_revoked'
+       ) THEN
+        RAISE EXCEPTION 'P3.1-F: Auditor history leaked an invitation reason or omitted branch invitation audit.';
+    END IF;
+END;
+$p31f_auditor_redaction$;
+
+RESET ROLE;
+
+DO $p31f_privileged_final_assertions$
+DECLARE
+    v_org_membership_count integer;
+    v_branch_membership_count integer;
+    v_branch_role_count integer;
+    v_org_role_count integer;
+    v_org_source text;
+    v_branch_source text;
+    v_billable boolean;
+BEGIN
+    SELECT count(*)::integer INTO v_org_membership_count
+      FROM public.organization_memberships
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000012'
+       AND membership_status = 'active';
+
+    SELECT membership_source INTO v_org_source
+      FROM public.organization_memberships
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000012';
+
+    SELECT count(*)::integer INTO v_branch_membership_count
+      FROM public.branch_memberships
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000012'
+       AND membership_status = 'active'
+       AND is_approved IS TRUE;
+
+    SELECT membership_source, is_billable_member
+      INTO v_branch_source, v_billable
+      FROM public.branch_memberships
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND church_id = '20000000-0000-0000-0000-000000000002'
+       AND user_id = '00000000-0000-0000-0000-000000000012';
+
+    SELECT count(*)::integer INTO v_org_role_count
+      FROM public.organization_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000012';
+
+    SELECT count(*)::integer INTO v_branch_role_count
+      FROM public.branch_role_assignments
+     WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+       AND user_id = '00000000-0000-0000-0000-000000000012';
+
+    IF v_org_membership_count <> 1
+       OR v_org_source <> 'organization_invitation'
+       OR v_branch_membership_count <> 1
+       OR v_branch_source <> 'branch_invitation'
+       OR v_billable IS DISTINCT FROM true
+       OR v_org_role_count <> 0
+       OR v_branch_role_count <> 0 THEN
+        RAISE EXCEPTION 'P3.1-F: invitation acceptance did not persist the expected membership-only state.';
+    END IF;
+END;
+$p31f_privileged_final_assertions$;
+
+SELECT 'P3.1-A/B/C/D/E/F organization governance tests passed.' AS result;
