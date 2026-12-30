@@ -1,0 +1,63 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const runtimePath = path.join(__dirname, 'm2-organization-core-postgres17.runtime.sql');
+const workflowPath = path.join(__dirname, '..', '.github', 'workflows', 'm2-organization-core-postgres17.yml');
+const runtime = fs.readFileSync(runtimePath, 'utf8');
+const workflow = fs.readFileSync(workflowPath, 'utf8');
+
+test('core M2 migrations are included in dependency order in one disposable PostgreSQL database', () => {
+  const migrations = [
+    '20261229170000_m2_organization_branch_foundation.sql',
+    '20261229180000_m2_organization_provisioning_compatibility.sql',
+    '20261229190000_m2_profile_membership_lifecycle.sql',
+    '20261229200000_m2_profile_branch_role_mirror.sql',
+    '20261229210000_m2_organization_billing_entitlement.sql',
+    '20261229220000_m2_organization_billing_access.sql',
+  ];
+  let previous = -1;
+  for (const migration of migrations) {
+    const next = runtime.indexOf(migration);
+    assert.notEqual(next, -1, 'missing migration ' + migration);
+    assert.ok(next > previous, migration + ' is out of dependency order');
+    previous = next;
+  }
+});
+
+test('existing read-only acceptance scripts run after all six core migrations', () => {
+  const checks = [
+    'm2_organization_branch_foundation.sql',
+    'm2_organization_provisioning_compatibility.sql',
+    'm2_profile_membership_lifecycle.sql',
+    'm2_profile_branch_role_mirror.sql',
+    'm2_organization_billing_entitlement.sql',
+    'm2_organization_billing_access.sql',
+  ];
+  const lastMigration = runtime.indexOf('20261229220000_m2_organization_billing_access.sql');
+  for (const check of checks) {
+    const position = runtime.indexOf(check);
+    assert.notEqual(position, -1, 'missing acceptance script ' + check);
+    assert.ok(position > lastMigration, check + ' must run after the migration chain');
+  }
+});
+
+test('fixture covers cross-branch deduplication, entitlement, immutable billing anchor and Owner-only billing contact', () => {
+  for (const marker of [
+    'get_billable_member_count',
+    'church_has_subscription_entitlement',
+    'set_my_organization_billing_contact',
+    'organization_billing_contact_changed',
+    'billing-account branch',
+    'ordinary branch member could change organization billing contact',
+  ]) {
+    assert.ok(runtime.includes(marker), 'missing integration assertion: ' + marker);
+  }
+});
+
+test('workflow uses PostgreSQL 17 and never connects to a live Supabase project', () => {
+  assert.match(workflow, /postgres:17/);
+  assert.match(workflow, /tests\\/m2-organization-core-postgres17\\.runtime\\.sql/);
+  assert.doesNotMatch(runtime, /namosoubpvwbspuczzqj|tgwbhvutozgcmnthxhzo|SUPABASE_URL|SERVICE_ROLE_KEY/i);
+});
