@@ -639,6 +639,10 @@ SELECT pg_temp.expect_denied(
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000007', false);
+SELECT pg_temp.assert_true(
+    public.list_my_organization_intelligence_options() = '[]'::jsonb,
+    'single-branch Owner receives no Network Intelligence navigation'
+);
 SELECT (public.get_my_organization_intelligence('20000000-0000-0000-0000-000000000002')->'overview') AS overview \gset small_
 
 SELECT pg_temp.assert_true(
