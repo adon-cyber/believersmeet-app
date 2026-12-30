@@ -102,6 +102,49 @@ FOR EACH ROW EXECUTE FUNCTION private.test_subscription_pricing_snapshot();
 CREATE OR REPLACE FUNCTION public.is_super_admin()
 RETURNS boolean LANGUAGE sql STABLE AS $function$ SELECT false; $function$;
 
+-- Reproduce the protected function ACLs that already exist on Staging.
+-- M2.4-D1 uses CREATE OR REPLACE, which must preserve these postgres-only
+-- privileges rather than accidentally inherit a fresh function's PUBLIC grant.
+CREATE OR REPLACE FUNCTION private.church_has_subscription_entitlement(
+  p_church_id uuid,
+  p_as_of timestamptz DEFAULT pg_catalog.statement_timestamp()
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT false;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_billable_member_count(p_church_id uuid)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT 0;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT '{}'::jsonb;
+$function$;
+
+REVOKE ALL ON FUNCTION private.church_has_subscription_entitlement(uuid, timestamptz)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_billable_member_count(uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.issue_due_church_subscription_invoices()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+
 -- Legacy one-branch data before M2.3. Church A is approved and has an eligible
 -- Church Admin applicant; Church B is pending and must not receive an Owner.
 INSERT INTO public.churches (id, name, status, applicant_user_id, country_code, billing_currency) VALUES
