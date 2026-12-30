@@ -6,6 +6,7 @@
     options: [],
     selectedOrganizationId: null,
     report: null,
+    activity: null,
     loading: false
   };
 
@@ -143,6 +144,56 @@
     el('intelligence-overview').innerHTML = cards.join('');
   }
 
+  function renderActivityOverview(activity) {
+    const events = activity?.events || {};
+    const programmes = activity?.programmes || {};
+    const cards = [
+      metricCard(
+        'Events · past 90 days',
+        numberFormat(events.events_past_90d),
+        'Event records scheduled in the past 90 days. Counts below three are hidden.',
+        events.events_past_90d_suppressed === true,
+        'fa-calendar-check'
+      ),
+      metricCard(
+        'Confirmed member registrants · past 90 days',
+        numberFormat(events.member_registrants_past_90d),
+        'Eligible members with free registrations or completed and issued paid tickets; not check-in attendance.',
+        events.member_registrants_past_90d_suppressed === true,
+        'fa-ticket'
+      ),
+      metricCard(
+        'Upcoming events · 90 days',
+        numberFormat(events.events_upcoming_90d),
+        'Event records scheduled within the next 90 days. Counts below three are hidden.',
+        events.events_upcoming_90d_suppressed === true,
+        'fa-calendar-plus'
+      ),
+      metricCard(
+        'Confirmed member registrants · upcoming',
+        numberFormat(events.member_registrants_upcoming_90d),
+        'Eligible members with confirmed free or completed-and-issued paid registrations.',
+        events.member_registrants_upcoming_90d_suppressed === true,
+        'fa-users'
+      ),
+      metricCard(
+        'Upcoming / recurring programmes',
+        numberFormat(programmes.upcoming_programmes),
+        'Dated future programmes and undated recurring programme records.',
+        programmes.upcoming_programmes_suppressed === true,
+        'fa-book-open'
+      ),
+      metricCard(
+        'Programme RSVP participants',
+        numberFormat(programmes.programme_rsvp_participants),
+        'Distinct eligible members with an active “attending” RSVP; an interest signal, not attendance proof.',
+        programmes.programme_rsvp_participants_suppressed === true,
+        'fa-people-group'
+      )
+    ];
+    el('intelligence-activity-overview').innerHTML = cards.join('');
+  }
+
   function monthLabel(value) {
     const match = /^(\d{4})-(\d{2})$/.exec(String(value || ''));
     if (!match) return String(value || '');
@@ -179,9 +230,12 @@
     }).join('');
   }
 
-  function renderReport(report) {
+  function renderReport(report, activity) {
     state.report = report;
+    state.activity = activity;
     renderOverview(report);
+    renderActivityOverview(activity);
+
     renderTrend(
       'intelligence-membership-trend',
       report?.membership_trend,
@@ -193,6 +247,35 @@
       report?.attendance_trend,
       'participants',
       'attendance participants'
+    );
+
+    const eventTrend = Array.isArray(activity?.event_trend) ? activity.event_trend : [];
+    renderTrend(
+      'intelligence-event-trend',
+      eventTrend.map((item) => ({
+        month: item.month,
+        events_scheduled: item.events_scheduled,
+        suppressed: item.events_suppressed
+      })),
+      'events_scheduled',
+      'events scheduled'
+    );
+    renderTrend(
+      'intelligence-event-registrant-trend',
+      eventTrend.map((item) => ({
+        month: item.month,
+        member_registrants: item.member_registrants,
+        suppressed: item.registrants_suppressed
+      })),
+      'member_registrants',
+      'confirmed member registrants'
+    );
+
+    renderTrend(
+      'intelligence-programme-trend',
+      activity?.programme_trend,
+      'programmes_published',
+      'programmes published'
     );
 
     const asOf = report?.as_of ? new Date(report.as_of) : null;
@@ -208,21 +291,32 @@
     refresh.disabled = true;
     refresh.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Refreshing…';
     el('intelligence-overview').innerHTML = '<p class="text-sm text-slate-500">Calculating organization-wide aggregates…</p>';
+    el('intelligence-activity-overview').innerHTML = '<p class="text-sm text-slate-500">Calculating Event and Programme aggregates…</p>';
 
     try {
-      const { data, error } = await state.client.rpc('get_my_organization_intelligence', {
-        p_organization_id: state.selectedOrganizationId,
-        p_months: 6
-      });
-      if (error) throw error;
-      if (!data?.overview) throw new Error('The organization intelligence report was empty.');
-      renderReport(data);
+      const [summaryResult, activityResult] = await Promise.all([
+        state.client.rpc('get_my_organization_intelligence', {
+          p_organization_id: state.selectedOrganizationId,
+          p_months: 6
+        }),
+        state.client.rpc('get_my_organization_activity_intelligence', {
+          p_organization_id: state.selectedOrganizationId,
+          p_months: 6
+        })
+      ]);
+      if (summaryResult.error) throw summaryResult.error;
+      if (activityResult.error) throw activityResult.error;
+      if (!summaryResult.data?.overview || !activityResult.data?.events || !activityResult.data?.programmes) {
+        throw new Error('The organization intelligence report was incomplete.');
+      }
+      renderReport(summaryResult.data, activityResult.data);
       el('intelligence-feedback').classList.add('hidden');
     } catch (error) {
       console.error('[organization-intelligence] report load failed:', error);
       el('intelligence-overview').innerHTML = '';
+      el('intelligence-activity-overview').innerHTML = '';
       showFeedback(
-        'We could not load this organization intelligence report. Check your current organization access and try again.',
+        'We could not load all organization intelligence sections. Check your current organization access and try again.',
         'error'
       );
     } finally {
