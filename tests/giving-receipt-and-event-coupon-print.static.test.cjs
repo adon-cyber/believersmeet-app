@@ -118,6 +118,6 @@ test('Free coupons, paid member tickets and approved guest tickets share the sam
     assert.ok(events.includes("order?.ticket_status === 'ISSUED'"));
     assert.ok(events.includes('BM-GUEST-TKT-'));
     assert.ok(events.includes("correctLevel: window.QRCode.CorrectLevel.M"));
-    assert.ok(events.includes("lineColor: '#111827'"));
-    assert.ok(events.includes("background: '#ffffff'"));
+    assert.ok(events.includes("colorDark: '#111827'"));
+    assert.ok(events.includes("colorLight: '#ffffff'"));
 });
