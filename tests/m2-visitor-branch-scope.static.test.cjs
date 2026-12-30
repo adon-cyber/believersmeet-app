@@ -87,11 +87,11 @@ test('runtime fixture exercises secondary-branch CRM, unrelated admins, worker a
     'tests/church-visitor-management.runtime.sql',
     '20261230130000_m2_visitor_branch_scope.sql',
     'get_my_visitor_admin_branch_options',
-    'secondary-branch register',
+    'Branch Admin could not read the secondary branch register',
     'unrelated Church Admin',
     'ordinary branch member',
     'explicitly assigned secondary-branch worker',
-    'revoked branch member retained access'
+    'revoked branch member retained access to an assigned visitor'
   ]) assert.ok(runtime.includes(marker), 'missing Visitor runtime scenario: ' + marker);
 
   assert.match(runtime, /SET church_id|UPDATE public\.profiles/);
