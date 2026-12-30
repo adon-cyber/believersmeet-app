@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organization Governance | BelieversMeet</title>
+    <meta name="description" content="Review organization membership, branch assignments and governance roles in BelieversMeet.">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body { background: #f5f7fb; }
+        .bm-gov-card { border: 1px solid #e2e8f0; border-radius: 1.1rem; background: #fff; box-shadow: 0 8px 28px rgba(15, 23, 42, .045); }
+        .bm-gov-label { color: #64748b; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+        .bm-gov-badge { display:inline-flex; align-items:center; border-radius:999px; padding:.28rem .62rem; font-size:.72rem; font-weight:700; background:#eff6ff; color:#1d4ed8; }
+        .bm-gov-badge.good { background:#ecfdf5; color:#047857; }
+        .bm-gov-badge.warn { background:#fff7ed; color:#c2410c; }
+        .bm-gov-table th { color:#64748b; font-size:.68rem; letter-spacing:.09em; text-transform:uppercase; font-weight:800; padding:.8rem 1rem; text-align:left; white-space:nowrap; }
+        .bm-gov-table td { border-top:1px solid #edf2f7; padding:.95rem 1rem; vertical-align:top; }
+        .bm-gov-button { border:1px solid #dbe3ef; border-radius:.75rem; padding:.65rem .9rem; font-size:.84rem; font-weight:700; color:#334155; background:white; }
+        .bm-gov-button:disabled { opacity:.5; cursor:not-allowed; }
+        .bm-gov-select { width:100%; min-height:3rem; border:1px solid #cbd5e1; border-radius:.8rem; background:white; padding:.7rem .9rem; color:#0f172a; }
+        .bm-gov-dialog { width:min(560px,calc(100vw - 2rem)); border:0; border-radius:1rem; padding:0; box-shadow:0 24px 80px rgba(15,23,42,.25); }
+        .bm-gov-dialog::backdrop { background:rgba(15,23,42,.55); backdrop-filter:blur(3px); }
+        .bm-gov-dialog input,.bm-gov-dialog select,.bm-gov-dialog textarea { width:100%; border:1px solid #cbd5e1; border-radius:.75rem; padding:.72rem .85rem; color:#0f172a; background:white; }
+        .bm-gov-dialog textarea { min-height:108px; resize:vertical; }
+        .bm-gov-action { border:1px solid #cbd5e1; border-radius:.6rem; padding:.35rem .55rem; color:#334155; font-size:.72rem; font-weight:750; background:white; }
+        .bm-gov-action.primary { border-color:#1d4ed8; color:white; background:#1d4ed8; }
+        .bm-gov-action.danger { border-color:#fecaca; color:#b91c1c; background:#fff; }
+        .bm-gov-action:disabled { opacity:.5; cursor:not-allowed; }
+        .bm-gov-invite-link { width:100%; border:1px solid #cbd5e1; border-radius:.75rem; background:#f8fafc; padding:.75rem; font-size:.78rem; color:#334155; }
+        @media (max-width: 640px) { .bm-gov-table-wrap { overflow-x:auto; } }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261230-p31-governance"></script>
+
+    <main class="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+        <header class="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Organization workspace</p>
+                <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Governance &amp; Delegation</h1>
+                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+                    Review organization membership and branch assignments, manage the organization roles within your authority,
+                    and transfer ownership when required. Each role change requires a reason and is recorded in the private governance audit trail.
+                </p>
+            </div>
+            <a href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Dashboard
+            </a>
+        </header>
+
+        <section id="gov-loading" class="bm-gov-card mb-6 p-5" aria-live="polite">
+            <div class="flex items-center gap-3 text-sm font-semibold text-slate-600">
+                <i class="fa-solid fa-circle-notch fa-spin text-blue-700" aria-hidden="true"></i>
+                Loading your organization access…
+            </div>
+        </section>
+
+        <section id="gov-error" class="mb-6 hidden rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="alert">
+            <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-info mt-0.5" aria-hidden="true"></i>
+                <div>
+                    <h2 class="font-extrabold">Organization governance is not available</h2>
+                    <p id="gov-error-message" class="mt-1 leading-6">We could not confirm your organization governance access.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="gov-complete" class="hidden mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-semibold text-emerald-900" role="status" aria-live="polite"></section>
+
+        <section id="gov-workspace" class="hidden">
+            <div class="bm-gov-card mb-6 grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,.7fr)] md:items-end">
+                <div>
+                    <label for="gov-organization-select" class="bm-gov-label">Organization</label>
+                    <select id="gov-organization-select" class="bm-gov-select mt-2">
+                        <option value="">Choose an organization</option>
+                    </select>
+                    <p class="mt-2 text-xs leading-5 text-slate-500">Only organizations where you hold an active Owner or Administrator role are listed.</p>
+                </div>
+                <div class="rounded-xl bg-blue-50 px-4 py-3">
+                    <div class="flex items-center gap-2 text-sm font-extrabold text-blue-950">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Scope protection
+                    </div>
+                    <p class="mt-1 text-xs leading-5 text-blue-900">The server checks your access on every request. Organization membership does not automatically grant access to every branch.</p>
+                </div>
+            </div>
+
+            <div id="gov-feedback" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm font-semibold" role="status" aria-live="polite"></div>
+
+            <section id="gov-invitations-card" class="bm-gov-card mb-6 p-5">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="bm-gov-label">Membership onboarding</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Member invitations</h2>
+                        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Create a one-time link and share it with the invited person. The link is shown only once and is not sent by email automatically.</p>
+                    </div>
+                    <button id="gov-invite-open" type="button" class="bm-gov-action primary" hidden>
+                        <i class="fa-solid fa-user-plus mr-1" aria-hidden="true"></i> Invite a member
+                    </button>
+                </div>
+                <div id="gov-invitations-list" class="space-y-2">
+                    <p class="text-sm text-slate-500">Select an organization to review invitations.</p>
+                </div>
+                <p class="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">An organization invitation creates organization membership only. A branch invitation creates membership for that branch only. Neither invitation grants leadership or financial permissions.</p>
+            </section>
+
+            <div id="gov-summary" class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
+
+            <section class="bm-gov-card mb-6 p-5">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="bm-gov-label">Organization structure</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Branches</h2>
+                    </div>
+                    <span id="gov-branch-count" class="bm-gov-badge"></span>
+                </div>
+                <div id="gov-branches" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+            </section>
+
+            <section class="bm-gov-card overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div>
+                        <p class="bm-gov-label">People &amp; assignments</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Organization directory</h2>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="gov-member-count" class="bm-gov-badge"></span>
+                        <button id="gov-owner-transfer-open" type="button" class="bm-gov-action primary" hidden><i class="fa-solid fa-arrow-right-arrow-left mr-1" aria-hidden="true"></i> Transfer ownership</button>
+                    </div>
+                </div>
+                <div class="bm-gov-table-wrap">
+                    <table class="bm-gov-table w-full min-w-[760px]">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th>Person</th>
+                                <th>Account</th>
+                                <th>Organization roles</th>
+                                <th>Branch memberships &amp; roles</th>
+                                <th>Organization access</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gov-members"></tbody>
+                    </table>
+                </div>
+                <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs leading-5 text-slate-500">
+                    This directory displays organization membership and explicit branch assignments. It does not expose financial transactions, donor details, confidential Pastoral Care notes or private messages.
+                </div>
+            </section>
+
+            <dialog id="gov-invite-dialog" class="bm-gov-dialog" aria-labelledby="gov-invite-dialog-title">
+                <form id="gov-invite-form" class="p-6">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-gov-label">Membership onboarding</p>
+                            <h2 id="gov-invite-dialog-title" class="mt-1 text-xl font-extrabold text-slate-950">Invite a member</h2>
+                            <p class="mt-1 text-sm leading-5 text-slate-600">The invited person must verify the same email address before the one-time link can be accepted.</p>
+                        </div>
+                        <button type="button" data-gov-close="invite" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-email">Email address</label>
+                    <input id="gov-invite-email" type="email" maxlength="254" required autocomplete="email" placeholder="person@example.com">
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-scope">Membership scope</label>
+                    <select id="gov-invite-scope" class="bm-gov-select" required></select>
+                    <div id="gov-invite-branch-field" class="mt-4 hidden">
+                        <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-branch">Approved branch</label>
+                        <select id="gov-invite-branch" class="bm-gov-select"></select>
+                    </div>
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-expiry">Invitation expires after</label>
+                    <select id="gov-invite-expiry" class="bm-gov-select" required>
+                        <option value="24">24 hours</option>
+                        <option value="72">3 days</option>
+                        <option value="168" selected>7 days</option>
+                        <option value="720">30 days</option>
+                    </select>
+                    <p class="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900">The link can be accepted only by an account with a verified email matching this address. No organization or branch leadership role is assigned automatically.</p>
+                    <p id="gov-invite-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+                    <div id="gov-invite-created" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                        <p class="text-sm font-extrabold text-emerald-900">Invitation link created</p>
+                        <p class="mt-1 text-xs leading-5 text-emerald-800">Copy this link now and share it with the invited person. The token will not appear again in the invitation list. Copy it before closing this dialog.</p>
+                        <input id="gov-invite-link" class="bm-gov-invite-link mt-3" type="text" readonly aria-label="Invitation link">
+                        <button id="gov-invite-copy" type="button" class="bm-gov-action primary mt-3"><i class="fa-regular fa-copy mr-1" aria-hidden="true"></i> Copy invitation link</button>
+                    </div>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-gov-close="invite" class="bm-gov-button">Close</button>
+                        <button id="gov-invite-submit" type="submit" class="bm-gov-action primary">Create invitation link</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="gov-invite-revoke-dialog" class="bm-gov-dialog" aria-labelledby="gov-invite-revoke-title">
+                <form id="gov-invite-revoke-form" class="p-6">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-gov-label">Invitation security</p>
+                            <h2 id="gov-invite-revoke-title" class="mt-1 text-xl font-extrabold text-slate-950">Revoke invitation</h2>
+                            <p id="gov-invite-revoke-target" class="mt-1 text-sm text-slate-600"></p>
+                        </div>
+                        <button type="button" data-gov-close="invite-revoke" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-invite-revoke-reason">Reason (required)</label>
+                    <textarea id="gov-invite-revoke-reason" minlength="10" maxlength="500" required placeholder="Explain why this invitation should be revoked (10–500 characters)."></textarea>
+                    <p id="gov-invite-revoke-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-gov-close="invite-revoke" class="bm-gov-button">Cancel</button>
+                        <button id="gov-invite-revoke-submit" type="submit" class="bm-gov-action danger">Confirm revocation</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="gov-role-dialog" class="bm-gov-dialog" aria-labelledby="gov-role-dialog-title">
+                <form id="gov-role-form" class="p-6">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-gov-label">Organization role</p>
+                            <h2 id="gov-role-dialog-title" class="mt-1 text-xl font-extrabold text-slate-950">Manage role</h2>
+                            <p id="gov-role-dialog-person" class="mt-1 text-sm text-slate-600"></p>
+                        </div>
+                        <button type="button" data-gov-close="role" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-role-code">Role</label>
+                    <select id="gov-role-code" required></select>
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-role-action">Action</label>
+                    <select id="gov-role-action" required></select>
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-role-reason">Reason (required)</label>
+                    <textarea id="gov-role-reason" minlength="10" maxlength="500" required placeholder="Explain why this organization role change is needed (10–500 characters)."></textarea>
+                    <p id="gov-role-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-gov-close="role" class="bm-gov-button">Cancel</button>
+                        <button id="gov-role-submit" type="submit" class="bm-gov-action primary">Confirm role change</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="gov-owner-dialog" class="bm-gov-dialog" aria-labelledby="gov-owner-dialog-title">
+                <form id="gov-owner-form" class="p-6">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-gov-label">Owner-only action</p>
+                            <h2 id="gov-owner-dialog-title" class="mt-1 text-xl font-extrabold text-slate-950">Transfer organization ownership</h2>
+                            <p class="mt-1 text-sm leading-5 text-slate-600">The incoming person must be an active, eligible organization member. Your Owner assignment will be transferred in one secure transaction.</p>
+                        </div>
+                        <button type="button" data-gov-close="owner" class="bm-gov-action" aria-label="Close dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <label class="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-owner-target">Incoming Owner</label>
+                    <select id="gov-owner-target" required></select>
+                    <label class="mb-2 mt-4 block text-xs font-extrabold uppercase tracking-wider text-slate-600" for="gov-owner-reason">Reason (required)</label>
+                    <textarea id="gov-owner-reason" minlength="10" maxlength="500" required placeholder="Explain the ownership handover (10–500 characters)."></textarea>
+                    <p id="gov-owner-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-gov-close="owner" class="bm-gov-button">Cancel</button>
+                        <button id="gov-owner-submit" type="submit" class="bm-gov-action primary">Confirm ownership transfer</button>
+                    </div>
+                </form>
+            </dialog>
+        </section>
+    </main>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const el = (id) => document.getElementById(id);
+        const state = {
+            client: null,
+            options: [],
+            selectedOrganizationId: null,
+            selectedOption: null,
+            currentUserId: null,
+            directory: null,
+            roleDialogTarget: null,
+            invitationToRevoke: null
+        };
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
+        function humanize(value) {
+            return String(value || '').replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+        }
+
+        function badge(label, variant) {
+            const css = variant === 'good' ? 'good' : variant === 'warn' ? 'warn' : '';
+            return '<span class="bm-gov-badge ' + css + '">' + escapeHtml(humanize(label)) + '</span>';
+        }
+
+        function showFeedback(message, kind = 'success') {
+            const box = el('gov-feedback');
+            box.className = kind === 'error'
+                ? 'mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800'
+                : 'mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800';
+            box.textContent = message;
+            box.classList.remove('hidden');
+        }
+
+        function showError(message) {
+            el('gov-loading').classList.add('hidden');
+            el('gov-workspace').classList.add('hidden');
+            el('gov-error-message').textContent = message;
+            el('gov-error').classList.remove('hidden');
+        }
+
+        function summaryCard(label, value, icon, note) {
+            return '<article class="bm-gov-card p-5">' +
+                '<div class="flex items-center justify-between gap-3"><span class="bm-gov-label">' + escapeHtml(label) +
+                '</span><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fa-solid ' +
+                escapeHtml(icon) + '" aria-hidden="true"></i></span></div>' +
+                '<p class="mt-3 text-2xl font-black tracking-tight text-slate-950">' + escapeHtml(value) + '</p>' +
+                '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(note) + '</p></article>';
+        }
+
+        function actorOrganizationRoles() {
+            return Array.isArray(state.selectedOption?.role_codes) ? state.selectedOption.role_codes : [];
+        }
+
+        function actorCanManageBranch(churchId) {
+            const roles = actorOrganizationRoles();
+            if (roles.includes('owner')) return true;
+            if (!roles.includes('administrator')) return false;
+            const actor = (state.directory?.members || []).find((member) => member.user_id === state.currentUserId);
+            const branches = Array.isArray(actor?.branch_memberships) ? actor.branch_memberships : [];
+            return branches.some((branch) =>
+                branch.church_id === churchId &&
+                branch.membership_status === 'active' &&
+                branch.is_approved === true &&
+                Array.isArray(branch.roles) &&
+                branch.roles.some((role) => role.role_code === 'branch_admin' &&
+                    role.assignment_status === 'active')
+            );
+        }
+
+        function roleActionButton(scope, member, action, roleCode, churchId = null, label = null, disabled = false) {
+            const attributes = ' data-gov-role-open="' + escapeHtml(action) + '"' +
+                ' data-gov-role-scope="' + escapeHtml(scope) + '"' +
+                ' data-user-id="' + escapeHtml(member.user_id) + '"' +
+                ' data-role-code="' + escapeHtml(roleCode) + '"' +
+                (churchId ? ' data-church-id="' + escapeHtml(churchId) + '"' : '');
+            const style = action === 'revoke' ? 'danger' : action === 'grant' || action === 'reactivate' ? 'primary' : '';
+            return '<button type="button" class="bm-gov-action ' + style + '"' + attributes +
+                (disabled ? ' disabled' : '') + '>' +
+                escapeHtml(label || (humanize(action) + ' ' + humanize(roleCode))) + '</button>';
+        }
+
+        function organizationRoleActions(member, actorRoles) {
+            if (member.user_id === state.currentUserId) {
+                return '<span class="text-xs text-slate-400">Your own role cannot be changed here.</span>';
+            }
+            const allowedRoles = actorRoles.includes('owner')
+                ? ['administrator', 'auditor', 'finance_viewer']
+                : ['auditor', 'finance_viewer'];
+            const roles = Array.isArray(member.organization_roles) ? member.organization_roles : [];
+            const existing = new Map(roles.map((role) => [role.role_code, role]));
+            const actions = [];
+            for (const roleCode of allowedRoles) {
+                const assignment = existing.get(roleCode);
+                if (!assignment) {
+                    if (member.account_eligible === true) {
+                        actions.push(roleActionButton('organization', member, 'grant', roleCode));
+                    }
+                } else if (assignment.assignment_status === 'active') {
+                    actions.push(roleActionButton('organization', member, 'suspend', roleCode));
+                    actions.push(roleActionButton('organization', member, 'revoke', roleCode));
+                } else if (assignment.assignment_status === 'suspended') {
+                    actions.push(roleActionButton('organization', member, 'reactivate', roleCode, null, null, member.account_eligible !== true));
+                    actions.push(roleActionButton('organization', member, 'revoke', roleCode));
+                }
+            }
+            return actions.length
+                ? '<div class="flex min-w-[190px] flex-col items-start gap-2">' + actions.join('') + '</div>'
+                : '<span class="text-xs text-slate-400">No available organization role actions</span>';
+        }
+
+        function branchRoleActions(member, branch, roleCode, assignment) {
+            const actions = [];
+            if (!assignment) {
+                if (member.account_eligible === true &&
+                    branch.membership_status === 'active' &&
+                    branch.is_approved === true &&
+                    branch.branch_status === 'approved') {
+                    actions.push(roleActionButton('branch', member, 'grant', roleCode, branch.church_id));
+                }
+            } else if (assignment.assignment_status === 'active') {
+                actions.push(roleActionButton('branch', member, 'suspend', roleCode, branch.church_id));
+                actions.push(roleActionButton('branch', member, 'revoke', roleCode, branch.church_id));
+            } else if (assignment.assignment_status === 'suspended') {
+                actions.push(roleActionButton('branch', member, 'reactivate', roleCode, branch.church_id, null, member.account_eligible !== true ||
+                    branch.membership_status !== 'active' || branch.is_approved !== true || branch.branch_status !== 'approved'));
+                actions.push(roleActionButton('branch', member, 'revoke', roleCode, branch.church_id));
+            }
+            return actions.join('');
+        }
+
+        function branchMembershipMarkup(member, branch, actorRoles) {
+            const roles = Array.isArray(branch.roles) ? branch.roles : [];
+            const branchCanManage = actorCanManageBranch(branch.church_id) && member.user_id !== state.currentUserId;
+            const roleCodes = actorRoles.includes('owner')
+                ? ['branch_admin', 'pastor', 'deacon', 'group_leader', 'event_manager']
+                : ['pastor', 'deacon', 'group_leader', 'event_manager'];
+            const roleBadges = roles.map((role) =>
+                badge(role.role_code, role.assignment_status === 'active' ? 'good' : 'warn')
+            ).join('');
+            let roleControls = '';
+            if (branchCanManage && branch.branch_status === 'approved') {
+                const current = new Map(roles.map((role) => [role.role_code, role]));
+                roleControls = roleCodes.map((roleCode) =>
+                    branchRoleActions(member, branch, roleCode, current.get(roleCode))
+                ).filter(Boolean).join('');
+            }
+            return '<div class="mb-3 last:mb-0 rounded-lg border border-slate-100 bg-slate-50 p-2">' +
+                '<p class="text-xs font-bold text-slate-700">' + escapeHtml(branch.branch_name || 'Branch') + '</p>' +
+                '<div class="mt-1 flex flex-wrap gap-1">' +
+                badge(branch.membership_status || 'unknown', branch.membership_status === 'active' ? 'good' : 'warn') +
+                (branch.is_approved === true ? badge('Approved', 'good') : badge('Not approved', 'warn')) +
+                roleBadges + '</div>' +
+                (roleControls ? '<div class="mt-2 flex flex-wrap gap-1">' + roleControls + '</div>' : '') +
+                '</div>';
+        }
+
+        function renderBranches(directory) {
+            const branches = Array.isArray(directory.branches) ? directory.branches : [];
+            el('gov-branch-count').textContent = branches.length + (branches.length === 1 ? ' branch' : ' branches');
+            if (!branches.length) {
+                el('gov-branches').innerHTML = '<p class="text-sm text-slate-500">No branch records are available.</p>';
+                return;
+            }
+            el('gov-branches').innerHTML = branches.map((branch) => {
+                const primary = branch.is_primary === true;
+                return '<article class="rounded-xl border border-slate-200 bg-white p-4">' +
+                    '<div class="flex items-start justify-between gap-3"><div class="min-w-0">' +
+                    '<p class="font-extrabold text-slate-900">' + escapeHtml(branch.name || 'Church branch') + '</p>' +
+                    '<p class="mt-1 text-xs text-slate-500">' + (branch.branch_code ? 'Branch code: ' + escapeHtml(branch.branch_code) : 'Branch identity retained') + '</p>' +
+                    '</div>' + (primary ? badge('Primary branch', 'good') : '') + '</div>' +
+                    '<div class="mt-3 flex flex-wrap gap-2">' + badge(branch.branch_status || 'unknown', branch.branch_status === 'approved' ? 'good' : 'warn') + '</div>' +
+                    '</article>';
+            }).join('');
+        }
+
+        function renderMembers(directory) {
+            const members = Array.isArray(directory.members) ? directory.members : [];
+            el('gov-member-count').textContent = members.length + (members.length === 1 ? ' person' : ' people');
+            if (!members.length) {
+                el('gov-members').innerHTML = '<tr><td colspan="5" class="text-sm text-slate-500">No organization memberships are available.</td></tr>';
+                return;
+            }
+            const actorRoles = actorOrganizationRoles();
+            el('gov-members').innerHTML = members.map((member) => {
+                const orgRoles = Array.isArray(member.organization_roles) ? member.organization_roles : [];
+                const branches = Array.isArray(member.branch_memberships) ? member.branch_memberships : [];
+                const accountStatus = member.account_blocked === true ? 'Blocked' : humanize(member.account_status || 'unknown');
+                const orgRoleMarkup = orgRoles.length
+                    ? orgRoles.map((role) => badge(role.role_code, role.assignment_status === 'active' ? 'good' : 'warn')).join(' ')
+                    : '<span class="text-xs text-slate-400">No organization role</span>';
+                const branchMarkup = branches.length
+                    ? branches.map((branch) => branchMembershipMarkup(member, branch, actorRoles)).join('')
+                    : '<span class="text-xs text-slate-400">No branch membership</span>';
+                const orgActions = organizationRoleActions(member, actorRoles);
+                return '<tr>' +
+                    '<td><p class="font-extrabold text-slate-900">' + escapeHtml(member.display_name || 'Member') + '</p>' +
+                    '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(member.email || 'No email on profile') + '</p></td>' +
+                    '<td><div class="flex flex-col items-start gap-1">' +
+                    badge(accountStatus, member.account_status === 'active' && member.account_blocked !== true ? 'good' : 'warn') +
+                    badge(member.membership_status || 'unknown', member.membership_status === 'active' ? 'good' : 'warn') + '</div></td>' +
+                    '<td><div class="flex flex-wrap gap-1">' + orgRoleMarkup + '</div></td>' +
+                    '<td class="min-w-[240px]">' + branchMarkup + '</td>' +
+                    '<td class="min-w-[190px]">' + orgActions + '</td></tr>';
+            }).join('');
+        }
+
+        function renderDirectory(directory) {
+            state.directory = directory;
+            const organization = directory.organization || {};
+            const branches = Array.isArray(directory.branches) ? directory.branches : [];
+            const members = Array.isArray(directory.members) ? directory.members : [];
+            const owners = members.filter((member) =>
+                member.account_eligible === true &&
+                Array.isArray(member.organization_roles) &&
+                member.organization_roles.some((role) => role.role_code === 'owner' && role.assignment_status === 'active')
+            ).length;
+            const ownerCandidates = members.filter((member) =>
+                member.user_id !== state.currentUserId &&
+                member.account_eligible === true &&
+                member.membership_status === 'active'
+            );
+            const isOwner = actorOrganizationRoles().includes('owner');
+            el('gov-owner-transfer-open').hidden = !(isOwner && ownerCandidates.length > 0);
+            const canInvite = isOwner || (
+                actorOrganizationRoles().includes('administrator') &&
+                branches.some((branch) => branch.branch_status === 'approved' && actorCanManageBranch(branch.church_id))
+            );
+            el('gov-invite-open').hidden = !canInvite;
+            el('gov-summary').innerHTML = [
+                summaryCard('Organization', organization.name || 'Organization', 'fa-building', 'Organization-level workspace'),
+                summaryCard('Branches', String(branches.length), 'fa-code-branch', 'Explicit branch identities'),
+                summaryCard('Members', String(members.length), 'fa-users', 'Organization membership records'),
+                summaryCard('Active owners', String(owners), 'fa-user-shield', 'Current eligible Owner assignments')
+            ].join('');
+            renderBranches(directory);
+            renderMembers(directory);
+            el('gov-loading').classList.add('hidden');
+            el('gov-error').classList.add('hidden');
+            el('gov-workspace').classList.remove('hidden');
+        }
+
+        async function loadDirectory(organizationId) {
+            state.selectedOrganizationId = organizationId;
+            state.selectedOption = state.options.find((option) => option.organization_id === organizationId) || null;
+            el('gov-summary').innerHTML = '';
+            el('gov-feedback').classList.add('hidden');
+            el('gov-branches').innerHTML = '';
+            el('gov-members').innerHTML = '<tr><td colspan="5" class="text-sm text-slate-500">Loading directory…</td></tr>';
+            el('gov-loading').classList.remove('hidden');
+            el('gov-loading').innerHTML = '<div class="flex items-center gap-3 text-sm font-semibold text-slate-600"><i class="fa-solid fa-circle-notch fa-spin text-blue-700" aria-hidden="true"></i> Loading the selected organization…</div>';
+            try {
+                const { data, error } = await state.client.rpc('get_my_organization_governance_directory', {
+                    p_organization_id: organizationId
+                });
+                if (error) throw error;
+                if (!data || typeof data !== 'object' || !data.organization) {
+                    throw new Error('The organization directory could not be loaded.');
+                }
+                renderDirectory(data);
+                await loadInvitations();
+                return true;
+            } catch (error) {
+                console.error('[organization-governance] directory request failed:', error);
+                showError('We could not load this organization directory. Your access remains protected; please refresh or contact your platform administrator.');
+                return false;
+            }
+        }
+
+        function roleChoicesForActor(scope, churchId = null) {
+            const actorRoles = actorOrganizationRoles();
+            if (scope === 'branch') {
+                if (actorRoles.includes('owner')) {
+                    return ['branch_admin', 'pastor', 'deacon', 'group_leader', 'event_manager'];
+                }
+                return actorRoles.includes('administrator') && actorCanManageBranch(churchId)
+                    ? ['pastor', 'deacon', 'group_leader', 'event_manager']
+                    : [];
+            }
+            return actorRoles.includes('owner')
+                ? ['administrator', 'auditor', 'finance_viewer']
+                : ['auditor', 'finance_viewer'];
+        }
+
+        function openRoleDialog(userId, displayName, action, roleCode, scope = 'organization', churchId = null) {
+            const allowedRoles = roleChoicesForActor(scope, churchId);
+            if (!allowedRoles.includes(roleCode)) {
+                showFeedback('This role change is not available to your current organization or branch authority.', 'error');
+                return;
+            }
+            state.roleDialogTarget = { userId, action, roleCode, scope, churchId };
+            const roleSelect = el('gov-role-code');
+            const actionSelect = el('gov-role-action');
+            const roleDialog = el('gov-role-dialog');
+            roleSelect.innerHTML = '<option value="' + escapeHtml(roleCode) + '">' + escapeHtml(humanize(roleCode)) + '</option>';
+            actionSelect.innerHTML = '<option value="' + escapeHtml(action) + '">' + escapeHtml(humanize(action)) + '</option>';
+            roleSelect.disabled = true;
+            actionSelect.disabled = true;
+            el('gov-role-dialog-title').textContent = humanize(action) + ' ' + (scope === 'branch' ? 'branch' : 'organization') + ' role';
+            el('gov-role-dialog-person').textContent = (displayName || 'Selected organization member') +
+                (scope === 'branch' ? ' · ' + (state.directory?.branches || []).find((branch) => branch.church_id === churchId)?.name : '');
+            el('gov-role-reason').value = '';
+            el('gov-role-error').textContent = '';
+            el('gov-role-error').classList.add('hidden');
+            el('gov-role-submit').disabled = false;
+            roleDialog.showModal();
+        }
+
+        function openOwnerTransferDialog() {
+            const members = Array.isArray(state.directory?.members) ? state.directory.members : [];
+            const candidates = members.filter((member) =>
+                member.user_id !== state.currentUserId &&
+                member.account_eligible === true &&
+                member.membership_status === 'active'
+            );
+            const target = el('gov-owner-target');
+            target.innerHTML = candidates.map((member) =>
+                '<option value="' + escapeHtml(member.user_id) + '">' +
+                escapeHtml(member.display_name || 'Organization member') +
+                (member.email ? ' · ' + escapeHtml(member.email) : '') + '</option>'
+            ).join('');
+            el('gov-owner-reason').value = '';
+            el('gov-owner-error').textContent = '';
+            el('gov-owner-error').classList.add('hidden');
+            el('gov-owner-submit').disabled = candidates.length === 0;
+            if (candidates.length) el('gov-owner-dialog').showModal();
+        }
+
+        function canManageInvitationScope(scope, churchId = null) {
+            const roles = actorOrganizationRoles();
+            if (scope === 'organization') return roles.includes('owner');
+            if (scope === 'branch') return roles.includes('owner') ||
+                (roles.includes('administrator') && actorCanManageBranch(churchId));
+            return false;
+        }
+
+        function availableInvitationBranches() {
+            return (state.directory?.branches || []).filter((branch) =>
+                branch.branch_status === 'approved' && actorCanManageBranch(branch.church_id)
+            );
+        }
+
+        function configureInvitationScope() {
+            const roles = actorOrganizationRoles();
+            const scopeSelect = el('gov-invite-scope');
+            const branches = availableInvitationBranches();
+            const isOwner = roles.includes('owner');
+            const options = [];
+            if (isOwner) options.push('<option value="organization">Whole organization (no branch access)</option>');
+            if (branches.length) options.push('<option value="branch">One approved branch only</option>');
+            scopeSelect.innerHTML = options.join('');
+            if (!options.length) {
+                el('gov-invite-branch-field').classList.add('hidden');
+                el('gov-invite-submit').disabled = true;
+                return false;
+            }
+            scopeSelect.value = 'branch';
+            el('gov-invite-submit').disabled = false;
+            updateInvitationBranchField();
+            return true;
+        }
+
+        function updateInvitationBranchField() {
+            const scope = el('gov-invite-scope').value;
+            const branchField = el('gov-invite-branch-field');
+            const branchSelect = el('gov-invite-branch');
+            if (scope !== 'branch') {
+                branchField.classList.add('hidden');
+                branchSelect.required = false;
+                branchSelect.innerHTML = '';
+                return;
+            }
+            const branches = availableInvitationBranches();
+            branchSelect.innerHTML = branches.map((branch) =>
+                '<option value="' + escapeHtml(branch.church_id) + '">' +
+                escapeHtml(branch.name || 'Approved branch') +
+                (branch.is_primary === true ? ' · Primary' : '') +
+                '</option>'
+            ).join('');
+            branchSelect.required = true;
+            branchField.classList.toggle('hidden', branches.length === 0);
+        }
+
+        function openInvitationDialog() {
+            if (!configureInvitationScope()) {
+                showFeedback('There is no approved organization or branch scope available for invitations under your current permissions.', 'error');
+                return;
+            }
+            el('gov-invite-form').reset();
+            el('gov-invite-error').textContent = '';
+            el('gov-invite-error').classList.add('hidden');
+            el('gov-invite-created').classList.add('hidden');
+            el('gov-invite-link').value = '';
+            el('gov-invite-submit').disabled = false;
+            el('gov-invite-submit').textContent = 'Create invitation link';
+            configureInvitationScope();
+            el('gov-invite-dialog').showModal();
+        }
+
+        async function loadInvitations() {
+            if (!state.selectedOrganizationId) return;
+            const list = el('gov-invitations-list');
+            list.innerHTML = '<p class="text-sm text-slate-500">Loading invitations…</p>';
+            try {
+                const { data, error } = await state.client.rpc('list_my_organization_member_invitations', {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_limit: 50
+                });
+                if (error) throw error;
+                renderInvitations(Array.isArray(data) ? data : []);
+            } catch (error) {
+                console.error('[organization-governance] invitation list failed:', error);
+                list.innerHTML = '<p class="text-sm text-slate-500">Invitation history could not be loaded. Your existing membership and role permissions are unchanged.</p>';
+            }
+        }
+
+        function formatInvitationDate(value) {
+            if (!value) return '—';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '—';
+            return new Intl.DateTimeFormat('en-UG', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Africa/Kampala'
+            }).format(date) + ' EAT';
+        }
+
+        function renderInvitations(invitations) {
+            const list = el('gov-invitations-list');
+            if (!invitations.length) {
+                list.innerHTML = '<p class="text-sm text-slate-500">No invitations have been created for this organization yet.</p>';
+                return;
+            }
+            list.innerHTML = invitations.map((invitation) => {
+                const isPending = invitation.status === 'pending';
+                const scopeLabel = invitation.scope === 'organization'
+                    ? 'Whole organization'
+                    : (invitation.branch_name || 'Specific branch');
+                return '<article class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">' +
+                    '<div class="min-w-0">' +
+                    '<div class="flex flex-wrap items-center gap-2"><p class="font-bold text-slate-900">' + escapeHtml(invitation.invitee_email) + '</p>' +
+                    badge(invitation.status, invitation.status === 'pending' ? 'good' : invitation.status === 'accepted' ? 'good' : 'warn') +
+                    '<span class="text-xs text-slate-500">' + escapeHtml(scopeLabel) + '</span></div>' +
+                    '<p class="mt-1 text-xs text-slate-500">Created ' + escapeHtml(formatInvitationDate(invitation.created_at)) +
+                    ' · Expires ' + escapeHtml(formatInvitationDate(invitation.expires_at)) +
+                    (invitation.inviter_name ? ' · By ' + escapeHtml(invitation.inviter_name) : '') + '</p>' +
+                    '</div>' +
+                    (isPending
+                        ? '<button type="button" class="bm-gov-action danger shrink-0" data-gov-invitation-revoke="' + escapeHtml(invitation.invitation_id) +
+                            '" data-invitee-email="' + escapeHtml(invitation.invitee_email) + '">Revoke invitation</button>'
+                        : '') +
+                    '</article>';
+            }).join('');
+        }
+
+        async function submitCreateInvitation(event) {
+            event.preventDefault();
+            const email = el('gov-invite-email').value.trim().toLowerCase();
+            const scope = el('gov-invite-scope').value;
+            const churchId = scope === 'branch' ? el('gov-invite-branch').value : null;
+            const expiresInHours = Number(el('gov-invite-expiry').value);
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+                el('gov-invite-error').textContent = 'Enter a valid email address.';
+                el('gov-invite-error').classList.remove('hidden');
+                return;
+            }
+            if (!canManageInvitationScope(scope, churchId)) {
+                el('gov-invite-error').textContent = 'Your current organization or branch permissions do not allow this invitation scope.';
+                el('gov-invite-error').classList.remove('hidden');
+                return;
+            }
+            if (scope === 'branch' && !churchId) {
+                el('gov-invite-error').textContent = 'Choose an approved branch for this invitation.';
+                el('gov-invite-error').classList.remove('hidden');
+                return;
+            }
+
+            const submit = el('gov-invite-submit');
+            submit.disabled = true;
+            submit.textContent = 'Creating link…';
+            el('gov-invite-error').classList.add('hidden');
+            try {
+                const { data, error } = await state.client.rpc('create_my_organization_member_invitation', {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_invitee_email: email,
+                    p_church_id: churchId,
+                    p_expires_in_hours: expiresInHours
+                });
+                if (error) throw error;
+                if (!data?.invitation_token) throw new Error('The secure invitation link could not be created.');
+                const inviteUrl = new URL('join-church.html', window.location.origin);
+                inviteUrl.searchParams.set('invite', data.invitation_token);
+                el('gov-invite-link').value = inviteUrl.toString();
+                el('gov-invite-created').classList.remove('hidden');
+                submit.textContent = 'Invitation created';
+                showFeedback('The invitation link has been created. Copy it and share it with the invited person.');
+                await loadInvitations();
+            } catch (error) {
+                console.error('[organization-governance] invitation creation failed:', error);
+                el('gov-invite-error').textContent = 'We could not create that invitation. Check the email, selected scope and your current permissions, then try again.';
+                el('gov-invite-error').classList.remove('hidden');
+                submit.disabled = false;
+                submit.textContent = 'Create invitation link';
+            } finally {
+                if (!el('gov-invite-error').classList.contains('hidden')) {
+                    submit.disabled = false;
+                }
+            }
+        }
+
+        async function copyInvitationLink() {
+            const link = el('gov-invite-link').value;
+            if (!link) return;
+            try {
+                await navigator.clipboard.writeText(link);
+                showFeedback('Invitation link copied. Share it only with the person it was created for.');
+            } catch (error) {
+                el('gov-invite-link').focus();
+                el('gov-invite-link').select();
+                showFeedback('Automatic copy was not available. The link is selected so you can copy it manually.', 'error');
+            }
+        }
+
+        function openRevokeInvitation(invitationId, email) {
+            state.invitationToRevoke = invitationId;
+            el('gov-invite-revoke-target').textContent = email || 'Selected member invitation';
+            el('gov-invite-revoke-reason').value = '';
+            el('gov-invite-revoke-error').textContent = '';
+            el('gov-invite-revoke-error').classList.add('hidden');
+            el('gov-invite-revoke-dialog').showModal();
+        }
+
+        async function submitRevokeInvitation(event) {
+            event.preventDefault();
+            const reason = el('gov-invite-revoke-reason').value.trim();
+            if (!state.invitationToRevoke || reason.length < 10 || reason.length > 500) {
+                el('gov-invite-revoke-error').textContent = 'Enter a reason between 10 and 500 characters.';
+                el('gov-invite-revoke-error').classList.remove('hidden');
+                return;
+            }
+            if (!window.confirm('Revoke this pending invitation? The link will no longer be accepted.')) return;
+            const submit = el('gov-invite-revoke-submit');
+            submit.disabled = true;
+            submit.textContent = 'Revoking…';
+            try {
+                const { error } = await state.client.rpc('revoke_my_organization_member_invitation', {
+                    p_invitation_id: state.invitationToRevoke,
+                    p_reason: reason
+                });
+                if (error) throw error;
+                el('gov-invite-revoke-dialog').close();
+                state.invitationToRevoke = null;
+                await loadInvitations();
+                showFeedback('The pending invitation has been revoked.');
+            } catch (error) {
+                console.error('[organization-governance] invitation revocation failed:', error);
+                el('gov-invite-revoke-error').textContent = 'We could not revoke this invitation. Check that it is still pending and that you have permission for its scope.';
+                el('gov-invite-revoke-error').classList.remove('hidden');
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Confirm revocation';
+            }
+        }
+
+        async function submitRoleChange(event) {
+            event.preventDefault();
+            const target = state.roleDialogTarget;
+            const reason = el('gov-role-reason').value.trim();
+            if (!target || reason.length < 10 || reason.length > 500) {
+                el('gov-role-error').textContent = 'Enter a reason between 10 and 500 characters.';
+                el('gov-role-error').classList.remove('hidden');
+                return;
+            }
+            if ((target.action === 'revoke' || target.action === 'suspend') &&
+                !window.confirm(humanize(target.action) + ' this ' + target.scope + ' role for the selected person?')) return;
+
+            const submit = el('gov-role-submit');
+            submit.disabled = true;
+            submit.textContent = 'Saving…';
+            try {
+                const functionName = target.scope === 'branch'
+                    ? 'manage_my_branch_role_assignment'
+                    : 'manage_my_organization_role_assignment';
+                const args = target.scope === 'branch'
+                    ? {
+                        p_organization_id: state.selectedOrganizationId,
+                        p_church_id: target.churchId,
+                        p_target_user_id: target.userId,
+                        p_role_code: target.roleCode,
+                        p_action: target.action,
+                        p_reason: reason
+                    }
+                    : {
+                        p_organization_id: state.selectedOrganizationId,
+                        p_target_user_id: target.userId,
+                        p_role_code: target.roleCode,
+                        p_action: target.action,
+                        p_reason: reason
+                    };
+                const { data, error } = await state.client.rpc(functionName, args);
+                if (error) throw error;
+                el('gov-role-dialog').close();
+                const refreshed = await loadDirectory(state.selectedOrganizationId);
+                if (refreshed) {
+                    showFeedback(data?.status === 'already_assigned'
+                        ? 'That responsibility is already active.'
+                        : (target.scope === 'branch' ? 'The branch responsibility has been updated.' : 'The organization role has been updated.'));
+                } else {
+                    el('gov-complete').textContent = 'The role change was saved. Refresh the page to reload the latest organization directory.';
+                    el('gov-complete').classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('[organization-governance] role update failed:', error);
+                el('gov-role-error').textContent = 'We could not update that responsibility. Check your access, the target membership and the reason, then try again.';
+                el('gov-role-error').classList.remove('hidden');
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Confirm role change';
+            }
+        }
+
+        async function submitOwnerTransfer(event) {
+            event.preventDefault();
+            const targetUserId = el('gov-owner-target').value;
+            const reason = el('gov-owner-reason').value.trim();
+            if (!targetUserId || reason.length < 10 || reason.length > 500) {
+                el('gov-owner-error').textContent = 'Choose an eligible incoming Owner and enter a reason between 10 and 500 characters.';
+                el('gov-owner-error').classList.remove('hidden');
+                return;
+            }
+            if (!window.confirm('Transfer ownership of this organization to the selected person? This changes who holds the Owner role.')) return;
+
+            const submit = el('gov-owner-submit');
+            let transferSucceeded = false;
+            submit.disabled = true;
+            submit.textContent = 'Transferring…';
+            try {
+                const { error } = await state.client.rpc('transfer_my_organization_ownership', {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_target_user_id: targetUserId,
+                    p_reason: reason
+                });
+                if (error) throw error;
+                transferSucceeded = true;
+                el('gov-owner-dialog').close();
+
+                const { data, error: optionsError } = await state.client.rpc('list_my_organization_governance_options');
+                if (optionsError) throw optionsError;
+                state.options = Array.isArray(data) ? data : [];
+                const select = el('gov-organization-select');
+                select.innerHTML = '<option value="">Choose an organization</option>' + state.options.map((option) =>
+                    '<option value="' + escapeHtml(option.organization_id) + '">' +
+                    escapeHtml(option.organization_name || 'Organization') + ' · ' +
+                    escapeHtml((option.role_codes || []).map(humanize).join(', ')) + '</option>'
+                ).join('');
+
+                if (!state.options.length) {
+                    el('gov-workspace').classList.add('hidden');
+                    el('gov-complete').textContent = 'Ownership transfer completed successfully. Your previous Owner access has ended. Return to the Dashboard to continue.';
+                    el('gov-complete').classList.remove('hidden');
+                    return;
+                }
+
+                const retained = state.options.find((option) => option.organization_id === state.selectedOrganizationId);
+                const next = retained || state.options[0];
+                select.value = next.organization_id;
+                const refreshed = await loadDirectory(next.organization_id);
+                if (refreshed) showFeedback('Organization ownership has been transferred successfully.');
+            } catch (error) {
+                console.error('[organization-governance] ownership transfer follow-up failed:', error);
+                if (transferSucceeded) {
+                    el('gov-workspace').classList.add('hidden');
+                    el('gov-complete').textContent = 'Ownership transfer was completed successfully. We could not refresh your organization list, so reload this page to see your updated access.';
+                    el('gov-complete').classList.remove('hidden');
+                } else {
+                    el('gov-owner-error').textContent = 'We could not complete the ownership transfer. No ownership change was recorded.';
+                    el('gov-owner-error').classList.remove('hidden');
+                }
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Confirm ownership transfer';
+            }
+        }
+
+        function bindGovernanceActions() {
+            el('gov-invite-open').addEventListener('click', openInvitationDialog);
+            el('gov-invite-scope').addEventListener('change', updateInvitationBranchField);
+            el('gov-invite-form').addEventListener('submit', submitCreateInvitation);
+            el('gov-invite-copy').addEventListener('click', copyInvitationLink);
+            el('gov-invitations-list').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-gov-invitation-revoke]');
+                if (!button) return;
+                openRevokeInvitation(button.dataset.govInvitationRevoke, button.dataset.inviteeEmail);
+            });
+            el('gov-invite-revoke-form').addEventListener('submit', submitRevokeInvitation);
+            document.querySelectorAll('[data-gov-close="invite"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-invite-dialog').close());
+            });
+            document.querySelectorAll('[data-gov-close="invite-revoke"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-invite-revoke-dialog').close());
+            });
+
+            el('gov-members').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-gov-role-open]');
+                if (!button) return;
+                const member = (state.directory?.members || []).find((item) => item.user_id === button.dataset.userId);
+                if (!member) return;
+                openRoleDialog(
+                    member.user_id,
+                    member.display_name,
+                    button.dataset.govRoleOpen,
+                    button.dataset.roleCode,
+                    button.dataset.govRoleScope || 'organization',
+                    button.dataset.churchId || null
+                );
+            });
+
+            document.querySelectorAll('[data-gov-close="role"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-role-dialog').close());
+            });
+            document.querySelectorAll('[data-gov-close="owner"]').forEach((button) => {
+                button.addEventListener('click', () => el('gov-owner-dialog').close());
+            });
+            el('gov-owner-transfer-open').addEventListener('click', openOwnerTransferDialog);
+            el('gov-role-form').addEventListener('submit', submitRoleChange);
+            el('gov-owner-form').addEventListener('submit', submitOwnerTransfer);
+        }
+
+        async function initialize() {
+            let attempts = 0;
+            while (!(window.sbClient || window.supabaseClient) && attempts < 30) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                attempts++;
+            }
+            state.client = window.sbClient || window.supabaseClient;
+            if (!state.client?.auth) {
+                showError('The secure connection could not be initialized. Please refresh and sign in again.');
+                return;
+            }
+
+            try {
+                const { data: authData, error: authError } = await state.client.auth.getUser();
+                if (authError || !authData?.user) {
+                    window.location.replace('login.html');
+                    return;
+                }
+                state.currentUserId = authData.user.id;
+
+                const { data, error } = await state.client.rpc('list_my_organization_governance_options');
+                if (error) throw error;
+                state.options = Array.isArray(data) ? data : [];
+                if (!state.options.length) {
+                    showError('Your account does not currently have an active Organization Owner or Administrator assignment.');
+                    return;
+                }
+
+                const select = el('gov-organization-select');
+                bindGovernanceActions();
+                select.innerHTML = '<option value="">Choose an organization</option>' + state.options.map((option) =>
+                    '<option value="' + escapeHtml(option.organization_id) + '">' +
+                    escapeHtml(option.organization_name || 'Organization') + ' · ' +
+                    escapeHtml((option.role_codes || []).map(humanize).join(', ')) + '</option>'
+                ).join('');
+                select.addEventListener('change', () => {
+                    const selected = state.options.find((option) => option.organization_id === select.value);
+                    if (!selected) return;
+                    void loadDirectory(selected.organization_id);
+                });
+                el('gov-loading').classList.add('hidden');
+                el('gov-workspace').classList.remove('hidden');
+                if (state.options.length === 1) {
+                    select.value = state.options[0].organization_id;
+                    await loadDirectory(state.options[0].organization_id);
+                }
+            } catch (error) {
+                console.error('[organization-governance] initialization failed:', error);
+                showError('Organization governance could not be loaded. This feature requires the organization access services to be enabled for this environment.');
+            }
+        }
+
+        void initialize();
+    })();
+    </script>
+</body>
+</html>
+    </script>
+</body>
+</html>

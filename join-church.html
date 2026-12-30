@@ -377,17 +377,25 @@
         const memberVerifyStatus = document.getElementById('member-verify-status');
         let pendingMemberJoinCode = '';
         let pendingMemberEmail = '';
+        let pendingMemberInvitationToken = '';
         let memberResendCooldownTimer = null;
+        const invitationParams = new URLSearchParams(window.location.search);
+        const rawInvitationToken = String(invitationParams.get('invite') || '').trim().toLowerCase();
+        const INVITATION_TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+        const invalidInvitationLink = rawInvitationToken.length > 0 && !INVITATION_TOKEN_PATTERN.test(rawInvitationToken);
+        let activeInvitationToken = INVITATION_TOKEN_PATTERN.test(rawInvitationToken) ? rawInvitationToken : '';
         const PENDING_MEMBER_JOIN_STORAGE_KEY = 'bm_pending_member_join_v1';
         const PENDING_MEMBER_JOIN_TTL_MS = 30 * 60 * 1000;
 
         function savePendingMemberJoin(email, joinCode) {
             pendingMemberEmail = String(email || '').trim().toLowerCase();
             pendingMemberJoinCode = String(joinCode || '').trim();
+            pendingMemberInvitationToken = activeInvitationToken;
             try {
                 localStorage.setItem(PENDING_MEMBER_JOIN_STORAGE_KEY, JSON.stringify({
                     email: pendingMemberEmail,
                     joinCode: pendingMemberJoinCode,
+                    invitationToken: pendingMemberInvitationToken,
                     expiresAt: Date.now() + PENDING_MEMBER_JOIN_TTL_MS
                 }));
             } catch (error) {
@@ -403,12 +411,16 @@
                 const pending = JSON.parse(raw);
                 const email = String(pending?.email || '').trim().toLowerCase();
                 const joinCode = String(pending?.joinCode || '').trim();
+                const invitationToken = String(pending?.invitationToken || '').trim().toLowerCase();
+                const validInvitationToken = INVITATION_TOKEN_PATTERN.test(invitationToken);
                 const expiresAt = Number(pending?.expiresAt);
-                if (!email || !joinCode || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+                if (!email || (!joinCode && !validInvitationToken) ||
+                    (joinCode && validInvitationToken) ||
+                    !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
                     localStorage.removeItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
                     return null;
                 }
-                return { email, joinCode, expiresAt };
+                return { email, joinCode, invitationToken: validInvitationToken ? invitationToken : '', expiresAt };
             } catch (_) {
                 return null;
             }
@@ -417,6 +429,8 @@
         function clearPendingMemberJoin() {
             pendingMemberJoinCode = '';
             pendingMemberEmail = '';
+            pendingMemberInvitationToken = '';
+            activeInvitationToken = '';
             try {
                 localStorage.removeItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
             } catch (_) {
@@ -437,10 +451,15 @@
 
         function setSubmitting(value) {
             isSubmitting = value;
-            submitButton.disabled = value || (hasExistingSession && alreadyLinked);
+            const invitationMode = Boolean(activeInvitationToken);
+            submitButton.disabled = value || (hasExistingSession && alreadyLinked && !invitationMode);
 
             if (value) {
                 submitButton.textContent = 'Please wait...';
+            } else if (invitationMode) {
+                submitButton.textContent = hasExistingSession
+                    ? 'Accept Invitation'
+                    : 'Create Account & Accept Invitation';
             } else if (alreadyLinked) {
                 submitButton.textContent = 'Already joined';
             } else {
@@ -466,21 +485,29 @@
 
             sessionPanel.classList.toggle('hidden', !hasExistingSession);
             existingSessionFeedLink.classList.toggle('hidden', !alreadyLinked);
-            churchCodeField.classList.toggle('hidden', alreadyLinked);
-            churchCodeInput.disabled = alreadyLinked;
-            churchCodeInput.required = !alreadyLinked;
+            const invitationMode = Boolean(activeInvitationToken);
+            churchCodeField.classList.toggle('hidden', alreadyLinked || invitationMode);
+            churchCodeInput.disabled = alreadyLinked || invitationMode;
+            churchCodeInput.required = !alreadyLinked && !invitationMode;
 
             if (hasExistingSession) {
                 const email = session.user?.email || 'your signed-in account';
-                sessionMessage.textContent = alreadyLinked
-                    ? `You are already signed in as ${email}, and this account is already linked to a church. Open your church workspace, or sign out locally to create a separate member account.`
-                    : `You are currently signed in as ${email}. Enter the church join code to link this existing member account. To register a different person, sign out locally first.`;
-                pageDescription.textContent = alreadyLinked
-                    ? 'This account already belongs to a church.'
-                    : 'Your existing account is signed in. Only the church join code is needed to link it.';
+                if (invitationMode) {
+                    sessionMessage.textContent = 'You are signed in as ' + email + '. This invitation can be accepted only by this verified email address.';
+                    pageDescription.textContent = 'Review the invitation and choose Accept Invitation to continue.';
+                } else {
+                    sessionMessage.textContent = alreadyLinked
+                        ? `You are already signed in as ${email}, and this account is already linked to a church. Open your church workspace, or sign out locally to create a separate member account.`
+                        : `You are currently signed in as ${email}. Enter the church join code to link this existing member account. To register a different person, sign out locally first.`;
+                    pageDescription.textContent = alreadyLinked
+                        ? 'This account already belongs to a church.'
+                        : 'Your existing account is signed in. Only the church join code is needed to link it.';
+                }
             } else {
                 sessionMessage.textContent = '';
-                pageDescription.textContent = 'Create your member account, then enter the approved church join code to connect to your church.';
+                pageDescription.textContent = invitationMode
+                    ? 'Create your BelieversMeet account with the invited email address. Verify the email code to accept this one-time invitation.'
+                    : 'Create your member account, then enter the approved church join code to connect to your church.';
             }
 
             setSubmitting(false);
@@ -523,15 +550,39 @@
             window.location.replace('feed.html');
         }
 
+        async function acceptMemberInvitation(client, invitationToken) {
+            if (!INVITATION_TOKEN_PATTERN.test(String(invitationToken || ''))) {
+                throw new Error('This invitation link is not valid.');
+            }
+            const { data, error } = await client.rpc('accept_my_organization_member_invitation', {
+                p_invitation_token: invitationToken
+            });
+            if (error) throw error;
+            if (data?.status === 'expired') {
+                throw new Error(data.message || 'This invitation has expired. Ask the organization to send a new link.');
+            }
+            if (!['success', 'already_accepted'].includes(data?.status)) {
+                throw new Error('This invitation could not be accepted. Ask the organization to send a new link.');
+            }
+            const scope = data.scope === 'branch' ? 'branch' : 'organization';
+            clearPendingMemberJoin();
+            window.location.replace('member-invitation-accepted.html?scope=' + encodeURIComponent(scope));
+        }
+
         function showMemberEmailVerification(email, joinCode) {
             savePendingMemberJoin(email, joinCode);
             memberVerifyEmailInput.value = pendingMemberEmail;
             memberVerifyCodeInput.value = '';
             memberVerifyStatus.textContent = '';
             memberVerifyStatus.className = 'text-sm text-slate-600';
+            memberVerifyButton.textContent = activeInvitationToken
+                ? 'Verify email and accept invitation'
+                : 'Verify email and join church';
             form.classList.add('hidden');
             memberEmailVerificationPanel.classList.remove('hidden');
-            pageDescription.textContent = 'Check your inbox for the BelieversMeet verification code. Your account will not join the church until your email is verified.';
+            pageDescription.textContent = activeInvitationToken
+                ? 'Check your inbox for the BelieversMeet verification code. Your invitation will be accepted only after the email is verified.'
+                : 'Check your inbox for the BelieversMeet verification code. Your account will not join the church until your email is verified.';
             memberVerifyCodeInput.focus();
         }
 
@@ -596,12 +647,25 @@
                 }
 
                 const profile = await loadOwnProfile(client, data.user.id);
+                const savedJoin = readPendingMemberJoin();
+                const invitationToken = activeInvitationToken ||
+                    pendingMemberInvitationToken ||
+                    (savedJoin?.email === email ? savedJoin.invitationToken : '');
+
+                if (invitationToken) {
+                    activeInvitationToken = invitationToken;
+                    pendingMemberInvitationToken = invitationToken;
+                    memberEmailVerificationPanel.classList.add('hidden');
+                    updateFormForSession(data, profile);
+                    await acceptMemberInvitation(client, invitationToken);
+                    return;
+                }
+
                 if (profile.role !== 'member') {
                     await client.auth.signOut({ scope: 'local' });
                     throw new Error('This page is only for ordinary church member accounts.');
                 }
 
-                const savedJoin = readPendingMemberJoin();
                 const joinCode = pendingMemberJoinCode ||
                     (savedJoin?.email === email ? savedJoin.joinCode : '') ||
                     churchCodeInput.value.trim();
@@ -627,7 +691,9 @@
                 memberVerifyStatus.className = 'text-sm text-rose-700';
             } finally {
                 memberVerifyButton.disabled = false;
-                memberVerifyButton.textContent = 'Verify email and join church';
+                memberVerifyButton.textContent = activeInvitationToken
+                    ? 'Verify email and accept invitation'
+                    : 'Verify email and join church';
             }
         });
 
@@ -645,7 +711,9 @@
             try {
                 const client = await waitForSupabase();
                 if (!client) throw new Error('BelieversMeet could not connect. Please refresh and try again.');
-                const redirectUrl = `${window.location.origin}/join-church.html?verify=1`;
+                const redirectParams = new URLSearchParams({ verify: '1' });
+                if (activeInvitationToken) redirectParams.set('invite', activeInvitationToken);
+                const redirectUrl = `${window.location.origin}/join-church.html?${redirectParams.toString()}`;
                 const { error } = await client.auth.resend({
                     type: 'signup',
                     email,
@@ -681,7 +749,10 @@
                     throw error || new Error('The previous account is still signed in. Please sign out and try again.');
                 }
 
-                window.location.replace('join-church.html?new=1');
+                const newAccountUrl = activeInvitationToken
+                    ? 'join-church.html?new=1&invite=' + encodeURIComponent(activeInvitationToken)
+                    : 'join-church.html?new=1';
+                window.location.replace(newAccountUrl);
             } catch (error) {
                 showError(error.message || 'Could not switch accounts. Please try again.');
                 createDifferentAccountButton.disabled = false;
@@ -702,8 +773,12 @@ form.addEventListener('submit', async event => {
             }
 
             const churchCode = churchCodeInput.value.trim();
-            if (!churchCode || churchCode.length < 3 || churchCode.length > 64) {
+            if (!activeInvitationToken && (!churchCode || churchCode.length < 3 || churchCode.length > 64)) {
                 showError('Please enter a valid church join code.');
+                return;
+            }
+            if (activeInvitationToken && !INVITATION_TOKEN_PATTERN.test(activeInvitationToken)) {
+                showError('This invitation link is not valid. Ask the organization to send a new link.');
                 return;
             }
 
@@ -727,6 +802,11 @@ form.addEventListener('submit', async event => {
 
                     const profile = await loadOwnProfile(client, session.user.id);
                     updateFormForSession(session, profile);
+
+                    if (activeInvitationToken) {
+                        await acceptMemberInvitation(client, activeInvitationToken);
+                        return;
+                    }
 
                     if (profile.role !== 'member') {
                         throw new Error('Church join codes can only be used with ordinary member accounts. Please sign in with a member account.');
@@ -775,8 +855,17 @@ form.addEventListener('submit', async event => {
                 // Keep the server-side IP rate limit and approved church-code check.
                 // The Edge Function is now a preflight only; Auth signUp sends the actual
                 // confirmation email and must not use the service-role createUser API.
+                const signupPreflightBody = {
+                    fullName,
+                    email,
+                    password,
+                    joinCode: activeInvitationToken ? '' : churchCode
+                };
+                if (activeInvitationToken) {
+                    signupPreflightBody.invitationToken = activeInvitationToken;
+                }
                 const { data: preflightData, error: preflightError } = await client.functions.invoke('member-signup', {
-                    body: { fullName, email, password, joinCode: churchCode }
+                    body: signupPreflightBody
                 });
 
                 if (preflightError) {
@@ -792,10 +881,14 @@ form.addEventListener('submit', async event => {
                     throw new Error(message);
                 }
                 if (!preflightData?.success || preflightData.emailVerificationRequired !== true) {
-                    throw new Error(preflightData?.error || 'Your church membership eligibility could not be confirmed.');
+                    throw new Error(preflightData?.error || (activeInvitationToken
+                        ? 'Your invitation could not be validated.'
+                        : 'Your church membership eligibility could not be confirmed.'));
                 }
 
-                const redirectUrl = `${window.location.origin}/join-church.html?verify=1`;
+                const redirectParams = new URLSearchParams({ verify: '1' });
+                if (activeInvitationToken) redirectParams.set('invite', activeInvitationToken);
+                const redirectUrl = `${window.location.origin}/join-church.html?${redirectParams.toString()}`;
                 const { data: authSignupData, error: authSignupError } = await client.auth.signUp({
                     email,
                     password,
@@ -929,31 +1022,51 @@ form.addEventListener('submit', async event => {
                 const client = await waitForSupabase();
                 if (!client) throw new Error('BelieversMeet could not connect. Please refresh the page.');
 
-                // Recover the one-time church code when the member reloads this page
-                // or returns from the email verification link in the same browser.
+                const params = new URLSearchParams(window.location.search);
+                if (invalidInvitationLink) {
+                    showError('This invitation link is not valid. Ask the organization to send a new link.');
+                    submitButton.disabled = true;
+                    return;
+                }
+
+                // Recover either the original church join code or one-time invitation
+                // after a page reload or the email verification redirect.
                 const pendingJoin = readPendingMemberJoin();
                 if (pendingJoin) {
                     pendingMemberEmail = pendingJoin.email;
                     pendingMemberJoinCode = pendingJoin.joinCode;
+                    pendingMemberInvitationToken = pendingJoin.invitationToken || '';
+                    if (pendingMemberInvitationToken) activeInvitationToken = pendingMemberInvitationToken;
+
                     const { data: { session: pendingSession }, error: pendingSessionError } = await client.auth.getSession();
                     if (pendingSessionError) throw pendingSessionError;
                     if (!pendingSession) {
                         showMemberEmailVerification(pendingJoin.email, pendingJoin.joinCode);
                         return;
                     }
-                    if (String(pendingSession.user?.email || '').trim().toLowerCase() === pendingJoin.email) {
-                        const pendingProfile = await loadOwnProfile(client, pendingSession.user.id);
-                        if (pendingProfile.role === 'member' && !pendingProfile.church_id) {
-                            churchCodeInput.value = pendingJoin.joinCode;
-                            updateFormForSession(pendingSession, pendingProfile);
-                            await joinChurch(client, pendingJoin.joinCode);
-                            return;
-                        }
-                        if (pendingProfile.church_id) clearPendingMemberJoin();
+
+                    const pendingSessionEmail = String(pendingSession.user?.email || '').trim().toLowerCase();
+                    if (pendingSessionEmail !== pendingJoin.email) {
+                        showError('This browser is signed in with a different email address. Sign out locally, then reopen the invitation using the invited email.');
+                        return;
                     }
+
+                    const pendingProfile = await loadOwnProfile(client, pendingSession.user.id);
+                    if (pendingJoin.invitationToken) {
+                        updateFormForSession(pendingSession, pendingProfile);
+                        await acceptMemberInvitation(client, pendingJoin.invitationToken);
+                        return;
+                    }
+
+                    if (pendingProfile.role === 'member' && !pendingProfile.church_id) {
+                        churchCodeInput.value = pendingJoin.joinCode;
+                        updateFormForSession(pendingSession, pendingProfile);
+                        await joinChurch(client, pendingJoin.joinCode);
+                        return;
+                    }
+                    if (pendingProfile.church_id) clearPendingMemberJoin();
                 }
 
-                const params = new URLSearchParams(window.location.search);
                 const newAccountRequested = params.get('new') === '1';
                 if (newAccountRequested) {
                     const { data: { session: priorSession }, error: priorSessionError } = await client.auth.getSession();
@@ -971,15 +1084,34 @@ form.addEventListener('submit', async event => {
                         if (sessionError) throw sessionError;
                         if (remainingSession) throw signOutError || new Error('A previous account is still signed in. Please sign out and reopen this page.');
                     }
-                    window.history.replaceState({}, document.title, 'join-church.html');
+                    const nextUrl = activeInvitationToken
+                        ? 'join-church.html?invite=' + encodeURIComponent(activeInvitationToken)
+                        : 'join-church.html';
+                    window.history.replaceState({}, document.title, nextUrl);
                     updateFormForSession(null, null);
                     return;
                 }
+
                 const { data: { session }, error: sessionError } = await client.auth.getSession();
                 if (sessionError) throw sessionError;
                 if (session) {
                     const profile = await loadOwnProfile(client, session.user.id);
                     updateFormForSession(session, profile);
+
+                    if (activeInvitationToken) {
+                        const currentEmail = String(session.user?.email || '').trim().toLowerCase();
+                        const invitedEmailFromPending = pendingJoin?.email || pendingMemberEmail;
+                        if (invitedEmailFromPending && invitedEmailFromPending !== currentEmail) {
+                            showError('This invitation belongs to a different email address. Sign out locally and open it using the invited email.');
+                            return;
+                        }
+                        showSuccess('You are signed in with a verified email. Choose Accept Invitation to join the invited organization or branch.');
+                        if (params.get('verify') === '1') {
+                            window.history.replaceState({}, document.title, 'join-church.html?invite=' + encodeURIComponent(activeInvitationToken));
+                        }
+                        return;
+                    }
+
                     if (profile.role !== 'member') {
                         showError('This page is for ordinary member accounts. Use the appropriate administrator account instead.');
                         submitButton.disabled = true;
@@ -995,7 +1127,15 @@ form.addEventListener('submit', async event => {
                     }
                     return;
                 }
+
                 updateFormForSession(null, null);
+                if (activeInvitationToken) {
+                    pageDescription.textContent = 'Create your BelieversMeet account with the invited email address, verify the OTP, and accept this one-time invitation.';
+                    const inviteEmail = params.get('email');
+                    if (inviteEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)) {
+                        document.getElementById('email').value = inviteEmail.trim().toLowerCase();
+                    }
+                }
             } catch (error) {
                 console.error('Page initialization failed:', error);
                 showError(error.message || 'Unable to check your account status. Please refresh the page.');

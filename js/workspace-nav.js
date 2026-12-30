@@ -58,6 +58,8 @@
     function buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const canAccessPastoralCare = profile?.__bmCanAccessPastoralCare === true;
         const canManagePastoralCare = profile?.__bmCanManagePastoralCare === true;
+        const canManageOrganizationGovernance = profile?.__bmCanManageOrganizationGovernance === true;
+        const canAccessOrganizationGovernanceAudit = profile?.__bmCanAccessOrganizationGovernanceAudit === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -128,7 +130,7 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
@@ -140,6 +142,12 @@
             }
             if (canManagePastoralCare) {
                 adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
+            }
+            if (canManageOrganizationGovernance) {
+                adminItems.push({ href: 'organization-governance.html', label: 'Organization Governance', icon: 'fa-building-shield' });
+            }
+            if (canAccessOrganizationGovernanceAudit) {
+                adminItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
@@ -488,6 +496,8 @@
         let canAccessAccounting = false;
         let canAccessPastoralCare = false;
         let canManagePastoralCare = false;
+        let canManageOrganizationGovernance = false;
+        let canAccessOrganizationGovernanceAudit = false;
 
         try {
             let attempts = 0;
@@ -514,6 +524,37 @@
                     profile = profileData || null;
                     if (adminError) console.warn('Platform administrator navigation check failed:', adminError);
                     isPlatformAdmin = !adminError && adminResult === true;
+
+                    // Organization Governance navigation is shown only after the
+                    // server-backed Owner/Administrator options RPC confirms access.
+                    // Missing P3.1/M2 migrations fail closed and do not affect the
+                    // existing single-church navigation.
+                    if (profile && isActiveProfile(profile) && !isPlatformAdmin) {
+                        try {
+                            const { data: organizationOptions, error: organizationOptionsError } =
+                                await client.rpc('list_my_organization_governance_options');
+                            if (organizationOptionsError) throw organizationOptionsError;
+                            canManageOrganizationGovernance =
+                                Array.isArray(organizationOptions) && organizationOptions.length > 0;
+                        } catch (organizationGovernanceError) {
+                            console.warn('Organization governance navigation check failed closed:', organizationGovernanceError);
+                            canManageOrganizationGovernance = false;
+                        }
+
+                        // Governance history is a separate permission surface:
+                        // active Owner/Admin/Auditor roles may view it, but Auditor
+                        // access does not unlock the people-management directory.
+                        try {
+                            const { data: auditOptions, error: auditOptionsError } =
+                                await client.rpc('list_my_organization_audit_options');
+                            if (auditOptionsError) throw auditOptionsError;
+                            canAccessOrganizationGovernanceAudit =
+                                Array.isArray(auditOptions) && auditOptions.length > 0;
+                        } catch (governanceAuditError) {
+                            console.warn('Governance history navigation check failed closed:', governanceAuditError);
+                            canAccessOrganizationGovernanceAudit = false;
+                        }
+                    }
 
                     if (profile?.church_id && isActiveProfile(profile) && !isPlatformAdmin) {
                         const [
@@ -587,6 +628,8 @@
             // authenticated profile object.
             profile.__bmCanAccessPastoralCare = canAccessPastoralCare;
             profile.__bmCanManagePastoralCare = canManagePastoralCare;
+            profile.__bmCanManageOrganizationGovernance = canManageOrganizationGovernance;
+            profile.__bmCanAccessOrganizationGovernanceAudit = canAccessOrganizationGovernanceAudit;
         }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
