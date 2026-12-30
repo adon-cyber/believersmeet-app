@@ -190,6 +190,7 @@ REVOKE ALL ON FUNCTION private.m2_finance_user_has_branch_role(uuid,uuid,text)
 -- Apply the real candidate branch-scope migration after the actual P1 tables
 -- and retention cron/consent fixtures have been created.
 \i supabase/migrations/20261230130000_m2_visitor_branch_scope.sql
+\i supabase/migrations/20261230140000_m2_visitor_branch_reporting.sql
 
 -- Keep the retention heartbeat healthy in this isolated fixture.
 UPDATE private.church_visitor_retention_control
@@ -366,6 +367,83 @@ BEGIN
     END;
 END;
 $visitor_assigned_worker_access$;
+
+-- Branch and worker aggregate reports follow the explicit selected branch.
+DO $visitor_branch_report_access$
+DECLARE
+    v_admin_created bigint;
+    v_worker_active bigint;
+    v_branch_options jsonb;
+BEGIN
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+        '11111111-1111-4111-8111-111111111111', false);
+
+    SELECT report.consented_profiles_created INTO v_admin_created
+      FROM public.get_church_visitor_report(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        pg_catalog.statement_timestamp()-interval '7 days',
+        pg_catalog.statement_timestamp()+interval '1 minute'
+      ) AS report;
+
+    IF v_admin_created <> 1 THEN
+        RAISE EXCEPTION 'M2.4-G2 reports failed: Visitor Branch Admin report did not count only the secondary branch visitor.';
+    END IF;
+
+    PERFORM public.record_visitor_report_export(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        'visitor_followup',
+        pg_catalog.statement_timestamp()-interval '7 days',
+        pg_catalog.statement_timestamp()+interval '1 minute',
+        1
+    );
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.church_report_export_audit_log AS audit
+        WHERE audit.church_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+          AND audit.actor_profile_id = '11111111-1111-4111-8111-111111111111'
+          AND audit.report_type = 'visitor_followup'
+    ) THEN
+        RAISE EXCEPTION 'M2.4-G2 reports failed: aggregate visitor export audit did not record the explicitly selected branch.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+        '22222222-2222-4222-8222-222222222222', false);
+
+    v_branch_options := public.get_my_visitor_followup_branch_options();
+    IF pg_catalog.jsonb_array_length(v_branch_options) <> 1
+       OR NOT (v_branch_options @> '[{"branch_id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","is_primary":false}]'::jsonb) THEN
+        RAISE EXCEPTION 'M2.4-G2 reports failed: worker branch options did not expose only their explicitly assigned active branch.';
+    END IF;
+
+    SELECT report.active_assignments INTO v_worker_active
+      FROM public.get_my_visitor_followup_report(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        pg_catalog.statement_timestamp()-interval '7 days',
+        pg_catalog.statement_timestamp()+interval '1 minute'
+      ) AS report;
+
+    IF v_worker_active <> 1 THEN
+        RAISE EXCEPTION 'M2.4-G2 reports failed: worker report included the wrong branch or another worker''s assignments.';
+    END IF;
+
+    PERFORM public.record_visitor_report_export(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        'my_visitor_followup',
+        pg_catalog.statement_timestamp()-interval '7 days',
+        pg_catalog.statement_timestamp()+interval '1 minute',
+        1
+    );
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.church_report_export_audit_log AS audit
+        WHERE audit.church_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+          AND audit.actor_profile_id = '22222222-2222-4222-8222-222222222222'
+          AND audit.report_type = 'my_visitor_followup'
+    ) THEN
+        RAISE EXCEPTION 'M2.4-G2 reports failed: worker export audit did not record the assigned branch.';
+    END IF;
+END;
+$visitor_branch_report_access$;
 
 -- Membership revocation immediately removes assigned-worker access. The
 -- visitor record and assignment remain private and auditable; no profile

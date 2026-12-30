@@ -211,6 +211,9 @@
                 select.value = churchId;
                 try { localStorage.setItem('bmActiveVisitorBranch:v1:' + visitorUserId, churchId); } catch (_) {}
                 await loadAdmin();
+                window.dispatchEvent(new CustomEvent('bm:visitor-branch-changed', {
+                    detail: { branchId: churchId }
+                }));
                 feedback('That branch is no longer available to your Visitor Admin role. The workspace has switched to a branch you can still administer.', 'error');
                 return;
             }
@@ -219,6 +222,9 @@
             churchId = permitted.branch_id;
             try { localStorage.setItem('bmActiveVisitorBranch:v1:' + visitorUserId, churchId); } catch (_) {}
             await loadAdmin();
+            window.dispatchEvent(new CustomEvent('bm:visitor-branch-changed', {
+                detail: { branchId: churchId }
+            }));
         } catch (error) {
             if (!churchId) churchId = previous;
             select.value = churchId || previous || '';

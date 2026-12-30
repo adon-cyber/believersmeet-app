@@ -264,65 +264,204 @@
         }
 
         if (visitorSurface && !['super_admin', 'super-admin'].includes(String(profile.role || '').toLowerCase())) {
-            visitorSurface.classList.remove('hidden');
-            const reportType = profile.role === 'church_admin' ? 'visitor_followup' : 'my_visitor_followup';
-            const title = reportType === 'visitor_followup' ? 'Church visitor & follow-up report' : 'My follow-up workload report';
-            el('visitor-report-heading').textContent = title;
-            el('visitor-report-description').textContent = reportType === 'visitor_followup'
-                ? 'Church-wide aggregate totals only. This view never downloads visitor names, phone numbers, email addresses or notes.'
-                : 'Your own assigned follow-up workload only. Other workers’ visitor assignments and activity are not included.';
-            el('visitor-report-export').textContent = 'Download aggregate CSV';
-            el('visitor-report-from').value = localDateString(new Date(Date.now() - 29 * 86400000));
-            el('visitor-report-to').value = localDateString();
-            let latest = null;
-            let period = null;
-            let definitions = metricDefinitions(reportType);
+            const isMissingRpc = error => {
+                const code = String(error?.code || '');
+                const message = String(error?.message || '');
+                return ['42883', 'PGRST202'].includes(code) ||
+                    /function .* does not exist|could not find the function/i.test(message);
+            };
 
-            el('visitor-report-generate').addEventListener('click', async () => {
-                const button = el('visitor-report-generate');
-                button.disabled = true;
-                try {
-                    period = reportingWindow('visitor-report');
-                    const rpcName = reportType === 'visitor_followup'
-                        ? 'get_church_visitor_report' : 'get_my_visitor_followup_report';
-                    const { data, error } = await client.rpc(rpcName, {
-                        p_from: period.fromIso,
-                        p_to: period.toIso
+            const [adminOptionsResult, workerOptionsResult] = await Promise.all([
+                client.rpc('get_my_visitor_admin_branch_options'),
+                client.rpc('get_my_visitor_followup_branch_options')
+            ]);
+            const adminOptions = !adminOptionsResult.error && Array.isArray(adminOptionsResult.data)
+                ? adminOptionsResult.data.filter(option => option?.branch_id && option?.branch_name)
+                : [];
+            const workerOptions = !workerOptionsResult.error && Array.isArray(workerOptionsResult.data)
+                ? workerOptionsResult.data.filter(option => option?.branch_id && option?.branch_name)
+                : [];
+
+            let reportType = null;
+            let reportBranches = [];
+            let branchAwareReporting = false;
+            let legacyPrimaryReporting = false;
+
+            if (adminOptions.length) {
+                reportType = 'visitor_followup';
+                reportBranches = adminOptions;
+                branchAwareReporting = true;
+            } else if (workerOptions.length) {
+                reportType = 'my_visitor_followup';
+                reportBranches = workerOptions;
+                branchAwareReporting = true;
+            } else if (isMissingRpc(adminOptionsResult.error) && isMissingRpc(workerOptionsResult.error)) {
+                // Older P1-only installations retain their original primary-branch
+                // reports until the M2.4-G2 reporting overloads are deployed.
+                reportType = profile.role === 'church_admin'
+                    ? 'visitor_followup' : 'my_visitor_followup';
+                legacyPrimaryReporting = true;
+            } else if (!workerOptionsResult.error && isMissingRpc(adminOptionsResult.error) && workerOptions.length === 0) {
+                // A partial rollout may have worker options but no Visitor Admin
+                // options; the personal report remains safe on the original branch.
+                reportType = 'my_visitor_followup';
+                legacyPrimaryReporting = true;
+            } else if (!adminOptionsResult.error && isMissingRpc(workerOptionsResult.error) && !adminOptions.length) {
+                reportType = 'my_visitor_followup';
+                legacyPrimaryReporting = true;
+            } else if (adminOptionsResult.error && !isMissingRpc(adminOptionsResult.error)) {
+                setFeedback('visitor-report-feedback', 'Visitor report permissions could not be verified. Please refresh and try again.', true);
+            } else if (workerOptionsResult.error && !isMissingRpc(workerOptionsResult.error) && !adminOptions.length) {
+                setFeedback('visitor-report-feedback', 'Your follow-up report permissions could not be verified. Please refresh and try again.', true);
+            }
+
+            if (reportType) {
+                visitorSurface.classList.remove('hidden');
+                const title = reportType === 'visitor_followup'
+                    ? (branchAwareReporting ? 'Branch visitor & follow-up report' : 'Church visitor & follow-up report')
+                    : 'My follow-up workload report';
+                el('visitor-report-heading').textContent = title;
+                el('visitor-report-description').textContent = reportType === 'visitor_followup'
+                    ? 'Branch-wide aggregate totals only. Visitor contact details and notes are never included.'
+                    : 'Your own assigned follow-up workload for the selected branch only. Other workers’ assignments and activity are excluded.';
+                el('visitor-report-export').textContent = 'Download aggregate CSV';
+                el('visitor-report-from').value = localDateString(new Date(Date.now() - 29 * 86400000));
+                el('visitor-report-to').value = localDateString();
+
+                const storageKey = reportType === 'visitor_followup'
+                    ? 'bmActiveVisitorBranch:v1:' + user.id
+                    : 'bmActiveVisitorWorkerBranch:v1:' + user.id;
+                let preferredBranchId = null;
+                try { preferredBranchId = window.localStorage.getItem(storageKey); } catch (_) {}
+                let selectedBranch = reportBranches.find(option => option.branch_id === preferredBranchId) ||
+                    reportBranches.find(option => option.is_primary === true) ||
+                    reportBranches[0] || null;
+                let reportChurchId = branchAwareReporting
+                    ? (selectedBranch?.branch_id || null)
+                    : profile.church_id;
+                let reportChurchName = branchAwareReporting
+                    ? (selectedBranch?.branch_name || churchName)
+                    : churchName;
+                let latest = null;
+                let period = null;
+                let definitions = metricDefinitions(reportType);
+
+                const branchHost = el('visitor-report-branch-context');
+                const branchSelect = el('visitor-report-branch-select');
+                const persistBranch = option => {
+                    try {
+                        if (option) window.localStorage.setItem(storageKey, option.branch_id);
+                    } catch (_) {}
+                };
+                const renderBranchOptions = () => {
+                    if (!branchAwareReporting || !branchHost || !branchSelect || reportBranches.length <= 1) {
+                        branchHost?.classList.add('hidden');
+                        return;
+                    }
+                    branchSelect.replaceChildren();
+                    const groups = new Map();
+                    reportBranches.forEach(option => {
+                        const groupKey = option.organization_id || 'organization';
+                        if (!groups.has(groupKey)) groups.set(groupKey, {
+                            name: option.organization_name || 'Your organization',
+                            branches: []
+                        });
+                        groups.get(groupKey).branches.push(option);
                     });
-                    if (error) throw error;
-                    latest = Array.isArray(data) ? data[0] : data;
-                    if (!latest) throw new Error('The visitor report returned no result.');
-                    definitions = metricDefinitions(reportType);
-                    renderMetrics(el('visitor-report-metrics'), definitions, latest);
-                    el('visitor-report-export').disabled = false;
-                    setFeedback('visitor-report-feedback',
-                        'Report ready for ' + period.from + ' to ' + period.to + ' (' + period.timeZone + ').');
-                } catch (error) {
+                    groups.forEach(group => {
+                        const optgroup = document.createElement('optgroup');
+                        optgroup.label = group.name;
+                        group.branches.forEach(option => {
+                            const item = document.createElement('option');
+                            item.value = option.branch_id;
+                            item.textContent = option.branch_name;
+                            optgroup.appendChild(item);
+                        });
+                        branchSelect.appendChild(optgroup);
+                    });
+                    branchSelect.value = selectedBranch?.branch_id || '';
+                    branchHost.classList.remove('hidden');
+                };
+                const branchChanged = option => {
+                    selectedBranch = option;
+                    reportChurchId = option?.branch_id || null;
+                    reportChurchName = option?.branch_name || churchName;
+                    persistBranch(option);
                     latest = null;
                     el('visitor-report-export').disabled = true;
-                    setFeedback('visitor-report-feedback', error?.message || 'Could not generate visitor report.', true);
-                } finally { button.disabled = false; }
-            });
+                    el('visitor-report-metrics').replaceChildren();
+                    setFeedback('visitor-report-feedback',
+                        'Branch changed. Generate a new report for ' + reportChurchName + '.');
+                };
+                renderBranchOptions();
 
-            el('visitor-report-export').addEventListener('click', async () => {
-                if (!latest || !period) return;
-                const button = el('visitor-report-export');
-                button.disabled = true;
-                try {
-                    const { error } = await client.rpc('record_visitor_report_export', {
-                        p_report_type: reportType,
-                        p_from: period.fromIso,
-                        p_to: period.toIso,
-                        p_row_count: definitions.length
-                    });
-                    if (error) throw error;
-                    saveBlob(createCsvBlob(title, churchName, period, definitions, latest),
-                        'believersmeet-' + reportType.replace(/_/g, '-') + '-' + period.from + '-to-' + period.to + '.csv');
-                    setFeedback('visitor-report-feedback', 'Aggregate CSV downloaded. The export was recorded without storing visitor contact details.');
-                } catch (error) {
-                    setFeedback('visitor-report-feedback', error?.message || 'The export could not be audited; no file was downloaded.', true);
-                } finally { button.disabled = false; }
-            });
+                branchSelect?.addEventListener('change', () => {
+                    const option = reportBranches.find(item => item.branch_id === branchSelect.value);
+                    if (option) branchChanged(option);
+                });
+
+                // Keep the report aligned when the main Visitor CRM selector changes.
+                window.addEventListener('bm:visitor-branch-changed', event => {
+                    if (reportType !== 'visitor_followup' || !branchAwareReporting) return;
+                    const option = reportBranches.find(item => item.branch_id === event.detail?.branchId);
+                    if (!option) return;
+                    branchChanged(option);
+                    if (branchSelect) branchSelect.value = option.branch_id;
+                });
+
+                el('visitor-report-generate').addEventListener('click', async () => {
+                    const button = el('visitor-report-generate');
+                    button.disabled = true;
+                    try {
+                        period = reportingWindow('visitor-report');
+                        if (branchAwareReporting && !reportChurchId) {
+                            throw new Error('No currently authorised branch is available for this report.');
+                        }
+                        const rpcName = reportType === 'visitor_followup'
+                            ? 'get_church_visitor_report' : 'get_my_visitor_followup_report';
+                        const args = branchAwareReporting
+                            ? { p_church_id: reportChurchId, p_from: period.fromIso, p_to: period.toIso }
+                            : { p_from: period.fromIso, p_to: period.toIso };
+                        const { data, error } = await client.rpc(rpcName, args);
+                        if (error) throw error;
+                        latest = Array.isArray(data) ? data[0] : data;
+                        if (!latest) throw new Error('The visitor report returned no result.');
+                        definitions = metricDefinitions(reportType);
+                        renderMetrics(el('visitor-report-metrics'), definitions, latest);
+                        el('visitor-report-export').disabled = false;
+                        setFeedback('visitor-report-feedback',
+                            'Report ready for ' + period.from + ' to ' + period.to + ' (' + period.timeZone + ').');
+                    } catch (error) {
+                        latest = null;
+                        el('visitor-report-export').disabled = true;
+                        setFeedback('visitor-report-feedback', error?.message || 'Could not generate visitor report.', true);
+                    } finally { button.disabled = false; }
+                });
+
+                el('visitor-report-export').addEventListener('click', async () => {
+                    if (!latest || !period) return;
+                    const button = el('visitor-report-export');
+                    button.disabled = true;
+                    try {
+                        const exportArgs = {
+                            ...(branchAwareReporting ? { p_church_id: reportChurchId } : {}),
+                            p_report_type: reportType,
+                            p_from: period.fromIso,
+                            p_to: period.toIso,
+                            p_row_count: definitions.length
+                        };
+                        const { error } = await client.rpc('record_visitor_report_export', exportArgs);
+                        if (error) throw error;
+                        saveBlob(createCsvBlob(title, reportChurchName, period, definitions, latest),
+                            'believersmeet-' + reportType.replace(/_/g, '-') + '-' +
+                            period.from + '-to-' + period.to + '.csv');
+                        setFeedback('visitor-report-feedback',
+                            'Aggregate CSV downloaded. The export was recorded for the selected branch without storing visitor contact details.');
+                    } catch (error) {
+                        setFeedback('visitor-report-feedback', error?.message || 'The export could not be audited; no file was downloaded.', true);
+                    } finally { button.disabled = false; }
+                });
+            }
         }
     }
 

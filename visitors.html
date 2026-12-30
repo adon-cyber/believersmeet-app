@@ -215,6 +215,11 @@
                 </div>
                 <span class="bm-visitor-pill bg-blue-50 text-blue-800">No contact details</span>
             </div>
+            <div id="visitor-report-branch-context" class="mt-4 hidden flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                <label for="visitor-report-branch-select" class="text-xs font-extrabold uppercase tracking-wider text-blue-900">Report branch</label>
+                <select id="visitor-report-branch-select" class="bm-visitor-input max-w-sm flex-1" aria-label="Select report branch"></select>
+                <span class="text-[11px] text-blue-800">Only your authorised Visitor Admin or assigned-worker branches are listed.</span>
+            </div>
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
                 <div>
                     <label for="visitor-report-from" class="bm-visitor-label">From date</label>
@@ -251,6 +256,6 @@
     </main>
 
     <script src="js/visitors.js?v=20261230-branch-admin-v1"></script>
-    <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
+    <script src="js/p1-reporting.js?v=20261230-visitor-branch-reports-v1"></script>
 </body>
 </html>
