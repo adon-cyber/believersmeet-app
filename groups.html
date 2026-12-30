@@ -425,7 +425,7 @@
         }
         currentUserProfile = profileResult.data;
         const branchContext = await (window.BelieversMeetBranchContextReady || Promise.resolve(null));
-        activeGroupChurchId = branchContext?.getSelectedBranchId?.() || currentUserProfile.church_id || null;
+        activeGroupChurchId = branchContext ? branchContext.getSelectedBranchId?.() : (currentUserProfile.church_id || null);
 
         if (currentUserProfile.role === 'admin' ||
             currentUserProfile.role === 'church_admin' ||
