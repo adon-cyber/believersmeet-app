@@ -61,6 +61,7 @@
         const canManageOrganizationGovernance = profile?.__bmCanManageOrganizationGovernance === true;
         const canAccessOrganizationGovernanceAudit = profile?.__bmCanAccessOrganizationGovernanceAudit === true;
         const canAccessBranchCollaborations = profile?.__bmCanAccessBranchCollaborations === true;
+        const canAccessNetworkIntelligence = profile?.__bmCanAccessNetworkIntelligence === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -131,7 +132,7 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit || canAccessBranchCollaborations) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit || canAccessBranchCollaborations || canAccessNetworkIntelligence) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
@@ -152,6 +153,9 @@
             }
             if (canAccessBranchCollaborations) {
                 adminItems.push({ href: 'branch-collaborations.html', label: 'Branch Collaborations', icon: 'fa-people-arrows-left-right' });
+            }
+            if (canAccessNetworkIntelligence) {
+                adminItems.push({ href: 'organization-intelligence.html', label: 'Network Intelligence', icon: 'fa-chart-pie' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
@@ -503,6 +507,7 @@
         let canManageOrganizationGovernance = false;
         let canAccessOrganizationGovernanceAudit = false;
         let canAccessBranchCollaborations = false;
+        let canAccessNetworkIntelligence = false;
 
         try {
             let attempts = 0;
@@ -572,6 +577,19 @@
                         } catch (collaborationOptionsError) {
                             console.warn('Branch collaboration navigation check failed closed:', collaborationOptionsError);
                             canAccessBranchCollaborations = false;
+                        }
+                        
+                        // P3.3 network intelligence is separately permission-gated
+                        // for active Organization Owners, Administrators and Auditors.
+                        try {
+                            const { data: intelligenceOptions, error: intelligenceOptionsError } =
+                                await client.rpc('list_my_organization_intelligence_options');
+                            if (intelligenceOptionsError) throw intelligenceOptionsError;
+                            canAccessNetworkIntelligence =
+                                Array.isArray(intelligenceOptions) && intelligenceOptions.length > 0;
+                        } catch (intelligenceOptionsError) {
+                            console.warn('Network intelligence navigation check failed closed:', intelligenceOptionsError);
+                            canAccessNetworkIntelligence = false;
                         }
                     }
 
@@ -650,6 +668,7 @@
             profile.__bmCanManageOrganizationGovernance = canManageOrganizationGovernance;
             profile.__bmCanAccessOrganizationGovernanceAudit = canAccessOrganizationGovernanceAudit;
             profile.__bmCanAccessBranchCollaborations = canAccessBranchCollaborations;
+            profile.__bmCanAccessNetworkIntelligence = canAccessNetworkIntelligence;
         }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }

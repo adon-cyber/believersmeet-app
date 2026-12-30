@@ -1,0 +1,51 @@
+name: P3.3 Network Intelligence PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p3-2-inter-branch-collaboration-20261230
+  push:
+    branches:
+      - work/p3-3-network-intelligence-20261230
+
+permissions:
+  contents: read
+
+jobs:
+  network-intelligence:
+    name: network-intelligence-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p33_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p33_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check P3.3 static privacy and UI contracts
+        run: node --test tests/p3-3-network-intelligence.static.test.cjs
+
+      - name: Exercise network intelligence in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p33_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/p3_3_network_intelligence.postgres.sql
