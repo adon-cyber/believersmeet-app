@@ -102,7 +102,10 @@ BEGIN
          AND p.role = 'church_admin'
          AND p.status = 'active'
          AND COALESCE(p.is_blocked, false) IS FALSE
+        JOIN public.church_organizations AS o
+          ON o.id = b.organization_id
         WHERE c.status = 'approved'
+          AND o.primary_church_id = c.id
           AND NOT EXISTS (
               SELECT 1
               FROM public.organization_role_assignments AS ora
