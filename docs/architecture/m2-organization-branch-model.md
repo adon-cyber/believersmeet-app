@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3 and M2.4-A through M2.4-D2 additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **None has been applied to Staging or Production.**
+Status: M2.3 and M2.4-A through M2.4-D2 candidate migrations are committed on `work/m2-organization-branch-foundation-20261229`; their combined migration chain and stage-specific acceptance scripts passed in a disposable PostgreSQL 17 integration run on 30 December 2026. M2.4-E/F candidate slices also pass their separate feature-level CI workflows. M2.4-G UI/API compatibility and the complete Staging release preflight remain open. **No M2 migration has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -103,6 +103,19 @@ The historical `20261209104148_optimize_rls_initplans_and_remove_duplicate_journ
 
 No M2.3 DDL has been applied to Staging or Production.
 
+## Integrated candidate validation — 30 December 2026
+
+The M2 core integration workflow passed on commit `61755c456f4c503119bd6c705e3c97bdd4f7abe6` in a disposable PostgreSQL 17.12 database. The run is recorded at https://github.com/adon-cyber/believersmeet-app/actions/runs/52800477951.
+
+The workflow applies M2.3, M2.4-A, M2.4-B, M2.4-C, M2.4-D1 and M2.4-D2 in dependency order, running each read-only acceptance script immediately after its prerequisite migration. Its integrated fixture additionally verifies:
+- Existing one-branch church backfill and the provisioning/primary-owner/subscription-mapping trigger path.
+- An additional branch can be approved only when its organization already has an eligible active Owner; approving it does not create another Owner.
+- An additional branch is rejected while its organization has no eligible active Owner, with its pending state preserved.
+- Unique billable-member counting across two branches, branch entitlement, the immutable original bill-to branch, Owner-only billing-contact transfer and its audit row.
+- Subscription status synchronization does not overwrite branch approval status.
+
+All eight M2 workflows passed on the same branch head. This includes the integrated M2.3-D2 run and separate disposable-database/static checks for M2.4-E1/E2/E3, Groups/Attendance, Events/Volunteers and branch-selected event drafts/banner storage. E/F have not yet been combined with M2.3-D2 in one full migration-chain runtime. No live migration, deployment or browser acceptance was performed.
+
 ## M2.4 candidate status — December 29, 2026
 
 - M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
@@ -110,9 +123,10 @@ No M2.3 DDL has been applied to Staging or Production.
 - M2.4-C mirrors only legacy `church_admin`, `pastor` and `deacon` profile roles to the user's current primary branch. It never copies finance roles and does not alter explicit invitation/administrator branch-role grants. A suspended legacy role may resume after account reactivation; a revoked grant is not silently restored.
 - M2.4-D1 makes subscription entitlement and invoice generation organization-aware, deduplicates active billable member users across branches, and preserves the original bill-to branch/currency for all invoices and payments.
 - M2.4-D2 adds billing-contact/Owner authorization, organization-scoped billing overview/interval/checkout endpoints, compatibility wrappers for the existing RPC names, audited billing-contact transfer, and shared legacy subscription-status display synchronization.
-- Read-only acceptance scripts are committed for M2.3 and M2.4-A through M2.4-D2. None has been executed against PostgreSQL.
-- M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates.
-- The selected branch still uses the Preview integration base. Complete the exact 146-entry Staging migration-source manifest before migration replay or Staging application.
+- The six M2.3-D2 read-only acceptance scripts have now passed stage-by-stage in the combined disposable PostgreSQL 17 workflow linked above.
+- M2.4-E1/E2/E3 and M2.4-F1/F2A/F2B/F2C candidate migrations are committed, and their corresponding feature-level CI checks passed separately. They still require integrated release sequencing and real Staging cross-branch acceptance before multi-branch operations are enabled.
+- M2.4-G UI/API compatibility and browser acceptance remain pending. In particular, confirm the single-branch experience remains unchanged, branch context never grants membership, and existing admin workspaces always read/write only their authorized branch.
+- The selected branch still uses the Preview integration base. Preserve the exact 146-entry Staging migration-source manifest and complete the migration replay preflight before any Staging application.
 
 
 ## M2.4-A candidate implementation — December 29, 2026
@@ -122,13 +136,13 @@ Candidate migration: `20261229180000_m2_organization_provisioning_compatibility.
 - Adds `church_organizations.status_control`. The default `branch_derived` mode follows all mapped branch statuses: any approved branch keeps the organization active; all rejected/closed branches close it; otherwise suspension/pending is derived from the remaining branch states.
 - An explicit organization-wide suspension/override must set `status_control='administrator'`. Branch updates cannot silently reactivate or replace an administrator-controlled organization status.
 - A private `AFTER INSERT ON churches` trigger provisions one organization, its primary branch and billing account for each newly inserted church. It pre-provisions only the applicant's organization/branch membership rows, using `legacy_profile_link` provenance, so the existing guarded profile-link flow can complete in the same transaction.
-- The church status trigger updates that branch's lifecycle and recomputes the organization aggregate. When approval transitions to `approved`, it assigns the initial `owner` role only after confirming the applicant is an active, unblocked `church_admin` linked to that same branch and that both membership rows exist.
+- The church status trigger updates that branch's lifecycle and recomputes the organization aggregate. Initial `owner` assignment is limited to approval of the organization's primary branch, after confirming the applicant is an active, unblocked `church_admin` linked to that same branch and that both membership rows exist. Approval of an additional branch requires an existing active, eligible Organization Owner and never grants another Owner to the branch applicant.
 - A private `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscription trigger fills the organization's ID from the bill-to branch, or rejects a mismatch. Its name sorts before the existing pricing-version snapshot trigger. This preserves the current approval RPC's subscription insert and its 60-day trial dates without rewriting that RPC in this phase.
 - All four functions live in the private schema, use `SECURITY DEFINER` with an empty search path, and have direct client execution revoked.
 
 Acceptance script: `supabase/tests/m2_organization_provisioning_compatibility.sql`.
 
-M2.4-A is a candidate, not a release-ready migration. It has not been executed against PostgreSQL. The full new-church approval path still needs the M2.4-B profile lifecycle synchronizer to keep membership approval/billable snapshots current after the approval function's profile updates. Feature-specific branch authorization, finance/pastoral compatibility, and organization billing-count/entitlement changes remain later gates.
+M2.4-A remains a candidate and has not been applied to Staging or Production. Its migration and trigger behavior passed within the combined disposable PostgreSQL 17 M2.3-D2 run, including primary-branch Owner creation and secondary-branch Owner safeguards. The full live church-application approval RPC and browser flow still require Staging acceptance after the complete M2 sequence is separately authorized.
 
 ## Staging migration-source reconciliation — 30 December 2026
 
