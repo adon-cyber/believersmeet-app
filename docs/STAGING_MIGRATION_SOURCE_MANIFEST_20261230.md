@@ -13,15 +13,28 @@
 
 - All 146 ledger versions map to exactly one version-prefixed SQL file in the branch after this recovery.
 - 23 missing source files were restored from the single stored SQL statement for each corresponding Staging ledger record.
-- 56 single-statement sources are exact Git-blob byte matches to the SQL stored in Staging (this includes the 23 recovered sources).
-- 53 single-statement sources have a raw Git-blob byte difference against the Staging statement representation. This is not, by itself, proof of a semantic SQL difference; canonical SQL/token comparison is still required. The manifest does not overwrite these sources.
+- 58 single-statement sources are exact Git-blob byte matches to the SQL stored in Staging (this includes 23 recovered sources and two existing files restored from the Staging ledger).
+- 51 single-statement sources retain a raw Git-blob byte difference. Canonical token comparison found 48 of these to be token-equivalent after removing comments, whitespace and outer transaction wrappers. Three remaining differences are individually explained below; one includes additional grant statements whose provenance is still being reconciled.
 - 37 multi-statement migrations have a unique source path, but a direct byte comparison is pending because the ledger stores multiple ordered statements rather than one source string. Their statement digest below is MD5 of the ordered statements joined with semicolon + blank line; it is not an original-file checksum.
 
 ## Interpretation
 
-`EXACT BYTE MATCH` means the Git blob SHA was computed using Git's `blob <byte-length> NUL <UTF-8 SQL>` framing over the single stored Staging statement and matched the repository blob SHA. `RECOVERED FROM STAGING LEDGER` identifies a source file created from that exact stored statement. `RAW BYTE DIFFERENCE` means the repository blob SHA differs from a Git blob reconstructed from the Staging statement text. Comments, whitespace, transaction wrappers or runner normalization may explain a difference; no semantic mismatch is inferred until canonical SQL/token comparison is complete. `MULTI-STATEMENT` is not assumed to be exact or divergent until the original file is compared using a canonical statement reconstruction.
+`EXACT BYTE MATCH` means the Git blob SHA was computed using Git's `blob <byte-length> NUL <UTF-8 SQL>` framing over the single stored Staging statement and matched the repository blob SHA. `RECOVERED FROM STAGING LEDGER` identifies a source file created from that exact stored statement. `RESTORED FROM STAGING LEDGER` identifies an existing file replaced with the exact stored statement. `RAW BYTE DIFFERENCE` means the repository blob SHA differs from a Git blob reconstructed from the Staging statement text; the status alone does not imply different runtime behavior. `MULTI-STATEMENT` rows still require canonical statement reconstruction.
 
 Do not run `supabase db push`, `migration repair`, `apply_migration`, or replay based only on this manifest. Resolve byte divergences and complete the M2/P3 release preflights first.
+
+
+## Canonical single-statement SQL review
+
+- 48 of the 51 remaining raw-byte differences are token-equivalent after ignoring comments, formatting whitespace and outer transaction wrappers.
+- `20261212144638`: the repository uses `timestamp with time zone` while the Staging ledger text uses `timestamptz`. These are PostgreSQL type aliases. No function-signature difference is inferred.
+- `20261212145206`: the repository file adds `ALTER FUNCTION private.validate_message_reply_scope() OWNER TO postgres`, which is absent from the stored statement text. A read-only catalogue check confirms the live Staging function owner is already `postgres`; the added statement describes the current ownership state.
+- `20261220184350`: the repository file includes explicit owner/revoke/grant statements beyond the stored ledger statement text. A read-only catalogue check confirms the live function owner is `postgres`, and its ACL permits execution by `postgres` and `service_role` only; `anon` and `authenticated` cannot execute it. The live state matches the repository's privilege block, but the provenance of that block is not represented in the stored migration statement and remains recorded for follow-up.
+- Two source files were restored from the exact Staging ledger SQL: `20261212134427` (including its three `DROP POLICY IF EXISTS` statements) and `20261212143812` (including the exact private identity-photo filename regex escape). Both now have exact Git-blob matches.
+
+## Remaining source reconciliation
+
+The 37 multi-statement migration records still have unique source paths but have not yet been compared through a canonical reconstruction of the ordered statement arrays. This does not authorize replay or migration-history repair.
 
 ## Complete 146-entry ledger and source map
 
@@ -99,13 +112,13 @@ Do not run `supabase db push`, `migration repair`, `apply_migration`, or replay 
 | `20261212102843` | `fix_church_application_phone_update_ambiguity` | 1 | `b855a7b8cd4f672342148e8aafc7cef3` | `supabase/migrations/20261212102843_fix_church_application_phone_update_ambiguity.sql` | `d47a14766849ec42febc6572badb23124356f1cf` | EXACT BYTE MATCH |
 | `20261212105820` | `secure_approved_church_connections` | 1 | `b1fd62dd738ef6649a5eaffdeb78d5fe` | `supabase/migrations/20261212105820_secure_approved_church_connections.sql` | `5593a2e603269a8e53a0c3c5a1832bdbda723992` | EXACT BYTE MATCH |
 | `20261212134356` | `profile_self_update_via_owner_rpc` | 1 | `724bf126c7f9329385562f1f0eebff79` | `supabase/migrations/20261212134356_profile_self_update_via_owner_rpc.sql` | `23cc15f7870676d6777d1df99048c9cee48b9a91` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
-| `20261212134427` | `secure_chat_voice_message_storage` | 1 | `ca2d38673aa6f72f328d42c5e72493a0` | `supabase/migrations/20261212134427_secure_chat_voice_message_storage.sql` | `72c37e3acaa9be23b8dfe16f92a959ac3d6827b3` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
+| `20261212134427` | `secure_chat_voice_message_storage` | 1 | `ca2d38673aa6f72f328d42c5e72493a0` | `supabase/migrations/20261212134427_secure_chat_voice_message_storage.sql` | `53b2ed233d884395f61c16f8b86412ed15f5b4b8` | RESTORED FROM STAGING LEDGER: exact byte match |
 | `20261212134526` | `fix_chat_voice_group_storage_policy_scope` | 1 | `f20814e86951668ae9fb067847c2b4d9` | `supabase/migrations/20261212134526_fix_chat_voice_group_storage_policy_scope.sql` | `0681e4d1788ad302ef7f1b328ab9f6c72be4fac5` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
 | `20261212135656` | `restrict_chat_voice_storage_to_connection_members` | 1 | `9109b4d962b04c047cd7eb219228ec35` | `supabase/migrations/20261212135656_restrict_chat_voice_storage_to_connection_members.sql` | `25670f679ed78b7f59f4e89bdd814fba75462d77` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
 | `20261212140517` | `fix_chat_voice_group_manager_storage_reference` | 1 | `ee3d1ac46d8841a66f2f8bdef75b6c50` | `supabase/migrations/20261212140517_fix_chat_voice_group_manager_storage_reference.sql` | `e21f645778df8140c32875601cf2ed748036cd34` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
 | `20261212141308` | `same_church_auto_connection_and_cross_church_message_gate` | 1 | `735b69ce3a1ca191189b347a063c22a1` | `supabase/migrations/20261212141308_same_church_auto_connection_and_cross_church_message_gate.sql` | `f652eb6e07492c2bf51a3fab3a7006438c076047` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
 | `20261212141326` | `secure_private_chat_file_attachments` | 1 | `e0b608be52786025402502c3c29207ca` | `supabase/migrations/20261212141326_secure_private_chat_file_attachments.sql` | `3c707e81626e9d823ed9938ac5b413d74695de73` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
-| `20261212143812` | `private_chat_identity_and_message_replies` | 1 | `3b223ce1fb7060f1e0dfc1b73b30a694` | `supabase/migrations/20261212143812_private_chat_identity_and_message_replies.sql` | `d2318d294bf50e6db8252476bb6bc494e9fe4bfb` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
+| `20261212143812` | `private_chat_identity_and_message_replies` | 1 | `3b223ce1fb7060f1e0dfc1b73b30a694` | `supabase/migrations/20261212143812_private_chat_identity_and_message_replies.sql` | `b2c3e151491d6e33bf712f807042374611f95302` | RESTORED FROM STAGING LEDGER: exact byte match |
 | `20261212144455` | `fix_private_chat_identity_photo_validation_and_read_scope` | 1 | `fa7070bfeb3ad51a21c371dfb78c50ce` | `supabase/migrations/20261212144455_fix_private_chat_identity_photo_validation_and_read_scope.sql` | `8477130eb444776f1d7ca6eb67020f6153d8d605` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
 | `20261212144638` | `secure_super_admin_announcement_management_and_audit` | 1 | `34dfd379e2d8656b912733130482f601` | `supabase/migrations/20261212144638_secure_super_admin_announcement_management_and_audit.sql` | `71405cb7104852bc99139c8fc469435142316380` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
 | `20261212144936` | `reject_null_super_admin_announcement_audiences` | 1 | `d12f11481debb18337bd0b7f0c4d0770` | `supabase/migrations/20261212144936_reject_null_super_admin_announcement_audiences.sql` | `e2d04da1d4f1fe598cbd9d73f709133dca20fe9d` | RAW BYTE DIFFERENCE: canonical SQL comparison pending |
