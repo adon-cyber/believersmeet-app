@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: The combined M2.3 through M2.4-G1 candidate migration sequence passed in disposable PostgreSQL 17 on 30 December 2026. All eight M2 CI workflows passed on branch head `593a29ba386fbb6b2469c6f267e5971b03a9976a`. M2.4-G1 provides a server-authorized active-branch options RPC and a shared selector for Accounting, Attendance, Groups and Pastoral Care Setup. Visitors, Church Dashboard, central Admin Console, browser acceptance and Staging release preflight remain open. No M2.3/M2.4 SQL has been applied to Staging or Production.
+Status: M2.3 through M2.4-G1 passed in the combined disposable PostgreSQL 17 migration chain. M2.4-G2/G3 Visitor CRM, aggregate reporting and export-audit passed in the dedicated P1+G2+G3 PostgreSQL 17 runtime. All nine M2 feature/security workflows passed on branch head `a560f56abe47373cb4e8b6ec7ecb0d48ee3aec86` on 30 December 2026. The shared branch selector serves Accounting, Attendance, Groups and Pastoral Care; Visitors uses dedicated Branch Admin and assigned-worker branch options. Church Dashboard, central Admin Console, browser acceptance and Staging release preflight remain open. No M2.3/M2.4 SQL has been applied to Staging or Production.
 
 ## Goal
 
@@ -204,16 +204,15 @@ The public event directory must preserve the current exclusion of invite-only ev
 
 ## M2.4-G — UI and API compatibility
 
-**Completed single-branch compatibility.** P3.1 Governance/Governance History, P3.2 Collaboration and P3.3 Network Intelligence options require at least two approved branches. Their PostgreSQL 17/static tests passed on the stacked P3 candidate branches. The existing single-branch dashboard and church navigation remain unchanged.
+**Completed single-branch compatibility.** P3.1 Governance/Governance History, P3.2 Collaboration and P3.3 Network Intelligence options require at least two approved branches. Existing single-branch dashboards and church navigation remain unchanged.
 
-**Completed initial shared branch-context slice — M2.4-G1.** `list_my_active_branch_context_options()` returns only the signed-in user's explicit active and approved branch memberships with eligible account and subscription snapshots; it includes the caller's own branch roles. It grants no membership, does not modify `profiles.church_id`, and is not an authorization substitute for feature RPCs. The shared shell revalidates each switch with this server-owned RPC, rejects stale/revoked options and fails closed when the RPC exists but returns no eligible branches.
+**Completed M2.4-G1 shared active-branch context.** `list_my_active_branch_context_options()` returns only explicit active/approved memberships and caller-owned branch roles; it creates no membership, does not alter `profiles.church_id`, and is not an authorization substitute. The shared selector revalidates choices and fails closed on stale or revoked membership. Initial consumers: Accounting, Attendance, Groups and Pastoral Care Setup. Events retains its stricter feature-specific event-manager selector.
 
-The generic selector is currently consumed by Accounting, Attendance, Groups and Pastoral Care Setup. Each feature repeats its own authorization checks for the selected branch. Events keeps its stricter feature-specific `list_my_event_management_branches()` selector.
+**Completed M2.4-G2/G3 Visitor branch scope and reporting.** The Visitors page uses a dedicated selector containing only branches where the caller is a Visitor Branch Admin; assigned workers receive their own eligible assigned-branch options. The server requires exact-branch `branch_admin` for register/settings/directory/create operations. Worker access requires an active explicit membership and a live assignment to that branch. Branch Admin aggregate reports, assigned-worker workload reports and CSV export audits all take the selected branch ID; worker reports remain caller-assignment scoped and exports record branch/report metadata without storing visitor PII. The full P1 + G2 + G3 runtime passed in PostgreSQL 17.
 
-Visitors, Church Dashboard and central Admin Console are intentionally not opted in: they still use caller/profile-derived or legacy primary-branch scope and require branch-aware API/data-scope work first. Organization Auditor and Finance Viewer aggregate endpoints remain aggregate-only; keep Super Admin checks in `private.platform_admins`, never infer platform privilege from organization roles.
+Visitors does not use the generic branch selector because its Branch Admin/assigned-worker scopes are narrower than general branch membership. Church Dashboard and central Admin Console are not opted in yet; their APIs/data paths still need branch-aware authorization before a selector can be exposed. Organization Auditor/Finance Viewer endpoints remain aggregate-only, and organization roles never imply platform Super Admin privilege.
 
-**Still open.** Complete branch-aware API and UI adoption for Visitors, Church Dashboard and central Admin Console; perform browser acceptance for single-branch and multi-branch users, explicit membership, Owner-without-secondary-membership and revoked-branch behavior; and verify read/write isolation in every opted-in workspace before the Staging release.
-
+**Still open.** Complete branch-aware API/UI adoption for Church Dashboard and central Admin Console; perform browser acceptance for single-branch and multi-branch users, explicit membership, branch-role boundaries, assigned-worker isolation and stale/revoked selections; verify per-workspace read/write isolation before Staging release.
 ## M2.4 acceptance gates
 
 1. Submit a new church application: exactly one pending organization, primary branch and billing account are created; profile remains on the guarded legacy application path.
@@ -233,7 +232,7 @@ Visitors, Church Dashboard and central Admin Console are intentionally not opted
 
 - M2.3 through M2.4-D2 passed together in disposable PostgreSQL 17, with a checkpoint after each migration stage. Apply them only as one reviewed, ordered Staging release sequence; do not apply M2.3 alone.
 - M2.4-E/F feature slices passed their individual PostgreSQL/static workflows, but the full migration chain including E/F and real cross-branch Staging/browser acceptance remain required before enabling multi-branch operations.
-- Complete branch-aware Visitors, Church Dashboard and central Admin Console APIs/UI, then perform browser acceptance for single-branch and multi-branch users, role boundaries, stale/revoked selections and per-workspace row isolation. M2.4-G1 shared context and the four initial consumers are implemented and pass CI.
+- Complete branch-aware Church Dashboard and central Admin Console APIs/UI, then perform browser acceptance for single-branch and multi-branch users, role boundaries, assigned-worker scope, stale/revoked selections and per-workspace row isolation. M2.4-G1 shared context and M2.4-G2/G3 Visitor branch scope/reporting are implemented and pass CI.
 - Preserve the 146-entry Staging migration-source manifest and complete the migration replay preflight before any Staging migration application.
 - Keep Production untouched throughout the Staging/Preview acceptance cycle.
 

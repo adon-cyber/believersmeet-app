@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3 through M2.4-G1 candidate migrations are committed on `work/m2-organization-branch-foundation-20261229`; the full ordered candidate chain through G1 and its integrated membership/revocation assertions passed in disposable PostgreSQL 17 on 30 December 2026. All eight M2 CI workflows passed on commit `593a29ba386fbb6b2469c6f267e5971b03a9976a`. The shared active-branch selector is wired into Accounting, Attendance, Groups and Pastoral Care, with feature-specific server authorization retained. M2.4-G browser acceptance, remaining workspace adoption and complete Staging release preflight remain open. **No M2 migration has been applied to Staging or Production.**
+Status: M2.3 through M2.4-G3 candidate migrations are committed on `work/m2-organization-branch-foundation-20261229`. M2.3 through M2.4-G1 passed the combined disposable PostgreSQL 17 migration chain; M2.4-G2/G3 Visitor CRM, aggregate reports and export auditing passed the dedicated P1+G2+G3 PostgreSQL 17 runtime. All nine M2 feature/security workflows passed on commit `a560f56abe47373cb4e8b6ec7ecb0d48ee3aec86` on 30 December 2026. The shared branch selector serves Accounting, Attendance, Groups and Pastoral Care; Visitors uses dedicated Branch Admin and assigned-worker branch options. Church Dashboard, central Admin Console, browser acceptance and Staging release preflight remain open. **No M2 migration has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -120,52 +120,58 @@ All eight M2 workflows passed on the same branch head. This includes the integra
 
 ### Completed: single-branch organization navigation compatibility
 
-The stacked P3.1/P3.2/P3.3/Reports candidate branches now suppress new organization workspaces for organizations with fewer than two approved branches:
+The stacked P3.1/P3.2/P3.3/Reports candidate branches suppress new organization workspaces for organizations with fewer than two approved branches. Governance/Governance History, Collaboration and Network Intelligence options all require at least two approved branches. Existing single-branch dashboards and church navigation remain intact; no membership or primary-branch pointer is changed.
 
-- P3.1 Governance and Governance History options require at least two approved branches.
-- P3.2 Collaboration options require at least two approved branches.
-- P3.3 Network Intelligence options require at least two approved branches. The underlying aggregate RPC retains its role and privacy checks.
-
-These changes preserve the existing single-branch church dashboard and legacy church navigation. They do not modify the legacy primary-branch pointer or grant branch membership.
-
-### Completed: M2.4-G1 server-authorized branch context and first workspace consumers
+### Completed: M2.4-G1 shared active-branch context
 
 Candidate migration: `20261230080000_m2_active_branch_context_options.sql`.
 
-The new `public.list_my_active_branch_context_options()` RPC returns only the caller's explicit, active, approved, entitled branch memberships and their own branch role codes. It is SECURITY DEFINER with an empty search path and authenticated-only execution. It does not create membership, change the legacy primary-branch pointer, or authorize feature data access.
+`public.list_my_active_branch_context_options()` returns only the caller's explicit, active, approved and entitled branch memberships and their own branch role codes. It never creates membership, modifies `profiles.church_id`, or grants feature access. The shared shell revalidates each selection, rejects stale/revoked choices and fails closed if the RPC exists but returns no eligible branch.
 
-The shared shell in `js/workspace-nav.js` and `css/workspace-nav.css` provides a top-bar branch selector to opted-in workspaces. It re-fetches options before accepting a change, rejects stale/revoked choices and reloads the page so the consumer repeats its own authorization checks. The chosen branch ID is a user-interface preference, not a credential.
+The generic selector is consumed by Accounting, Attendance, Groups and Pastoral Care Setup. Each feature uses the selected branch as a requested scope and repeats its own server-side permission checks. Events retains its stricter feature-specific `list_my_event_management_branches()` selector.
 
-The selector is currently enabled for:
-- Accounting — each financial permission is checked against the selected branch before accounting data is shown.
-- Attendance — management/roster operations use the selected branch through branch-aware RPCs; member history remains caller-scoped.
-- Groups — branch-specific listing and management use the selected branch and server permission checks.
-- Pastoral Care Setup — the selected branch must pass `can_manage_pastoral_care_configuration(p_church_id)`; policy, route and Pastor-roster RPCs are called with the same branch ID. A legacy fallback is allowed only for the original primary church when branch-scoped services are unavailable.
+### Completed: M2.4-G2 Visitor CRM branch privacy
 
-Fail-closed behavior: once the new context RPC is available, an empty option list does not fall back to `profiles.church_id`. Legacy fallback is reserved for older installations where the RPC itself is unavailable. No user membership is created, no role is copied, and the profile's primary church pointer is not updated.
+Candidate migration: `20261230130000_m2_visitor_branch_scope.sql`.
 
-Events retains its own feature-specific `list_my_event_management_branches()` selector because event-management eligibility is narrower than general branch membership. Visitors, Church Dashboard and the central Admin Console are not opted into the generic selector: their existing APIs/data paths still derive church scope from the legacy profile pointer or caller context and need their own branch-aware authorization changes first.
+- Visitor CRM administration requires an active `branch_admin` role on the exact branch plus account and subscription eligibility. An organization-wide Owner/Administrator role is not sufficient.
+- `public.get_my_visitor_admin_branch_options()` returns only branches where the caller has Visitor Branch Admin authority. The Visitors page has a dedicated Branch Admin-only selector; it does not use the broader generic branch selector.
+- Branch-aware overloads cover visitor intake settings, consent configuration, follow-up worker/member directories, register listing and visitor creation. Visitor assignment/link operations validate explicit branch membership of the worker/member target.
+- Assigned workers remain limited to their own active visitor assignments and must retain active membership in that visitor's branch. Revoked membership removes access; workers do not gain the full visitor register.
+- Consent withdrawal and retention anonymization continue to suppress access. Visitor contact data remains private; no raw PII is returned by branch options.
+
+### Completed: M2.4-G3 Visitor reporting and export audit
+
+Candidate migration: `20261230140000_m2_visitor_branch_reporting.sql`.
+
+- Branch Admin aggregate reporting accepts an explicit branch ID and rechecks Visitor Branch Admin authorization for that branch.
+- Assigned-worker aggregate reporting accepts an explicit branch ID and is limited to the caller's own assigned workload on a branch where they remain an active member.
+- Worker branch options come only from that user's active, consent-valid Visitor assignments plus explicit active branch membership. They do not expose other workers or visitor identities.
+- CSV export auditing records the explicit branch ID and report type. Export does not store visitor names, email addresses, phone numbers or notes.
+- Attendance aggregate reporting now follows the shared active branch rather than always using the legacy `profiles.church_id`.
+
+Legacy primary-branch wrappers remain for older installations where the branch-aware RPCs are unavailable. Once the branch-aware RPCs are deployed, an empty authorized branch list does not fall back to `profiles.church_id`.
 
 ### Verified candidate CI
 
-All eight M2 workflows passed on the same M2 branch head `593a29ba386fbb6b2469c6f267e5971b03a9976a` on 30 December 2026:
-- [Integrated M2.3 through M2.4-G1 PostgreSQL 17 migration chain](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814176).
-- [Groups and Attendance two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814087).
-- [Events and Volunteers two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814208).
-- [Finance and Pastoral Care two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814118).
-- [Branch-selected Event and draft lifecycle](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807813991).
-- [Pastoral Care branch-scope security contract](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814020).
-- [Finance branch-scope security contract](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814124).
-- [Explicit branch-access preservation](https://github.com/adon-cyber/believersmeet-app/actions/runs/52807814009).
+All nine M2 feature/security workflows passed on the same branch head `a560f56abe47373cb4e8b6ec7ecb0d48ee3aec86` on 30 December 2026:
+- [Integrated M2.3 through M2.4-G1 PostgreSQL 17 migration chain](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538218).
+- [Visitor CRM, assigned-worker privacy, aggregate reports and export-audit PostgreSQL 17 runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538097).
+- [Groups and Attendance two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538106).
+- [Events and Volunteers two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538113).
+- [Finance and Pastoral Care two-branch runtime](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538116).
+- [Branch-selected Event creation and drafts](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538201).
+- [Pastoral Care branch-scope security contract](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538176).
+- [Finance branch-scope security contract](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538080).
+- [Explicit branch-access preservation](https://github.com/adon-cyber/believersmeet-app/actions/runs/52814538178).
 
 ### Remaining M2.4-G and release gates
 
-- Complete the Visitors, Church Dashboard and central Admin Console branch-aware API/data-scope migrations before showing them the generic selector.
-- Keep Events on its feature-specific event-manager branch picker unless its event-role options are safely unified with the shared context contract.
-- Perform browser acceptance for a single-branch church, a user with two explicit branch memberships, an Organization Owner without secondary-branch membership, a revoked branch selection, and the four opted-in workspaces.
+- Complete branch-aware API/data-scope work for the Church Dashboard and central Admin Console before exposing branch switching on those pages.
+- Keep Events on its feature-specific event-manager branch picker unless event-role options are safely unified with the shared contract.
+- Perform browser acceptance across single-branch and multi-branch accounts, Owner-without-secondary-membership, Branch Admin versus ordinary member, assigned worker versus unassigned worker, and branch-membership revocation. Verify row isolation in Accounting, Attendance, Groups, Pastoral Care and Visitors.
 - Complete the 146-entry Staging migration-source replay preflight and ordered migration review before any Staging application.
 - Keep Production untouched. No M2 migration or UI deployment has been applied to Staging or Production.
-
 ## M2.4 candidate status — December 29, 2026
 
 - M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
