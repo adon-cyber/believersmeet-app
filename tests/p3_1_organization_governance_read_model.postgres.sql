@@ -79,7 +79,7 @@ CREATE TABLE public.church_organization_branches (
 );
 
 CREATE TABLE public.organization_memberships (
-    id uuid PRIMARY KEY,
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL,
     user_id uuid NOT NULL,
     membership_status text NOT NULL,
@@ -94,7 +94,7 @@ CREATE TABLE public.organization_memberships (
 );
 
 CREATE TABLE public.branch_memberships (
-    id uuid PRIMARY KEY,
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL,
     church_id uuid NOT NULL,
     user_id uuid NOT NULL,
