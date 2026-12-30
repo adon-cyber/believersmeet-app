@@ -41,7 +41,11 @@ test('Church Admin workspace uses scoped visitor RPCs and never queries private 
         'withdraw_church_visitor_consent',
         'link_church_visitor_to_member'
     ]) assert.ok(client.includes("rpc('" + rpc + "'"), 'missing RPC: ' + rpc);
-    assert.ok(client.includes("profile?.role === 'church_admin'"));
+    assert.ok(client.includes("get_my_visitor_admin_branch_options"));
+    assert.ok(client.includes("const admin = () => canManageVisitorBranch;"));
+    assert.ok(client.includes("Branch Admin · visitor register"));
+    assert.ok(client.includes("legacyVisitorPrimaryMode = true"));
+    assert.ok(client.includes("profile.role === 'church_admin' && profile.church_id"));
     assert.ok(client.includes('p_consent_confirmed: true'));
     assert.ok(client.includes("p_capture_source: 'staff_assisted'"));
     assert.ok(client.includes('data-link-visitor'));

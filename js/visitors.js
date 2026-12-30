@@ -190,10 +190,29 @@
             const permitted = Array.isArray(latest) ? latest.find(option => option.branch_id === select.value) : null;
             if (!permitted) {
                 visitorAdminBranchOptions = Array.isArray(latest) ? latest : [];
+                if (!visitorAdminBranchOptions.length) {
+                    // Fail closed when all Visitor Branch Admin assignments are
+                    // removed. Do not keep displaying previously loaded PII.
+                    canManageVisitorBranch = false;
+                    legacyVisitorPrimaryMode = false;
+                    churchId = null;
+                    host?.classList.add('hidden');
+                    el('visitor-admin-workspace')?.classList.add('hidden');
+                    el('visitor-worker-workspace')?.classList.remove('hidden');
+                    el('visitor-worker-workspace')?.addEventListener('submit', workerSubmit);
+                    el('visitor-worker-workspace')?.addEventListener('click', workerClick);
+                    await loadAssigned();
+                    feedback('Your Visitor Branch Admin access has been removed. Only your current assigned follow-ups remain available.', 'error');
+                    return;
+                }
+
                 churchId = visitorAdminBranchOptions.find(option => option.is_primary)?.branch_id ||
-                    visitorAdminBranchOptions[0]?.branch_id || null;
-                select.value = churchId || '';
-                throw new Error('You no longer have Visitor Branch Admin access to that branch. The available branches have been refreshed.');
+                    visitorAdminBranchOptions[0].branch_id;
+                select.value = churchId;
+                try { localStorage.setItem('bmActiveVisitorBranch:v1:' + visitorUserId, churchId); } catch (_) {}
+                await loadAdmin();
+                feedback('That branch is no longer available to your Visitor Admin role. The workspace has switched to a branch you can still administer.', 'error');
+                return;
             }
 
             visitorAdminBranchOptions = latest;

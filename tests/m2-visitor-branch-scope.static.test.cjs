@@ -94,8 +94,9 @@ test('runtime fixture exercises secondary-branch CRM, unrelated admins, worker a
     'revoked branch member retained access to an assigned visitor'
   ]) assert.ok(runtime.includes(marker), 'missing Visitor runtime scenario: ' + marker);
 
-  assert.match(runtime, /SET church_id|UPDATE public\.profiles/);
+  assert.match(runtime, /SELECT church_id FROM public\.profiles/);
   assert.match(runtime, /profiles\.church_id/);
+  assert.doesNotMatch(runtime, /UPDATE public\.profiles/i);
 });
 
 test('Visitor migration never grants direct access to private PII tables or browser execution to helpers', () => {
