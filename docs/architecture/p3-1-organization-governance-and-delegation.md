@@ -14,7 +14,21 @@ Implemented in this candidate:
 
 Validation: P3.1 Organization Governance PostgreSQL 17 workflow passed on the candidate commit `3ee8140840dd6b2c1e85810b2f0ed8acf681d8cf`. This is isolated disposable test data only; it is not a Staging database test.
 
-Not included in P3.1-A: membership invitations, role grant/revoke/suspend/reactivate, Owner transfer, billing-contact updates, audit-history UI, and any branch-level write controls. Those remain P3.1-B and later work.
+## P3.1-B implementation status — secure organization role lifecycle
+
+The following candidate functions are now implemented in `20261230100000_p31_organization_role_lifecycle.sql`:
+
+- `public.manage_my_organization_role_assignment(uuid, uuid, text, text, text)` supports grant, suspend, reactivate and revoke for Administrator, Auditor and Finance Viewer roles.
+- `public.transfer_my_organization_ownership(uuid, uuid, text)` performs Owner handover as one transaction. The incoming eligible Owner is activated before the outgoing Owner is revoked; the transaction checks that at least one eligible active Owner remains.
+- All changes derive the actor from `auth.uid()`, lock the organization row, check current account status and membership eligibility, reject self-targeting, reject unapproved role transitions, and require a reason.
+- Only an Owner can grant or change an Administrator assignment. An Administrator can manage the lower-privilege Auditor and Finance Viewer assignments only. Branch and financial roles remain outside these RPCs.
+- Every successful mutation writes a metadata-only row to `private.organization_audit_log` in the same transaction. Idempotent repeated grants do not write duplicate audit entries. Failed actions do not create success audit rows.
+- Owner assignments are intentionally excluded from the generic role lifecycle. Multiple active Owners remain supported; the migration does not add an exactly-one-Owner constraint.
+
+Validation: the latest P3.1 PostgreSQL 17 workflow passed on commit `c9172e8b23f71badad0b3c1aa772316566c71062`. Its disposable fixture now exercises role grant, duplicate-grant idempotency, suspend/reactivate/revoke, Owner/Admin authority differences, self-escalation denial, cross-organization target denial, blocked-target Owner handover denial, atomic ownership transfer, organization selector visibility after transfer, final assignment state, and audit-row counts. Static contracts and PostgreSQL 17 runtime tests both passed.
+
+Still not included in P3.1-A/B: member invitation/onboarding workflow, branch-role delegation UI/actions, billing-contact transfer, audit-history UI, and organization Owner recovery after every Owner becomes ineligible. Those require separate acceptance contracts and implementation slices.
+
 
 Release dependency remains unchanged: M2.3/M2.4 must first pass their full release gates, and the exact Staging-applied migration-source manifest must be reconciled before any migration replay/application. Do not apply the P3.1-A migration to Staging by itself.
 
