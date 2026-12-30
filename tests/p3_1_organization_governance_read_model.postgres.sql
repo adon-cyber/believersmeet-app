@@ -274,6 +274,19 @@ BEGIN
 END;
 $test$;
 
+-- Seed a non-governance audit event to prove the P3.1-E RPC filters its feed.
+INSERT INTO private.organization_audit_log (
+    organization_id, branch_church_id, actor_user_id, target_user_id, action, details
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    NULL,
+    '00000000-0000-0000-0000-000000000001',
+    NULL,
+    'donation_refund_approved',
+    jsonb_build_object('reason', 'Sensitive payment operation reason must not appear in governance history')
+);
+
 SET ROLE authenticated;
 
 -- Owner can read the selected organization, its branches and memberships.
