@@ -838,6 +838,14 @@ BEGIN
         SELECT organization.id AS organization_id, organization.name
           FROM public.church_organizations AS organization
          WHERE organization.status = 'active'
+           -- A collaboration workspace requires at least two approved
+           -- branches. A single-branch church keeps its existing experience.
+           AND (
+               SELECT pg_catalog.count(*)
+               FROM public.church_organization_branches AS approved_branch
+               WHERE approved_branch.organization_id = organization.id
+                 AND approved_branch.branch_status = 'approved'
+           ) >= 2
            AND EXISTS (
                 SELECT 1
                   FROM public.church_organization_branches AS branch
