@@ -308,10 +308,10 @@
                     });
                     if (error) throw error;
                     el('gov-role-dialog').close();
+                    await loadDirectory(state.selectedOrganizationId);
                     showFeedback(data?.status === 'already_assigned'
                         ? 'That organization role is already active.'
                         : 'The organization role has been updated.');
-                    await loadDirectory(state.selectedOrganizationId);
                 } catch (error) {
                     console.error('[organization-governance] role update failed:', error);
                     el('gov-role-error').textContent = 'We could not update that organization role. Check your access, the target account and the reason, then try again.';
