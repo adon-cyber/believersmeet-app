@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   static-contracts:
-    name: M2.3-D2 integrated fixture contract
+    name: M2.3-G1 integrated fixture contract
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,7 +27,7 @@ jobs:
         run: node --test tests/m2-organization-core-postgres17.static.test.cjs
 
   postgres17-runtime:
-    name: M2.3 through M2.4-D2 migration chain
+    name: M2.3 through M2.4-G1 migration chain
     runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: static-contracts
@@ -47,7 +47,7 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      - name: Apply the real M2.3-D2 candidate migrations and run integrated assertions
+      - name: Apply the real M2.3-G1 candidate migrations and run integrated assertions
         env:
           PGPASSWORD: postgres
         run: |
