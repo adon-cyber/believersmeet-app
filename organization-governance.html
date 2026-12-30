@@ -760,7 +760,7 @@
                 inviteUrl.searchParams.set('invite', data.invitation_token);
                 el('gov-invite-link').value = inviteUrl.toString();
                 el('gov-invite-created').classList.remove('hidden');
-                submit.textContent = 'Create another invitation';
+                submit.textContent = 'Invitation created';
                 showFeedback('The invitation link has been created. Copy it and share it with the invited person.');
                 await loadInvitations();
             } catch (error) {
