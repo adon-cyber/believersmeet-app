@@ -104,7 +104,7 @@ BEGIN
        OR to_regprocedure('public.manage_my_organization_role_assignment(uuid,uuid,text,text,text)') IS NULL
        OR to_regprocedure('public.manage_my_branch_role_assignment(uuid,uuid,uuid,text,text,text)') IS NULL
        OR to_regprocedure('public.list_my_organization_audit_options()') IS NULL
-       OR to_regprocedure('public.create_my_organization_member_invitation(uuid,uuid,text,text)') IS NULL
+       OR to_regprocedure('public.create_my_organization_member_invitation(uuid,text,uuid,integer)') IS NULL
        OR to_regprocedure('public.list_my_branch_collaboration_options()') IS NULL
        OR to_regprocedure('public.list_my_organization_intelligence_options()') IS NULL
        OR to_regprocedure('public.get_my_organization_activity_intelligence(uuid,integer)') IS NULL THEN
