@@ -59,6 +59,7 @@
         const canAccessPastoralCare = profile?.__bmCanAccessPastoralCare === true;
         const canManagePastoralCare = profile?.__bmCanManagePastoralCare === true;
         const canManageOrganizationGovernance = profile?.__bmCanManageOrganizationGovernance === true;
+        const canAccessOrganizationGovernanceAudit = profile?.__bmCanAccessOrganizationGovernanceAudit === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -628,6 +629,7 @@
             profile.__bmCanAccessPastoralCare = canAccessPastoralCare;
             profile.__bmCanManagePastoralCare = canManagePastoralCare;
             profile.__bmCanManageOrganizationGovernance = canManageOrganizationGovernance;
+            profile.__bmCanAccessOrganizationGovernanceAudit = canAccessOrganizationGovernanceAudit;
         }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
