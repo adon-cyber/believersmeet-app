@@ -4,6 +4,10 @@
     let sb = null;
     let profile = null;
     let churchId = null;
+    let visitorAdminBranchOptions = [];
+    let canManageVisitorBranch = false;
+    let legacyVisitorPrimaryMode = false;
+    let visitorUserId = null;
     let intakeSettings = null;
     let workers = [];
     let linkableMembers = [];
@@ -15,7 +19,7 @@
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[c]);
-    const admin = () => profile?.role === 'church_admin';
+    const admin = () => canManageVisitorBranch;
 
     function feedback(message, type = 'info') {
         const box = el('visitor-page-feedback');
@@ -80,18 +84,55 @@
         }
 
         profile = data;
-        churchId = data.church_id || null;
-        el('visitor-access-badge').textContent = admin()
-            ? 'Church Admin · visitor register' : 'Assigned follow-up only';
+        visitorUserId = user.id;
 
-        if (!churchId) {
-            el('visitor-no-church').classList.remove('hidden');
-            return;
-        }
         if (['super_admin', 'super-admin'].includes(String(profile.role || '').toLowerCase())) {
             el('visitor-restricted-workspace').classList.remove('hidden');
             return;
         }
+
+        const branchOptionsResult = await sb.rpc('get_my_visitor_admin_branch_options');
+        if (!branchOptionsResult.error) {
+            visitorAdminBranchOptions = Array.isArray(branchOptionsResult.data)
+                ? branchOptionsResult.data.filter(option =>
+                    option && typeof option.branch_id === 'string' &&
+                    typeof option.branch_name === 'string' &&
+                    typeof option.organization_name === 'string')
+                : [];
+            if (visitorAdminBranchOptions.length) {
+                const storageKey = 'bmActiveVisitorBranch:v1:' + visitorUserId;
+                let preferredBranchId = null;
+                try { preferredBranchId = localStorage.getItem(storageKey); } catch (_) {}
+                const selected = visitorAdminBranchOptions.find(option => option.branch_id === preferredBranchId) ||
+                    visitorAdminBranchOptions.find(option => option.is_primary === true) ||
+                    visitorAdminBranchOptions[0];
+                churchId = selected.branch_id;
+                canManageVisitorBranch = true;
+                try { localStorage.setItem(storageKey, churchId); } catch (_) {}
+                renderVisitorBranchOptions();
+            }
+        } else {
+            const unavailable = ['42883', 'PGRST202'].includes(String(branchOptionsResult.error.code || '')) ||
+                /get_my_visitor_admin_branch_options.*(not found|does not exist)|could not find the function/i.test(
+                    String(branchOptionsResult.error.message || '')
+                );
+            if (!unavailable) {
+                el('visitor-restricted-workspace').classList.remove('hidden');
+                feedback('Visitor branch permissions could not be verified. Please refresh or contact your administrator.', 'error');
+                return;
+            }
+
+            // Legacy single-branch installations may keep their previous Church
+            // Admin route until M2.4-G2 is deployed. No secondary branch fallback.
+            if (profile.role === 'church_admin' && profile.church_id) {
+                churchId = profile.church_id;
+                canManageVisitorBranch = true;
+                legacyVisitorPrimaryMode = true;
+            }
+        }
+
+        el('visitor-access-badge').textContent = admin()
+            ? 'Branch Admin · visitor register' : 'Assigned follow-up only';
 
         if (admin()) {
             el('visitor-admin-workspace').classList.remove('hidden');
@@ -105,7 +146,72 @@
         }
     }
 
+    function renderVisitorBranchOptions() {
+        const host = el('visitor-branch-context');
+        const select = el('visitor-branch-select');
+        if (!host || !select) return;
+        if (visitorAdminBranchOptions.length <= 1) return;
+
+        const grouped = new Map();
+        visitorAdminBranchOptions.forEach(option => {
+            if (!grouped.has(option.organization_id)) {
+                grouped.set(option.organization_id, {
+                    name: option.organization_name,
+                    branches: []
+                });
+            }
+            grouped.get(option.organization_id).branches.push(option);
+        });
+
+        select.replaceChildren();
+        grouped.forEach(group => {
+            const optgroup = document.createElement('optgroup');
+            optgroup.label = group.name;
+            group.branches.forEach(branch => {
+                const item = document.createElement('option');
+                item.value = branch.branch_id;
+                item.textContent = branch.branch_name;
+                optgroup.appendChild(item);
+            });
+            select.appendChild(optgroup);
+        });
+        select.value = churchId;
+        host.classList.remove('hidden');
+    }
+
+    async function visitorBranchChanged(event) {
+        const select = event.currentTarget;
+        const previous = churchId;
+        select.disabled = true;
+        const host = el('visitor-branch-context');
+        host?.setAttribute('aria-busy', 'true');
+        try {
+            const latest = await rpc('get_my_visitor_admin_branch_options');
+            const permitted = Array.isArray(latest) ? latest.find(option => option.branch_id === select.value) : null;
+            if (!permitted) {
+                visitorAdminBranchOptions = Array.isArray(latest) ? latest : [];
+                churchId = visitorAdminBranchOptions.find(option => option.is_primary)?.branch_id ||
+                    visitorAdminBranchOptions[0]?.branch_id || null;
+                select.value = churchId || '';
+                throw new Error('You no longer have Visitor Branch Admin access to that branch. The available branches have been refreshed.');
+            }
+
+            visitorAdminBranchOptions = latest;
+            churchId = permitted.branch_id;
+            try { localStorage.setItem('bmActiveVisitorBranch:v1:' + visitorUserId, churchId); } catch (_) {}
+            await loadAdmin();
+        } catch (error) {
+            if (!churchId) churchId = previous;
+            select.value = churchId || previous || '';
+            feedback(error?.message || 'Could not switch the visitor branch.', 'error');
+        } finally {
+            select.disabled = false;
+            host?.removeAttribute('aria-busy');
+        }
+    }
+
     function wireAdmin() {
+        el('visitor-branch-select')?.addEventListener('change', visitorBranchChanged);
         el('visitor-settings-form').addEventListener('submit', saveSettings);
         el('visitor-staff-form').addEventListener('submit', createVisitor);
         el('visitor-register-refresh').addEventListener('click', loadAdmin);
@@ -117,11 +223,20 @@
 
     async function loadAdmin() {
         feedback('Refreshing the church visitor workspace…');
+        const visitorArgs = legacyVisitorPrimaryMode ? {} : { p_church_id: churchId };
         const results = await Promise.allSettled([
-            rpc('get_church_visitor_intake_settings'),
-            rpc('get_church_visitor_followup_workers'),
-            rpc('get_church_visitor_linkable_members'),
-            rpc('get_church_visitors', { p_limit: 100, p_offset: 0 }),
+            legacyVisitorPrimaryMode
+                ? rpc('get_church_visitor_intake_settings')
+                : rpc('get_church_visitor_intake_settings', visitorArgs),
+            legacyVisitorPrimaryMode
+                ? rpc('get_church_visitor_followup_workers')
+                : rpc('get_church_visitor_followup_workers', visitorArgs),
+            legacyVisitorPrimaryMode
+                ? rpc('get_church_visitor_linkable_members')
+                : rpc('get_church_visitor_linkable_members', visitorArgs),
+            rpc('get_church_visitors', legacyVisitorPrimaryMode
+                ? { p_limit: 100, p_offset: 0 }
+                : { p_church_id: churchId, p_limit: 100, p_offset: 0 }),
             loadServices()
         ]);
 
@@ -215,6 +330,7 @@
             }
             const enabled = el('visitor-intake-enabled').checked;
             await rpc('configure_church_visitor_intake', {
+                ...(legacyVisitorPrimaryMode ? {} : { p_church_id: churchId }),
                 p_intake_enabled: enabled,
                 p_consent_version: version,
                 p_consent_text: text,
@@ -242,6 +358,7 @@
             if (preference === 'phone' && !phone) throw new Error('Enter a phone number or select email.');
             if (preference === 'email' && !email) throw new Error('Enter an email address or select phone.');
             await rpc('create_church_visitor', {
+                ...(legacyVisitorPrimaryMode ? {} : { p_church_id: churchId }),
                 p_display_name: name,
                 p_email: email || null,
                 p_phone: phone || null,

@@ -11,7 +11,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261230-active-branch-context-v1">
     <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -73,6 +73,11 @@
         </section>
 
         <section id="visitor-admin-workspace" class="hidden space-y-6">
+            <div id="visitor-branch-context" class="hidden flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3" aria-label="Visitor administration branch">
+                <label for="visitor-branch-select" class="text-xs font-extrabold uppercase tracking-wider text-blue-900">Visitor branch</label>
+                <select id="visitor-branch-select" class="bm-visitor-input max-w-sm flex-1" aria-label="Select visitor administration branch"></select>
+                <span class="text-[11px] text-blue-800">Only branches where you are an active Branch Admin are listed.</span>
+            </div>
             <div class="grid gap-3 sm:grid-cols-3">
                 <div class="bm-visitor-stat"><span class="text-xs font-semibold text-slate-500">Consent-based visitors</span><strong id="visitor-stat-total">0</strong></div>
                 <div class="bm-visitor-stat"><span class="text-xs font-semibold text-slate-500">Follow-ups due</span><strong id="visitor-stat-due">0</strong></div>
@@ -245,7 +250,7 @@
         </div>
     </main>
 
-    <script src="js/visitors.js?v=20261218-worker-verification-v1"></script>
+    <script src="js/visitors.js?v=20261230-branch-admin-v1"></script>
     <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
 </body>
 </html>
