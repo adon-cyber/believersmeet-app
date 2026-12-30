@@ -397,15 +397,6 @@ BEGIN
         1
     );
 
-    IF NOT EXISTS (
-        SELECT 1 FROM private.church_report_export_audit_log AS audit
-        WHERE audit.church_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-          AND audit.actor_profile_id = '11111111-1111-4111-8111-111111111111'
-          AND audit.report_type = 'visitor_followup'
-    ) THEN
-        RAISE EXCEPTION 'M2.4-G2 reports failed: aggregate visitor export audit did not record the explicitly selected branch.';
-    END IF;
-
     PERFORM pg_catalog.set_config('request.jwt.claim.sub',
         '22222222-2222-4222-8222-222222222222', false);
 
@@ -434,6 +425,23 @@ BEGIN
         1
     );
 
+END;
+$visitor_branch_report_access$;
+
+-- Inspect the private audit table only as the database owner. The RPC calls
+-- above were made while SET ROLE authenticated and do not grant table access.
+RESET ROLE;
+DO $visitor_report_audit_verified$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM private.church_report_export_audit_log AS audit
+        WHERE audit.church_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+          AND audit.actor_profile_id = '11111111-1111-4111-8111-111111111111'
+          AND audit.report_type = 'visitor_followup'
+    ) THEN
+        RAISE EXCEPTION 'M2.4-G2 reports failed: aggregate visitor export audit did not record the explicitly selected branch.';
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM private.church_report_export_audit_log AS audit
         WHERE audit.church_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
@@ -443,7 +451,7 @@ BEGIN
         RAISE EXCEPTION 'M2.4-G2 reports failed: worker export audit did not record the assigned branch.';
     END IF;
 END;
-$visitor_branch_report_access$;
+$visitor_report_audit_verified$;
 
 -- Membership revocation immediately removes assigned-worker access. The
 -- visitor record and assignment remain private and auditable; no profile
