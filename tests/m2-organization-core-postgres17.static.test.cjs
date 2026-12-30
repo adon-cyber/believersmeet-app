@@ -49,6 +49,19 @@ test('read-only acceptance checkpoints execute immediately after their prerequis
   }
 });
 
+test('fixture seeds protected legacy billing function ACLs before CREATE OR REPLACE migrations', () => {
+  for (const marker of [
+    'CREATE OR REPLACE FUNCTION private.church_has_subscription_entitlement(',
+    'CREATE OR REPLACE FUNCTION public.get_billable_member_count(',
+    'CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()',
+    'REVOKE ALL ON FUNCTION private.church_has_subscription_entitlement(uuid, timestamptz)',
+    'REVOKE ALL ON FUNCTION public.get_billable_member_count(uuid)',
+    'REVOKE ALL ON FUNCTION public.issue_due_church_subscription_invoices()',
+  ]) {
+    assert.ok(runtime.includes(marker), 'missing Staging ACL fixture: ' + marker);
+  }
+});
+
 test('fixture covers cross-branch deduplication, entitlement, immutable billing anchor and Owner-only billing contact', () => {
   for (const marker of [
     'get_billable_member_count',
