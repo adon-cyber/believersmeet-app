@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Governance History | BelieversMeet</title>
+    <meta name="description" content="Review authorized organization governance activity in BelieversMeet.">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body { background:#f5f7fb; }
+        .audit-card { border:1px solid #e2e8f0; border-radius:1rem; background:#fff; box-shadow:0 8px 28px rgba(15,23,42,.04); }
+        .audit-label { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+        .audit-badge { display:inline-flex; align-items:center; border-radius:999px; padding:.28rem .62rem; font-size:.72rem; font-weight:750; background:#eff6ff; color:#1d4ed8; }
+        .audit-reason { border-left:3px solid #cbd5e1; background:#f8fafc; border-radius:0 .6rem .6rem 0; padding:.75rem .9rem; color:#475569; font-size:.84rem; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+        .audit-select { width:100%; min-height:3rem; border:1px solid #cbd5e1; border-radius:.8rem; background:#fff; padding:.7rem .9rem; color:#0f172a; }
+        .audit-load { border:1px solid #1d4ed8; background:#1d4ed8; color:#fff; border-radius:.8rem; padding:.7rem 1.05rem; font-size:.85rem; font-weight:800; }
+        .audit-load:disabled { opacity:.55; cursor:not-allowed; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261230-p31-governance-audit"></script>
+
+    <main class="mx-auto max-w-5xl px-4 py-7 sm:px-6 lg:px-8">
+        <header class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Organization oversight</p>
+                <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Governance History</h1>
+                <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">A secure record of organization and branch role changes, responsibility handovers and the administrative decisions that were recorded.</p>
+            </div>
+            <a id="audit-back-link" href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Dashboard
+            </a>
+        </header>
+
+        <section id="audit-loading" class="audit-card mb-5 p-5" aria-live="polite">
+            <div class="flex items-center gap-3 text-sm font-semibold text-slate-600">
+                <i class="fa-solid fa-circle-notch fa-spin text-blue-700" aria-hidden="true"></i>
+                Loading your governance history access…
+            </div>
+        </section>
+
+        <section id="audit-error" class="mb-5 hidden rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="alert">
+            <h2 class="font-extrabold">Governance history is not available</h2>
+            <p id="audit-error-message" class="mt-1 leading-6">We could not confirm your access to this history.</p>
+        </section>
+
+        <section id="audit-workspace" class="hidden">
+            <div class="audit-card mb-5 grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(220px,.8fr)] sm:items-end">
+                <div>
+                    <label class="audit-label" for="audit-organization-select">Organization</label>
+                    <select id="audit-organization-select" class="audit-select mt-2"></select>
+                </div>
+                <div class="rounded-xl bg-blue-50 px-4 py-3">
+                    <div class="flex items-center gap-2 text-sm font-extrabold text-blue-950">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Permission-aware history
+                    </div>
+                    <p id="audit-access-note" class="mt-1 text-xs leading-5 text-blue-900">Your available history is filtered by your current organization role.</p>
+                </div>
+            </div>
+
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="audit-label">Recorded activity</p>
+                    <p id="audit-result-count" class="mt-1 text-sm font-semibold text-slate-600">No events loaded</p>
+                </div>
+                <span class="audit-badge"><i class="fa-solid fa-lock mr-2" aria-hidden="true"></i> Read only</span>
+            </div>
+
+            <div id="audit-events" class="space-y-3" aria-live="polite"></div>
+
+            <div id="audit-empty" class="audit-card hidden p-8 text-center">
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                    <i class="fa-solid fa-clipboard-list text-xl" aria-hidden="true"></i>
+                </div>
+                <h2 class="mt-4 font-extrabold text-slate-900">No governance activity found</h2>
+                <p class="mt-1 text-sm text-slate-500">Recorded organization and branch role changes will appear here.</p>
+            </div>
+
+            <div class="mt-6 flex justify-center">
+                <button id="audit-load-more" type="button" class="audit-load hidden">
+                    <i class="fa-solid fa-arrow-down mr-2" aria-hidden="true"></i> Load more activity
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const el = (id) => document.getElementById(id);
+        const state = {
+            client: null,
+            options: [],
+            selectedOrganizationId: null,
+            cursor: null,
+            hasMore: false,
+            canViewReasons: false,
+            items: [],
+            loading: false
+        };
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
+        function humanize(value) {
+            return String(value || '').replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+        }
+
+        function showError(message) {
+            el('audit-loading').classList.add('hidden');
+            el('audit-workspace').classList.add('hidden');
+            el('audit-error-message').textContent = message;
+            el('audit-error').classList.remove('hidden');
+        }
+
+        function formatTime(value) {
+            if (!value) return 'Time unavailable';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return 'Time unavailable';
+            return new Intl.DateTimeFormat('en-UG', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Africa/Kampala'
+            }).format(date) + ' EAT';
+        }
+
+        function eventIcon(action) {
+            const value = String(action || '');
+            if (value.includes('owner_transferred')) return 'fa-arrow-right-arrow-left';
+            if (value.includes('revoke')) return 'fa-user-minus';
+            if (value.includes('suspend')) return 'fa-user-lock';
+            if (value.includes('reactivate')) return 'fa-user-check';
+            if (value.includes('branch_role')) return 'fa-code-branch';
+            return 'fa-user-shield';
+        }
+
+        function eventTitle(item) {
+            const action = String(item.action || '');
+            if (action === 'organization_owner_transferred') return 'Organization ownership transferred';
+            const match = action.match(/^(organization|branch)_role_(grant|suspend|reactivate|revoke)$/);
+            if (!match) return 'Governance activity recorded';
+            const scope = match[1] === 'branch' ? 'Branch' : 'Organization';
+            return scope + ' ' + humanize(match[2]) + ' · ' + humanize(item.role_code || 'role');
+        }
+
+        function renderEvent(item) {
+            const branch = item.branch_name ? '<span class="audit-badge"><i class="fa-solid fa-code-branch mr-1" aria-hidden="true"></i>' + escapeHtml(item.branch_name) + '</span>' : '';
+            const role = item.role_code ? '<span class="audit-badge">' + escapeHtml(humanize(item.role_code)) + '</span>' : '';
+            const reason = state.canViewReasons && item.reason
+                ? '<div class="mt-3"><p class="audit-label mb-1">Recorded reason</p><div class="audit-reason">' + escapeHtml(item.reason) + '</div></div>'
+                : '';
+            return '<article class="audit-card p-4 sm:p-5">' +
+                '<div class="flex items-start gap-3">' +
+                '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fa-solid ' + eventIcon(item.action) + '" aria-hidden="true"></i></div>' +
+                '<div class="min-w-0 flex-1">' +
+                '<div class="flex flex-wrap items-start justify-between gap-2"><h2 class="font-extrabold text-slate-950">' + escapeHtml(eventTitle(item)) + '</h2><time class="shrink-0 text-xs font-semibold text-slate-500">' + escapeHtml(formatTime(item.occurred_at)) + '</time></div>' +
+                '<p class="mt-1 text-sm text-slate-600">Recorded by <span class="font-bold text-slate-800">' + escapeHtml(item.actor_name || 'Unavailable account') + '</span>' +
+                (item.target_name ? ' · For <span class="font-bold text-slate-800">' + escapeHtml(item.target_name) + '</span>' : '') + '</p>' +
+                '<div class="mt-3 flex flex-wrap gap-2">' + branch + role + '</div>' +
+                reason +
+                '</div></div></article>';
+        }
+
+        function renderItems() {
+            el('audit-events').innerHTML = state.items.map(renderEvent).join('');
+            el('audit-result-count').textContent = state.items.length + (state.items.length === 1 ? ' event loaded' : ' events loaded');
+            el('audit-empty').classList.toggle('hidden', state.items.length > 0);
+            el('audit-load-more').classList.toggle('hidden', !state.hasMore);
+        }
+
+        async function loadAuditPage(append = false) {
+            if (state.loading || !state.selectedOrganizationId) return;
+            state.loading = true;
+            const button = el('audit-load-more');
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-2" aria-hidden="true"></i> Loading…';
+            if (!append) {
+                state.items = [];
+                state.cursor = null;
+                state.hasMore = false;
+                renderItems();
+            }
+            try {
+                const { data, error } = await state.client.rpc('get_my_organization_governance_audit', {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_before: append ? state.cursor?.created_at ?? null : null,
+                    p_before_id: append ? state.cursor?.id ?? null : null,
+                    p_limit: 25
+                });
+                if (error) throw error;
+                const items = Array.isArray(data?.items) ? data.items : [];
+                state.items = append ? state.items.concat(items) : items;
+                state.cursor = data?.next_cursor || null;
+                state.hasMore = data?.has_more === true;
+                state.canViewReasons = data?.can_view_reasons === true;
+                el('audit-access-note').textContent = state.canViewReasons
+                    ? 'Owners and Administrators can review the recorded administrative reasons.'
+                    : 'Auditor access shows governance activity and role metadata. Recorded free-text reasons are not included.';
+                renderItems();
+            } catch (error) {
+                console.error('[governance-audit] history request failed:', error);
+                if (!append) el('audit-events').innerHTML = '';
+                showError('We could not load this organization history. Your access remains protected; refresh or contact your platform administrator.');
+            } finally {
+                state.loading = false;
+                button.disabled = false;
+                button.innerHTML = '<i class="fa-solid fa-arrow-down mr-2" aria-hidden="true"></i> Load more activity';
+            }
+        }
+
+        async function initialize() {
+            let attempts = 0;
+            while (!(window.sbClient || window.supabaseClient) && attempts < 30) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                attempts++;
+            }
+            state.client = window.sbClient || window.supabaseClient;
+            if (!state.client?.auth) {
+                showError('The secure connection could not be initialized. Please refresh and sign in again.');
+                return;
+            }
+            try {
+                const { data: authData, error: authError } = await state.client.auth.getUser();
+                if (authError || !authData?.user) {
+                    window.location.replace('login.html');
+                    return;
+                }
+                const { data, error } = await state.client.rpc('list_my_organization_audit_options');
+                if (error) throw error;
+                state.options = Array.isArray(data) ? data : [];
+                if (!state.options.length) {
+                    showError('Your account does not currently have an active Owner, Administrator or Auditor governance-history role.');
+                    return;
+                }
+                const select = el('audit-organization-select');
+                select.innerHTML = state.options.map((option) =>
+                    '<option value="' + escapeHtml(option.organization_id) + '">' +
+                    escapeHtml(option.organization_name || 'Organization') + ' · ' +
+                    escapeHtml((option.role_codes || []).map(humanize).join(', ')) + '</option>'
+                ).join('');
+                select.addEventListener('change', () => {
+                    state.selectedOrganizationId = select.value;
+                    void loadAuditPage(false);
+                });
+                el('audit-load-more').addEventListener('click', () => void loadAuditPage(true));
+                state.selectedOrganizationId = state.options[0].organization_id;
+                select.value = state.selectedOrganizationId;
+                el('audit-loading').classList.add('hidden');
+                el('audit-workspace').classList.remove('hidden');
+                await loadAuditPage(false);
+            } catch (error) {
+                console.error('[governance-audit] initialization failed:', error);
+                showError('Governance history could not be loaded. This feature requires the secure audit-history services to be enabled.');
+            }
+        }
+
+        void initialize();
+    })();
+    </script>
+</body>
+</html>
