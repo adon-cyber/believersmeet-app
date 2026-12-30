@@ -1,4 +1,4 @@
--- Private group-chat identities are deliberately separate from church-owned public identity.
+
 CREATE TABLE IF NOT EXISTS private.chat_identities (
     user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     display_name text NOT NULL,
@@ -11,12 +11,10 @@ ALTER TABLE private.chat_identities ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.chat_identities FROM PUBLIC, anon, authenticated, service_role;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-    'chat-identity-photos', 'chat-identity-photos', false, 2097152,
-    ARRAY['image/jpeg','image/png','image/webp']::text[]
-)
-ON CONFLICT (id) DO UPDATE
-SET public=false, file_size_limit=2097152, allowed_mime_types=EXCLUDED.allowed_mime_types;
+VALUES ('chat-identity-photos','chat-identity-photos',false,2097152,
+        ARRAY['image/jpeg','image/png','image/webp']::text[])
+ON CONFLICT (id) DO UPDATE SET public=false, file_size_limit=2097152,
+    allowed_mime_types=EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS chat_identity_photos_upload_owner ON storage.objects;
 CREATE POLICY chat_identity_photos_upload_owner ON storage.objects
@@ -24,9 +22,7 @@ FOR INSERT TO authenticated
 WITH CHECK (
     bucket_id='chat-identity-photos'
     AND (storage.foldername(storage.objects.name))[1]=(SELECT auth.uid())::text
-    AND storage.objects.name ~ (
-        '^'||(SELECT auth.uid())::text||'/chat-identity-[A-Za-z0-9-]+\\.(jpg|png|webp)$'
-    )
+    AND storage.objects.name ~ ('^'||(SELECT auth.uid())::text||'/chat-identity-[A-Za-z0-9-]+\.(jpg|png|webp)$')
     AND EXISTS (
         SELECT 1 FROM public.profiles p
         WHERE p.id=(SELECT auth.uid()) AND p.status='active'
@@ -39,8 +35,7 @@ CREATE POLICY chat_identity_photos_read_authorized_groups ON storage.objects
 FOR SELECT TO authenticated
 USING (
     bucket_id='chat-identity-photos'
-    AND (storage.foldername(storage.objects.name))[1] ~*
-        '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    AND (storage.foldername(storage.objects.name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     AND (
         (storage.foldername(storage.objects.name))[1]=(SELECT auth.uid())::text
         OR EXISTS (
@@ -101,7 +96,8 @@ REVOKE ALL ON FUNCTION public.get_my_chat_identity() FROM PUBLIC, anon, authenti
 GRANT EXECUTE ON FUNCTION public.get_my_chat_identity() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.update_my_chat_identity(
-    p_display_name text, p_avatar_path text DEFAULT NULL
+    p_display_name text,
+    p_avatar_path text DEFAULT NULL
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $function$
@@ -129,7 +125,7 @@ BEGIN
         RAISE EXCEPTION 'Church Admins must add a personal chat photo so group members can identify them.' USING ERRCODE='22023';
     END IF;
     IF v_avatar_path IS NOT NULL THEN
-        IF v_avatar_path !~ ('^'||v_actor_id::text||'/chat-identity-[A-Za-z0-9-]+\\.(jpg|png|webp)$') THEN
+        IF v_avatar_path !~ ('^'||v_actor_id::text||'/chat-identity-[A-Za-z0-9-]+\.(jpg|png|webp)$') THEN
             RAISE EXCEPTION 'The personal chat photo path is invalid.' USING ERRCODE='42501';
         END IF;
         IF NOT EXISTS (

@@ -1,4 +1,6 @@
--- Private voice-message storage. Audio is never exposed through a public bucket.
+
+-- Private voice-message storage. Audio access is derived from the same
+-- direct-message and approved-group membership rules as public.messages.
 INSERT INTO storage.buckets (
     id,
     name,
@@ -24,6 +26,13 @@ ON CONFLICT (id) DO UPDATE
 SET public = false,
     file_size_limit = 8388608,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS chat_voice_messages_upload_authorized
+    ON storage.objects;
+DROP POLICY IF EXISTS chat_voice_messages_read_authorized
+    ON storage.objects;
+DROP POLICY IF EXISTS chat_voice_messages_delete_owner
+    ON storage.objects;
 
 CREATE POLICY chat_voice_messages_upload_authorized
 ON storage.objects
