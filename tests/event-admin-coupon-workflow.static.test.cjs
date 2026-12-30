@@ -129,7 +129,7 @@ test('shared admission pass builder uses church branding and a real admission re
   assert.match(builder, /OFFICIAL CHURCH EVENT/);
   assert.match(builder, /VERIFIED ENTRY PASS/);
   assert.match(builder, /UNIQUE ADMISSION REFERENCE/);
-  assert.match(builder, /data-event-ticket-barcode/);
+  assert.match(builder, /data-event-ticket-qr/);
   assert.match(builder, /verified !== true/);
   assert.doesNotMatch(builder, /images\/BELIEVERS\.LOGO\.png/);
   assert.doesNotMatch(builder, /<strong>BelieversMeet<\/strong>/);
