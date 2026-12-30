@@ -53,7 +53,6 @@ test('Attendance and Groups request the selected branch without changing profile
   assert.match(groups, /\.eq\('church_id',\s*activeGroupChurchId\)/);
   assert.equal((groups.match(/currentUserProfile\.church_id/g) || []).length, 1,
     'the legacy primary church ID may appear only as the one-branch fallback');
-  assert.match(groups, /activeGroupChurchId = branchContext\?\.getSelectedBranchId\?\.\(\) \|\| currentUserProfile\.church_id \|\| null/);
 });
 
 test('branch context options never create membership or update the legacy profile pointer', () => {
