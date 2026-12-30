@@ -56,6 +56,14 @@ AS $function$
       AND membership.membership_status = 'active'
       AND membership.profile_status_snapshot = 'active'
       AND membership.profile_is_blocked_snapshot IS FALSE
+      -- New organization navigation is reserved for multi-branch organizations.
+      -- Single-branch churches retain their existing church-admin experience.
+      AND (
+          SELECT pg_catalog.count(*)
+          FROM public.church_organization_branches AS approved_branch
+          WHERE approved_branch.organization_id = organization.id
+            AND approved_branch.branch_status = 'approved'
+      ) >= 2
       AND EXISTS (
           SELECT 1
           FROM public.organization_role_assignments AS eligible_role
