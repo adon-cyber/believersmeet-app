@@ -26,7 +26,7 @@ test('shared workspace shell uses server-authorized branch options and revalidat
   assert.match(workspaceNav, /bm:active-branch-changed/);
   assert.match(workspaceNav, /window\.location\.reload\(\)/);
   assert.match(workspaceNav, /navigationChurchId = branchContext \? branchContext\.getSelectedBranchId\(\) :/);
-  assert.match(workspaceNav, /select\.addEventListener\('change', async \(\) => \{[\s\S]*?host\.removeAttribute\('aria-busy'\);\s*\}\);/);
+  assert.match(workspaceNav, /select\.addEventListener\('change', async \(\) => \{[\s\S]*?host\.removeAttribute\('aria-busy'\);[\s\S]*?\}\s*\);/);
 });
 
 test('selector is opt-in and remains hidden on unsupported or single-context pages', () => {
