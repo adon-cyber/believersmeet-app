@@ -129,7 +129,7 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
@@ -144,6 +144,9 @@
             }
             if (canManageOrganizationGovernance) {
                 adminItems.push({ href: 'organization-governance.html', label: 'Organization Governance', icon: 'fa-building-shield' });
+            }
+            if (canAccessOrganizationGovernanceAudit) {
+                adminItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
@@ -493,6 +496,7 @@
         let canAccessPastoralCare = false;
         let canManagePastoralCare = false;
         let canManageOrganizationGovernance = false;
+        let canAccessOrganizationGovernanceAudit = false;
 
         try {
             let attempts = 0;
@@ -534,6 +538,20 @@
                         } catch (organizationGovernanceError) {
                             console.warn('Organization governance navigation check failed closed:', organizationGovernanceError);
                             canManageOrganizationGovernance = false;
+                        }
+
+                        // Governance history is a separate permission surface:
+                        // active Owner/Admin/Auditor roles may view it, but Auditor
+                        // access does not unlock the people-management directory.
+                        try {
+                            const { data: auditOptions, error: auditOptionsError } =
+                                await client.rpc('list_my_organization_audit_options');
+                            if (auditOptionsError) throw auditOptionsError;
+                            canAccessOrganizationGovernanceAudit =
+                                Array.isArray(auditOptions) && auditOptions.length > 0;
+                        } catch (governanceAuditError) {
+                            console.warn('Governance history navigation check failed closed:', governanceAuditError);
+                            canAccessOrganizationGovernanceAudit = false;
                         }
                     }
 
