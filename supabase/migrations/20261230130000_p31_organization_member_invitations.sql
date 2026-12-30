@@ -40,8 +40,6 @@ CREATE TABLE private.organization_member_invitations (
         FOREIGN KEY (organization_id, church_id)
         REFERENCES public.church_organization_branches(organization_id, church_id)
         ON DELETE RESTRICT,
-    CONSTRAINT organization_member_invitations_scope_shape
-        CHECK (church_id IS NULL OR church_id IS NOT NULL),
     CONSTRAINT organization_member_invitations_state_shape
         CHECK (
             (status = 'accepted' AND accepted_by IS NOT NULL AND accepted_at IS NOT NULL)
@@ -390,7 +388,14 @@ BEGIN
     END IF;
 
     SELECT COALESCE(
-        jsonb_agg(
+        jsonb_agg(invitation_row.payload ORDER BY invitation_row.created_at DESC, invitation_row.invitation_id DESC),
+        '[]'::jsonb
+    )
+      INTO v_invitations
+      FROM (
+        SELECT
+            invitation.id AS invitation_id,
+            invitation.created_at,
             jsonb_build_object(
                 'invitation_id', invitation.id,
                 'invitee_email', invitation.invitee_email,
@@ -416,44 +421,40 @@ BEGIN
                     WHEN v_is_owner THEN invitation.revocation_reason
                     ELSE NULL
                 END
-            )
-            ORDER BY invitation.created_at DESC, invitation.id DESC
-        ),
-        '[]'::jsonb
-    )
-      INTO v_invitations
-      FROM private.organization_member_invitations AS invitation
-      LEFT JOIN public.churches AS church
-        ON church.id = invitation.church_id
-      LEFT JOIN public.profiles AS inviter
-        ON inviter.id = invitation.invited_by
-     WHERE invitation.organization_id = p_organization_id
-       AND (
-            v_is_owner
-            OR (
-                invitation.church_id IS NOT NULL
-                AND EXISTS (
-                    SELECT 1
-                      FROM public.branch_memberships AS branch_membership
-                      JOIN public.branch_role_assignments AS branch_role
-                        ON branch_role.organization_id = branch_membership.organization_id
-                       AND branch_role.church_id = branch_membership.church_id
-                       AND branch_role.user_id = branch_membership.user_id
-                     WHERE branch_membership.organization_id = invitation.organization_id
-                       AND branch_membership.church_id = invitation.church_id
-                       AND branch_membership.user_id = v_actor_id
-                       AND branch_membership.membership_status = 'active'
-                       AND branch_membership.is_approved IS TRUE
-                       AND branch_membership.profile_status_snapshot = 'active'
-                       AND branch_membership.profile_is_blocked_snapshot IS FALSE
-                       AND branch_role.role_code = 'branch_admin'
-                       AND branch_role.assignment_status = 'active'
-                       AND branch_role.revoked_at IS NULL
+            ) AS payload
+        FROM private.organization_member_invitations AS invitation
+        LEFT JOIN public.churches AS church
+          ON church.id = invitation.church_id
+        LEFT JOIN public.profiles AS inviter
+          ON inviter.id = invitation.invited_by
+        WHERE invitation.organization_id = p_organization_id
+          AND (
+                v_is_owner
+                OR (
+                    invitation.church_id IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                          FROM public.branch_memberships AS branch_membership
+                          JOIN public.branch_role_assignments AS branch_role
+                            ON branch_role.organization_id = branch_membership.organization_id
+                           AND branch_role.church_id = branch_membership.church_id
+                           AND branch_role.user_id = branch_membership.user_id
+                         WHERE branch_membership.organization_id = invitation.organization_id
+                           AND branch_membership.church_id = invitation.church_id
+                           AND branch_membership.user_id = v_actor_id
+                           AND branch_membership.membership_status = 'active'
+                           AND branch_membership.is_approved IS TRUE
+                           AND branch_membership.profile_status_snapshot = 'active'
+                           AND branch_membership.profile_is_blocked_snapshot IS FALSE
+                           AND branch_role.role_code = 'branch_admin'
+                           AND branch_role.assignment_status = 'active'
+                           AND branch_role.revoked_at IS NULL
+                    )
                 )
-            )
-       )
-     ORDER BY invitation.created_at DESC, invitation.id DESC
-     LIMIT p_limit;
+          )
+        ORDER BY invitation.created_at DESC, invitation.id DESC
+        LIMIT p_limit
+      ) AS invitation_row;
 
     RETURN v_invitations;
 END;
@@ -679,8 +680,12 @@ DECLARE
     v_expires_at timestamptz;
     v_branch_status text;
     v_membership_status text;
+    v_membership_profile_status text;
+    v_membership_profile_is_blocked boolean;
     v_branch_membership_status text;
     v_branch_is_approved boolean;
+    v_branch_profile_status text;
+    v_branch_profile_is_blocked boolean;
     v_org_membership_created boolean := false;
     v_branch_membership_created boolean := false;
     v_scope text;
@@ -840,8 +845,12 @@ BEGIN
         END IF;
     END IF;
 
-    SELECT membership.membership_status
-      INTO v_membership_status
+    SELECT membership.membership_status,
+           membership.profile_status_snapshot,
+           membership.profile_is_blocked_snapshot
+      INTO v_membership_status,
+           v_membership_profile_status,
+           v_membership_profile_is_blocked
       FROM public.organization_memberships AS membership
      WHERE membership.organization_id = v_organization_id
        AND membership.user_id = v_actor_id
@@ -869,15 +878,22 @@ BEGIN
             false
         );
         v_org_membership_created := true;
-    ELSIF v_membership_status IS DISTINCT FROM 'active' THEN
-        RAISE EXCEPTION 'Your existing organization membership is not active. Contact an organization administrator for assistance.'
+    ELSIF v_membership_status IS DISTINCT FROM 'active'
+       OR v_membership_profile_status IS DISTINCT FROM 'active'
+       OR v_membership_profile_is_blocked IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'Your existing organization membership is not active or eligible. Contact an organization administrator for assistance.'
             USING ERRCODE = '55000';
     END IF;
 
     IF v_church_id IS NOT NULL THEN
         SELECT branch_membership.membership_status,
-               branch_membership.is_approved
-          INTO v_branch_membership_status, v_branch_is_approved
+               branch_membership.is_approved,
+               branch_membership.profile_status_snapshot,
+               branch_membership.profile_is_blocked_snapshot
+          INTO v_branch_membership_status,
+               v_branch_is_approved,
+               v_branch_profile_status,
+               v_branch_profile_is_blocked
           FROM public.branch_memberships AS branch_membership
          WHERE branch_membership.organization_id = v_organization_id
            AND branch_membership.church_id = v_church_id
@@ -911,8 +927,10 @@ BEGIN
             );
             v_branch_membership_created := true;
         ELSIF v_branch_membership_status IS DISTINCT FROM 'active'
-           OR v_branch_is_approved IS DISTINCT FROM true THEN
-            RAISE EXCEPTION 'Your existing branch membership is not active and approved. Contact the branch administrator for assistance.'
+           OR v_branch_is_approved IS DISTINCT FROM true
+           OR v_branch_profile_status IS DISTINCT FROM 'active'
+           OR v_branch_profile_is_blocked IS DISTINCT FROM false THEN
+            RAISE EXCEPTION 'Your existing branch membership is not active, approved and eligible. Contact the branch administrator for assistance.'
                 USING ERRCODE = '55000';
         END IF;
     END IF;
