@@ -1,6 +1,22 @@
 # P3.1 — Organization Governance and Delegation
 
-Status: P3.1-A candidate implementation on `work/p3-1-organization-governance-20261230`. It adds one read-only governance directory RPC and disposable PostgreSQL 17/static acceptance tests. It does not change runtime permissions on Staging/Production or authorize a deployment.
+Status: P3.1-A read-only governance directory candidate on `work/p3-1-organization-governance-20261230`. It adds two SECURITY DEFINER read RPCs, a read-only workspace, navigation gating, and PostgreSQL 17/static acceptance tests. It has **not** been applied to Staging or Production and does not authorize a deployment.
+
+## P3.1-A implementation status
+
+Implemented in this candidate:
+- `public.list_my_organization_governance_options()` returns only organizations where the caller is an active, eligible Owner or Administrator. It supplies the organization selector without allowing the client to enumerate organization IDs.
+- `public.get_my_organization_governance_directory(uuid)` returns the selected organization, branch list, organization memberships, organization role assignments and explicit branch memberships/role assignments. The RPC derives the actor from `auth.uid()`, validates current profile state and M2.4 eligibility snapshots, and enforces the selected organization boundary.
+- Both RPCs use SECURITY DEFINER with an empty search path, revoke direct execution from PUBLIC/anon, and grant only authenticated execution. The underlying M2 membership/role tables keep their direct client grants revoked.
+- `organization-governance.html` is a read-only workspace. It loads its organization choices and directory through these RPCs; it does not query protected membership/role tables directly and does not expose role mutation actions.
+- `js/workspace-nav.js` shows the Organization Governance link only when the options RPC confirms an eligible Owner/Administrator assignment. Missing migrations or permission errors fail closed, leaving the existing single-church workspace unchanged.
+- The PostgreSQL 17 fixture covers Owner/Administrator access, branch-only/Auditor/Finance Viewer/member denial, cross-organization isolation, blocked/stale eligibility denial, selector restrictions, and no direct authenticated table SELECT. Static tests cover the RPC, UI and navigation boundary.
+
+Validation: P3.1 Organization Governance PostgreSQL 17 workflow passed on the candidate commit `3ee8140840dd6b2c1e85810b2f0ed8acf681d8cf`. This is isolated disposable test data only; it is not a Staging database test.
+
+Not included in P3.1-A: membership invitations, role grant/revoke/suspend/reactivate, Owner transfer, billing-contact updates, audit-history UI, and any branch-level write controls. Those remain P3.1-B and later work.
+
+Release dependency remains unchanged: M2.3/M2.4 must first pass their full release gates, and the exact Staging-applied migration-source manifest must be reconciled before any migration replay/application. Do not apply the P3.1-A migration to Staging by itself.
 
 Baseline: M2 organization/branch foundation candidate at `0261bfdfef2539a9ea6464413b3cc6ae27e9f5df`. The M2 migrations remain candidate work and must pass their release gates before deployment. Do not replay the full Preview migration directory against Staging; reconcile the exact Staging-applied migration-source manifest first.
 
