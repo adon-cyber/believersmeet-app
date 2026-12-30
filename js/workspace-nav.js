@@ -19,6 +19,16 @@
     const SIDEBAR_PREF_KEY = 'bmWorkspaceSidebarHidden';
     const MOBILE_QUERY = '(max-width: 767px)';
 
+    let resolveBranchContextReady;
+    let branchContextReadySettled = false;
+    window.BelieversMeetBranchContextReady = new Promise(resolve => {
+        resolveBranchContextReady = value => {
+            if (branchContextReadySettled) return;
+            branchContextReadySettled = true;
+            resolve(value);
+        };
+    });
+
     // Navigation icons are part of the shared shell. A few legacy pages do not
     // load Font Awesome themselves, so guarantee the icon font before rendering.
     function ensureIconStylesheet() {
@@ -36,6 +46,140 @@
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
+
+    async function initializeBranchContext(client, userId) {
+        async function fetchOptions() {
+            const { data, error } = await client.rpc('list_my_active_branch_context_options');
+            if (error) throw error;
+            return (Array.isArray(data) ? data : []).filter(option =>
+                option &&
+                typeof option.organization_id === 'string' &&
+                typeof option.branch_id === 'string' &&
+                typeof option.branch_name === 'string' &&
+                typeof option.organization_name === 'string'
+            ).map(option => ({
+                organization_id: option.organization_id,
+                organization_name: option.organization_name,
+                branch_id: option.branch_id,
+                branch_name: option.branch_name,
+                is_primary: option.is_primary === true,
+                branch_roles: Array.isArray(option.branch_roles)
+                    ? option.branch_roles.filter(role => typeof role === 'string')
+                    : []
+            }));
+        }
+
+        let options;
+        try {
+            options = await fetchOptions();
+        } catch (error) {
+            console.warn('Active branch context options are unavailable; using the legacy church context.', error);
+            window.BelieversMeetBranchContext = null;
+            return null;
+        }
+
+        const storageKey = 'bmActiveBranchContext:v1:' + String(userId || '');
+        let preferredId = null;
+        try { preferredId = window.localStorage.getItem(storageKey); } catch (_) {}
+        let selected = options.find(option => option.branch_id === preferredId) ||
+            options.find(option => option.is_primary) || options[0] || null;
+
+        const persist = option => {
+            try {
+                if (option) window.localStorage.setItem(storageKey, option.branch_id);
+                else window.localStorage.removeItem(storageKey);
+            } catch (error) {
+                console.warn('Active branch preference could not be saved; server authorization remains authoritative.', error);
+            }
+        };
+        persist(selected);
+
+        const api = {
+            getOptions: () => options.map(option => ({ ...option, branch_roles: [...option.branch_roles] })),
+            getSelectedBranch: () => selected ? { ...selected, branch_roles: [...selected.branch_roles] } : null,
+            getSelectedBranchId: () => selected?.branch_id || null,
+            async refresh() {
+                options = await fetchOptions();
+                if (!options.some(option => option.branch_id === selected?.branch_id)) {
+                    selected = options.find(option => option.is_primary) || options[0] || null;
+                    persist(selected);
+                }
+                return this.getOptions();
+            },
+            async select(branchId) {
+                // Revalidate against the server before storing a branch preference.
+                options = await fetchOptions();
+                const next = options.find(option => option.branch_id === branchId);
+                if (!next) {
+                    selected = options.find(option => option.is_primary) || options[0] || null;
+                    persist(selected);
+                    throw new Error('That branch is no longer available to your account. Choose an active branch.');
+                }
+                selected = next;
+                persist(selected);
+                window.dispatchEvent(new CustomEvent('bm:active-branch-changed', {
+                    detail: { branch: this.getSelectedBranch() }
+                }));
+                return this.getSelectedBranch();
+            }
+        };
+
+        window.BelieversMeetBranchContext = api;
+        return api;
+    }
+
+    function mountBranchContextSwitcher() {
+        const host = root.querySelector('#bm-workspace-branch-context');
+        const select = root.querySelector('#bm-workspace-branch-select');
+        const api = window.BelieversMeetBranchContext;
+        if (!host || !select ||
+            !document.body.hasAttribute('data-bm-active-branch-workspace') || !api) return;
+
+        const options = api.getOptions();
+        if (options.length <= 1) return;
+
+        const organizations = new Map();
+        options.forEach(option => {
+            if (!organizations.has(option.organization_id)) {
+                organizations.set(option.organization_id, {
+                    name: option.organization_name,
+                    branches: []
+                });
+            }
+            organizations.get(option.organization_id).branches.push(option);
+        });
+
+        select.replaceChildren();
+        organizations.forEach(organization => {
+            const group = document.createElement('optgroup');
+            group.label = organization.name;
+            organization.branches.forEach(branch => {
+                const item = document.createElement('option');
+                item.value = branch.branch_id;
+                item.textContent = branch.branch_name;
+                group.appendChild(item);
+            });
+            select.appendChild(group);
+        });
+        select.value = api.getSelectedBranchId() || '';
+        host.classList.remove('hidden');
+
+        select.addEventListener('change', async () => {
+            const previous = api.getSelectedBranchId();
+            select.disabled = true;
+            host.setAttribute('aria-busy', 'true');
+            try {
+                await api.select(select.value);
+                window.location.reload();
+            } catch (error) {
+                select.value = previous || '';
+                window.alert(error?.message || 'The branch context could not be changed. Refresh and try again.');
+            } finally {
+                select.disabled = false;
+                host.removeAttribute('aria-busy');
+            }
+        }, { once: true });
+    }
 
     const safeImageUrl = value => {
         if (typeof value !== 'string' || !value.trim()) return '';
@@ -358,6 +502,11 @@
                     </a>
                 </div>
 
+                <div id="bm-workspace-branch-context" class="bm-workspace-branch-context hidden" aria-label="Active branch context">
+                    <label for="bm-workspace-branch-select">ACTIVE BRANCH</label>
+                    <select id="bm-workspace-branch-select" aria-label="Select active branch"></select>
+                </div>
+
                 <div class="bm-workspace-topbar-actions flex items-center">
                     <!-- Existing notifications.js inserts its bell before this hidden anchor. -->
                     <button type="button" class="bm-workspace-notification-anchor" title="Log out" aria-label="Log out" tabindex="-1" hidden></button>
@@ -399,6 +548,7 @@
         }
 
         document.body.classList.add('bm-workspace-shell');
+        mountBranchContextSwitcher();
         bindInteractions();
         applySidebarState();
         ensureWorkspaceAppearance();
@@ -408,7 +558,9 @@
         // The branding loader may have run before the asynchronous shell rendered.
         // Refresh now so the authenticated church logo is applied after its image exists.
         if (window.BelieversMeetChurchBranding?.refresh) {
-            void window.BelieversMeetChurchBranding.refresh(profile?.church_id || undefined);
+            void window.BelieversMeetChurchBranding.refresh(
+                window.BelieversMeetBranchContext?.getSelectedBranchId?.() || profile?.church_id || undefined
+            );
         }
     }
 
@@ -488,6 +640,7 @@
         let canAccessAccounting = false;
         let canAccessPastoralCare = false;
         let canManagePastoralCare = false;
+        let branchContext = null;
 
         try {
             let attempts = 0;
@@ -512,17 +665,21 @@
 
                     if (profileError) console.warn('Workspace profile navigation data unavailable:', profileError);
                     profile = profileData || null;
+                    if (profile && isActiveProfile(profile)) {
+                        branchContext = await initializeBranchContext(client, user.id);
+                    }
+                    const navigationChurchId = branchContext?.getSelectedBranchId() || profile?.church_id || null;
                     if (adminError) console.warn('Platform administrator navigation check failed:', adminError);
                     isPlatformAdmin = !adminError && adminResult === true;
 
-                    if (profile?.church_id && isActiveProfile(profile) && !isPlatformAdmin) {
+                    if (navigationChurchId && isActiveProfile(profile) && !isPlatformAdmin) {
                         const [
                             { data: managerResult, error: managerError },
                             { data: accountingResult, error: accountingError }
                         ] = await Promise.all([
-                            client.rpc('can_manage_church_content', { p_church_id: profile.church_id }),
+                            client.rpc('can_manage_church_content', { p_church_id: navigationChurchId }),
                             client.rpc('has_church_financial_permission', {
-                                p_church_id: profile.church_id,
+                                p_church_id: navigationChurchId,
                                 p_permission_key: 'accounting.accounts.read'
                             })
                         ]);
@@ -544,7 +701,7 @@
                         try {
                             if (role === 'church_admin') {
                                 const { error } = await client.rpc('get_pastoral_care_admin_policy', {
-                                    p_church_id: profile.church_id
+                                    p_church_id: navigationChurchId
                                 });
                                 canManagePastoralCare = !error;
                             } else if (role === 'pastor') {
@@ -580,6 +737,8 @@
         } catch (error) {
             console.warn('Workspace navigation initialized with restricted menu:', error);
         }
+
+        resolveBranchContextReady(branchContext);
 
         if (profile) {
             // Keep the established four-argument render contract used elsewhere

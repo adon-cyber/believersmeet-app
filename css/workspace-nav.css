@@ -53,6 +53,36 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
 .bm-workspace-brand-area { gap: 14px; min-width: 250px; }
 .bm-workspace-topbar-actions { gap: 12px; min-width: 250px; justify-content: flex-end; }
 
+/* Only workspaces that consume branch context display this selector. */
+.bm-workspace-branch-context {
+    display: flex; align-items: center; gap: 9px; min-width: 190px; max-width: 340px;
+    padding: 7px 11px; border: 1px solid rgba(219, 234, 254, .28);
+    border-radius: 13px; background: rgba(255, 255, 255, .10);
+}
+.bm-workspace-branch-context label {
+    flex: 0 0 auto; color: #dbeafe; font-size: .58rem; font-weight: 900; letter-spacing: .08em;
+}
+.bm-workspace-branch-context select {
+    min-width: 0; width: 100%; padding: 7px 28px 7px 10px; color: #172554;
+    background: #fff; border: 1px solid #bfdbfe; border-radius: 9px;
+    font-size: .76rem; font-weight: 700; outline-offset: 2px;
+}
+.bm-workspace-branch-context select:focus-visible { outline: 3px solid #fbbf24; }
+.bm-workspace-branch-context[aria-busy="true"] { opacity: .72; }
+@media (max-width: 900px) {
+    .bm-workspace-brand-area, .bm-workspace-topbar-actions { min-width: 0; }
+    .bm-workspace-branch-context { min-width: 155px; max-width: 235px; }
+}
+@media (max-width: 640px) {
+    .bm-workspace-topbar { gap: 8px; padding-inline: 9px; }
+    .bm-workspace-brand-area { gap: 8px; }
+    .bm-workspace-brand { font-size: 1.05rem; gap: 6px; }
+    .bm-workspace-brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
+    .bm-workspace-branch-context { min-width: 120px; max-width: 165px; padding: 5px; }
+    .bm-workspace-branch-context label { display: none; }
+    .bm-workspace-branch-context select { padding: 6px 20px 6px 7px; font-size: .68rem; }
+}
+
 .bm-workspace-brand {
     display: inline-flex;
     align-items: center;
