@@ -66,7 +66,7 @@
           <div class="flex items-center gap-2 text-sm font-extrabold text-blue-950">
             <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Privacy-protected totals
           </div>
-          <p class="mt-1 text-xs leading-5 text-blue-900">Cohorts below 10 people are suppressed. People-based totals are shown in 10-person bands, and attendance mark share is rounded to the nearest five percentage points. Group totals below 3 groups are hidden. No branch leaderboard, member names, emails or individual attendance rows are returned.</p>
+          <p class="mt-1 text-xs leading-5 text-blue-900">Cohorts below 10 people are suppressed. People-based totals are shown in 10-person bands; event/programme activity counts below three are hidden. Attendance mark share is rounded to the nearest five percentage points. No branch leaderboard, member names, emails, rosters, or individual event/attendance rows are returned.</p>
         </div>
       </div>
 
@@ -84,6 +84,50 @@
       </div>
 
       <section id="intelligence-overview" class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite"></section>
+
+      <section class="mb-6">
+        <div class="mb-4">
+          <p class="bm-intel-label">Events & Ministry Programmes</p>
+          <h2 class="mt-1 text-xl font-extrabold text-slate-950">Participation and activity</h2>
+          <p class="mt-1 text-xs leading-5 text-slate-500">Event figures count confirmed free registrations and paid tickets that have been completed and issued. Programme figures count active “attending” RSVPs. People-based totals appear in ten-person bands.</p>
+        </div>
+        <div id="intelligence-activity-overview" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+          <p class="text-sm text-slate-500">Select an organization to load event and programme activity.</p>
+        </div>
+      </section>
+
+      <section class="mb-6 grid gap-5 xl:grid-cols-2">
+        <article class="bm-intel-card p-5">
+          <div class="mb-5">
+            <p class="bm-intel-label">Event trend</p>
+            <h2 class="mt-1 text-lg font-extrabold text-slate-950">Events scheduled</h2>
+            <p class="mt-1 text-xs leading-5 text-slate-500">Monthly event records scheduled in the selected period. Months with fewer than three events are hidden.</p>
+          </div>
+          <div id="intelligence-event-trend" class="space-y-4" aria-label="Monthly events scheduled">
+            <p class="text-sm text-slate-500">Select an organization to load the trend.</p>
+          </div>
+          <div class="mt-5 border-t border-slate-100 pt-4">
+            <p class="bm-intel-label mb-3">Confirmed member registrants</p>
+            <div id="intelligence-event-registrant-trend" class="space-y-4" aria-label="Monthly confirmed member event registrants">
+              <p class="text-sm text-slate-500">No event registrant trend loaded.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="bm-intel-card p-5">
+          <div class="mb-5">
+            <p class="bm-intel-label">Programme trend</p>
+            <h2 class="mt-1 text-lg font-extrabold text-slate-950">Programmes published</h2>
+            <p class="mt-1 text-xs leading-5 text-slate-500">Monthly programme publication activity. Months with fewer than three programmes are hidden.</p>
+          </div>
+          <div id="intelligence-programme-trend" class="space-y-4" aria-label="Monthly programmes published">
+            <p class="text-sm text-slate-500">Select an organization to load the trend.</p>
+          </div>
+          <div class="mt-5 rounded-xl bg-slate-50 px-4 py-3">
+            <p class="text-xs leading-5 text-slate-600">Programme RSVP totals are current “attending” responses for dated upcoming or undated recurring programmes. They are interest indicators, not proof of attendance. This schema does not record an RSVP timestamp, so no RSVP timing trend is inferred.</p>
+          </div>
+        </article>
+      </section>
 
       <section class="mb-6 grid gap-5 xl:grid-cols-2">
         <article class="bm-intel-card p-5">
