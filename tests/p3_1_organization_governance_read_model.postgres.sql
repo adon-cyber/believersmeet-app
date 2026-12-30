@@ -180,7 +180,7 @@ INSERT INTO public.branch_memberships (
     is_approved, is_billable_member, profile_status_snapshot, profile_is_blocked_snapshot
 ) VALUES
 ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'active', 'administrator_assignment', true, false, 'active', false),
-('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', true, true, 'active', false);
+('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', true, true, 'active', false);
 
 INSERT INTO public.organization_role_assignments (
     id, organization_id, user_id, role_code, assignment_status, assignment_source, grant_reason
