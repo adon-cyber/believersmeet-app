@@ -240,6 +240,32 @@ SELECT pg_temp.expect_denied(
     )$sql$
 );
 
+-- The collaboration options RPC returns only organizations with manageable
+-- branches and marks exactly which branch the current actor can host from.
+SELECT pg_temp.assert_true(
+    (public.list_my_branch_collaboration_options()->0->>'organization_id')
+        = '10000000-0000-0000-0000-000000000001',
+    'delegated Administrator sees only the organization where they can manage a branch'
+);
+
+SELECT pg_temp.assert_true(
+    (
+        SELECT
+            pg_catalog.bool_or(
+                branch_entry.value->>'branch_name' = 'North Branch'
+                AND (branch_entry.value->>'can_host')::boolean
+            )
+            AND pg_catalog.bool_or(
+                branch_entry.value->>'branch_name' = 'East Branch'
+                AND NOT (branch_entry.value->>'can_host')::boolean
+            )
+        FROM pg_catalog.jsonb_array_elements(
+            public.list_my_branch_collaboration_options()->0->'branches'
+        ) AS branch_entry(value)
+    ),
+    'collaboration options distinguish host-eligible branches from other branches'
+);
+
 -- Branch A administrator creates a joint initiative for Branches B and C.
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
 SELECT (public.create_my_branch_collaboration(
@@ -427,6 +453,12 @@ SELECT pg_temp.expect_denied(
         'outreach',
         ARRAY['20000000-0000-0000-0000-000000000104'::uuid]
     )$sql$
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000008', false);
+SELECT pg_temp.assert_true(
+    public.list_my_branch_collaboration_options() = '[]'::jsonb,
+    'blocked user receives no collaboration workspace options'
 );
 
 SELECT pg_temp.expect_denied(
