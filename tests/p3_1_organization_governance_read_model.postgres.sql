@@ -158,6 +158,7 @@ FROM PUBLIC, anon, authenticated;
 \ir ../supabase/migrations/20261230090000_p31_organization_governance_read_model.sql
 \ir ../supabase/migrations/20261230100000_p31_organization_role_lifecycle.sql
 \ir ../supabase/migrations/20261230110000_p31_branch_role_lifecycle.sql
+\ir ../supabase/migrations/20261230120000_p31_governance_audit_read_model.sql
 
 INSERT INTO public.profiles (id, username, full_name, display_name, email, status, is_blocked) VALUES
 ('00000000-0000-0000-0000-000000000001', 'owner-a', 'Owner A Full', 'Owner A', 'owner-a@example.test', 'active', false),
@@ -892,6 +893,183 @@ BEGIN
     END;
 END;
 $owner_branch_role_lifecycle$;
+
+-- P3.1-E: governance history is permission-filtered, paginated and redacted by role.
+-- At this point the fixture has 7 organization-role and 7 branch-role audit rows.
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $owner_audit_history$
+DECLARE
+    v_options jsonb;
+    v_page jsonb;
+    v_second_page jsonb;
+    v_before timestamptz;
+    v_before_id uuid;
+BEGIN
+    v_options := public.list_my_organization_audit_options();
+    IF jsonb_array_length(v_options) <> 1
+       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000001' THEN
+        RAISE EXCEPTION 'P3.1-E: Owner did not receive exactly their governance audit option.';
+    END IF;
+
+    v_page := public.get_my_organization_governance_audit(
+        '10000000-0000-0000-0000-000000000001', NULL, NULL, 5
+    );
+    IF v_page->>'can_view_reasons' <> 'true'
+       OR jsonb_array_length(v_page->'items') <> 5
+       OR v_page->>'has_more' <> 'true'
+       OR v_page->'next_cursor' IS NULL THEN
+        RAISE EXCEPTION 'P3.1-E: Owner audit page, reason access or cursor is incorrect.';
+    END IF;
+
+    IF COALESCE(v_page #>> '{items,0,reason}', '') = '' THEN
+        RAISE EXCEPTION 'P3.1-E: Owner did not receive a recorded governance reason.';
+    END IF;
+
+    v_before := (v_page #>> '{next_cursor,created_at}')::timestamptz;
+    v_before_id := (v_page #>> '{next_cursor,id}')::uuid;
+    v_second_page := public.get_my_organization_governance_audit(
+        '10000000-0000-0000-0000-000000000001', v_before, v_before_id, 5
+    );
+
+    IF jsonb_array_length(v_second_page->'items') <> 5 THEN
+        RAISE EXCEPTION 'P3.1-E: second audit page did not return the next five records.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(v_page->'items') AS first_item
+        JOIN jsonb_array_elements(v_second_page->'items') AS second_item
+          ON first_item->>'event_id' = second_item->>'event_id'
+    ) THEN
+        RAISE EXCEPTION 'P3.1-E: keyset pagination returned a duplicate audit event.';
+    END IF;
+END;
+$owner_audit_history$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+DO $auditor_audit_history$
+DECLARE
+    v_options jsonb;
+    v_page jsonb;
+BEGIN
+    v_options := public.list_my_organization_audit_options();
+    IF jsonb_array_length(v_options) <> 1
+       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000001' THEN
+        RAISE EXCEPTION 'P3.1-E: Auditor did not receive the permitted audit-only organization option.';
+    END IF;
+
+    v_page := public.get_my_organization_governance_audit(
+        '10000000-0000-0000-0000-000000000001', NULL, NULL, 100
+    );
+    IF v_page->>'can_view_reasons' <> 'false'
+       OR jsonb_array_length(v_page->'items') < 10 THEN
+        RAISE EXCEPTION 'P3.1-E: Auditor audit history is unavailable or incorrectly privileged.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(v_page->'items') AS item
+        WHERE item->>'reason' IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'P3.1-E: Auditor received a free-text governance reason.';
+    END IF;
+
+    IF v_page::text ~* '(grant reason|handover to the approved successor|viewer access no longer required)' THEN
+        RAISE EXCEPTION 'P3.1-E: Auditor response contains a free-text audit reason.';
+    END IF;
+END;
+$auditor_audit_history$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+DO $finance_viewer_audit_denied$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_audit_options();
+    IF jsonb_array_length(v_options) <> 0 THEN
+        RAISE EXCEPTION 'P3.1-E: Finance Viewer unexpectedly received governance audit access.';
+    END IF;
+
+    BEGIN
+        PERFORM public.get_my_organization_governance_audit(
+            '10000000-0000-0000-0000-000000000001', NULL, NULL, 25
+        );
+        RAISE EXCEPTION 'P3.1-E: Finance Viewer unexpectedly read governance history.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$finance_viewer_audit_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+DO $branch_admin_audit_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_audit(
+            '10000000-0000-0000-0000-000000000001', NULL, NULL, 25
+        );
+        RAISE EXCEPTION 'P3.1-E: branch-only administrator unexpectedly read organization history.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$branch_admin_audit_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+DO $other_org_audit_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_audit(
+            '10000000-0000-0000-0000-000000000001', NULL, NULL, 25
+        );
+        RAISE EXCEPTION 'P3.1-E: Owner from another organization crossed organization boundary.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$other_org_audit_denied$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000008', false);
+DO $blocked_owner_audit_denied$
+BEGIN
+    BEGIN
+        PERFORM public.get_my_organization_governance_audit(
+            '10000000-0000-0000-0000-000000000001', NULL, NULL, 25
+        );
+        RAISE EXCEPTION 'P3.1-E: blocked Owner unexpectedly read governance history.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$blocked_owner_audit_denied$;
+
+DO $audit_empty_page_and_invalid_cursor$
+DECLARE
+    v_page jsonb;
+BEGIN
+    -- Use the active Organization Owner fixture identity for this final page-shape check.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+    v_page := public.get_my_organization_governance_audit(
+        '10000000-0000-0000-0000-000000000001', NULL, NULL, 1
+    );
+    IF jsonb_array_length(v_page->'items') <> 1 THEN
+        RAISE EXCEPTION 'P3.1-E: single-item page size was not honoured.';
+    END IF;
+
+    BEGIN
+        PERFORM public.get_my_organization_governance_audit(
+            '10000000-0000-0000-0000-000000000001',
+            NULL,
+            '00000000-0000-0000-0000-000000000001',
+            25
+        );
+        RAISE EXCEPTION 'P3.1-E: mismatched pagination cursor was accepted.';
+    EXCEPTION WHEN invalid_parameter_value THEN
+        NULL;
+    END;
+END;
+$audit_empty_page_and_invalid_cursor$;
 
 -- An Owner can atomically hand over ownership to an active organization member.
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
