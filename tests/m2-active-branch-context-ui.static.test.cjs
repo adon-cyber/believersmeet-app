@@ -1,0 +1,61 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+const workspaceNav = read('js/workspace-nav.js');
+const workspaceCss = read('css/workspace-nav.css');
+const accounting = read('js/accounting.js');
+const accountingHtml = read('accounting.html');
+const attendance = read('js/attendance.js');
+const attendanceHtml = read('attendance.html');
+const groups = read('groups.html');
+const migration = read('supabase/migrations/20261230080000_m2_active_branch_context_options.sql');
+const runtime = read('tests/m2-organization-core-postgres17.runtime.sql');
+
+test('shared workspace shell uses server-authorized branch options and revalidates switches', () => {
+  assert.match(workspaceNav, /list_my_active_branch_context_options/);
+  assert.match(workspaceNav, /async select\(branchId\)[\s\S]*?options = await fetchOptions\(\)/);
+  assert.match(workspaceNav, /bmActiveBranchContext:v1:/);
+  assert.match(workspaceNav, /bm:active-branch-changed/);
+  assert.match(workspaceNav, /window\.location\.reload\(\)/);
+  assert.match(workspaceNav, /navigationChurchId/);
+});
+
+test('selector is opt-in and remains hidden on unsupported or single-context pages', () => {
+  assert.match(workspaceNav, /!document\.body\.hasAttribute\('data-bm-active-branch-workspace'\)/);
+  assert.match(workspaceNav, /options\.length <= 1/);
+  assert.match(workspaceCss, /\.bm-workspace-branch-context\.hidden \{ display: none !important; \}/);
+  for (const html of [accountingHtml, attendanceHtml, groups]) {
+    assert.match(html, /data-bm-active-branch-workspace="true"/);
+  }
+});
+
+test('Accounting requests the selected branch and retains server permission checks', () => {
+  assert.match(accounting, /getSelectedBranchId/);
+  assert.match(accounting, /has_church_financial_permission/);
+  assert.match(accounting, /p_church_id:\s*state\.churchId/);
+  assert.match(accounting, /requestedChurchId && state\.isSuperAdmin/);
+});
+
+test('Attendance and Groups request the selected branch without changing profiles.church_id', () => {
+  assert.match(attendance, /getSelectedBranchId/);
+  assert.match(attendance, /p_church_id:\s*currentChurchId/);
+  assert.match(groups, /getSelectedBranchId/);
+  assert.match(groups, /p_church_id:\s*activeGroupChurchId/);
+  assert.match(groups, /\.eq\('church_id',\s*activeGroupChurchId\)/);
+  assert.doesNotMatch(groups, /currentUserProfile\??\.church_id/);
+});
+
+test('branch context options never create membership or update the legacy profile pointer', () => {
+  assert.doesNotMatch(workspaceNav, /UPDATE\s+public\.profiles/i);
+  assert.doesNotMatch(migration, /UPDATE\s+public\.profiles|INSERT\s+INTO\s+public\.branch_memberships/i);
+  assert.match(migration, /branch_membership\.membership_status = 'active'/);
+  assert.match(migration, /branch_membership\.is_approved IS TRUE/);
+  assert.match(migration, /profile_is_blocked_snapshot IS FALSE/);
+  assert.match(runtime, /Organization Owner received a branch option without explicit branch membership/);
+  assert.match(runtime, /revoked branch membership remained selectable/);
+});

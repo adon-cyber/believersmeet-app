@@ -55,10 +55,12 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
 
 /* Only workspaces that consume branch context display this selector. */
 .bm-workspace-branch-context {
+    /* Tailwind's .hidden must win until a supported page opts in. */
     display: flex; align-items: center; gap: 9px; min-width: 190px; max-width: 340px;
     padding: 7px 11px; border: 1px solid rgba(219, 234, 254, .28);
     border-radius: 13px; background: rgba(255, 255, 255, .10);
 }
+.bm-workspace-branch-context.hidden { display: none !important; }
 .bm-workspace-branch-context label {
     flex: 0 0 auto; color: #dbeafe; font-size: .58rem; font-weight: 900; letter-spacing: .08em;
 }

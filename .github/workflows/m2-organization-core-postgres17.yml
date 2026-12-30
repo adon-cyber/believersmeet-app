@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 24
       - name: Verify migration order and integration assertions
-        run: node --test tests/m2-organization-core-postgres17.static.test.cjs
+        run: node --test tests/m2-organization-core-postgres17.static.test.cjs tests/m2-active-branch-context-ui.static.test.cjs
 
   postgres17-runtime:
     name: M2.3 through M2.4-G1 migration chain

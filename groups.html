@@ -474,7 +474,7 @@
     }
 
     async function loadGroupAssignableMembers() {
-        if (!canManageChurchGroups || !currentUserProfile?.church_id) {
+        if (!canManageChurchGroups || !activeGroupChurchId) {
             groupAssignableMembers = [];
             return;
         }
@@ -624,7 +624,7 @@ async function leaveGroup(groupId) {
             .select('*')
             .order('created_at', { ascending: false });
 
-        if (currentUserProfile?.church_id) {
+        if (activeGroupChurchId) {
             query.eq('church_id', activeGroupChurchId);
         } else {
             renderGroupsLoadError('Your profile is not linked to a church. Join or contact your church before viewing its groups.');
@@ -944,7 +944,7 @@ async function leaveGroup(groupId) {
 
         await fetchUserMemberships();
         await loadGroups();
-        await loadChurchGroups(currentUserProfile?.church_id || null);
+        await loadChurchGroups(activeGroupChurchId || null);
     }
     async function loadChurchGroups(churchId) {
         const container = document.getElementById('church-groups-list');
@@ -1038,7 +1038,7 @@ async function leaveGroup(groupId) {
         const leaderUserId = document.getElementById('group-leader-input').value;
         const groupAdminUserId = document.getElementById('group-admin-input').value;
         const joinPolicy = document.getElementById('group-join-policy').value;
-        const churchId = currentUserProfile?.church_id || null;
+        const churchId = activeGroupChurchId || null;
 
         if (!churchId) {
             showFeedback('Your account is not linked to an active church. Please contact support.', false);
