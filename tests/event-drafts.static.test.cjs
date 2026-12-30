@@ -1,3 +1,4 @@
+// Draft UI contracts intentionally target the explicit-branch RPCs; the M2.4-F2B contract covers the secure legacy single-branch compatibility surface.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
