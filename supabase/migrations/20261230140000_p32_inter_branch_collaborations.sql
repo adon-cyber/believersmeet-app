@@ -202,6 +202,62 @@ $function$;
 REVOKE ALL ON FUNCTION private.can_manage_branch_collaboration(uuid, uuid)
 FROM PUBLIC, anon, authenticated, service_role;
 
+-- A response must come from a real, eligible leader of the invited branch.
+-- An Organization Owner can view/manage the organization, but cannot accept an
+-- invitation on behalf of a branch whose leaders have not responded.
+CREATE OR REPLACE FUNCTION private.can_respond_to_branch_collaboration(
+    p_organization_id uuid,
+    p_church_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+          FROM public.profiles AS actor
+          JOIN public.organization_memberships AS organization_membership
+            ON organization_membership.organization_id = p_organization_id
+           AND organization_membership.user_id = actor.id
+          JOIN public.church_organizations AS organization
+            ON organization.id = p_organization_id
+          JOIN public.church_organization_branches AS branch
+            ON branch.organization_id = p_organization_id
+           AND branch.church_id = p_church_id
+          JOIN public.branch_memberships AS branch_membership
+            ON branch_membership.organization_id = p_organization_id
+           AND branch_membership.church_id = p_church_id
+           AND branch_membership.user_id = actor.id
+          JOIN public.branch_role_assignments AS branch_role
+            ON branch_role.organization_id = p_organization_id
+           AND branch_role.church_id = p_church_id
+           AND branch_role.user_id = actor.id
+         WHERE actor.id = auth.uid()
+           AND actor.status = 'active'
+           AND COALESCE(actor.is_blocked, false) IS FALSE
+           AND organization.status = 'active'
+           AND branch.branch_status = 'approved'
+           AND organization_membership.membership_status = 'active'
+           AND organization_membership.profile_status_snapshot = 'active'
+           AND organization_membership.profile_is_blocked_snapshot IS FALSE
+           AND branch_membership.membership_status = 'active'
+           AND branch_membership.is_approved IS TRUE
+           AND branch_membership.profile_status_snapshot = 'active'
+           AND branch_membership.profile_is_blocked_snapshot IS FALSE
+           AND branch_role.assignment_status = 'active'
+           AND branch_role.revoked_at IS NULL
+           AND branch_role.role_code IN (
+                'branch_admin', 'pastor', 'deacon',
+                'group_leader', 'event_manager'
+           )
+    );
+$function$;
+
+REVOKE ALL ON FUNCTION private.can_respond_to_branch_collaboration(uuid, uuid)
+FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.create_my_branch_collaboration(
     p_organization_id uuid,
     p_origin_church_id uuid,
@@ -244,7 +300,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF p_category NOT IN (
+    IF p_category IS NULL OR p_category NOT IN (
         'joint_worship', 'outreach', 'training',
         'ministry_program', 'resource_sharing'
     ) THEN
@@ -262,7 +318,7 @@ BEGIN
     IF p_origin_church_id = ANY(p_partner_church_ids)
        OR (
             SELECT pg_catalog.count(DISTINCT partner_id)
-              FROM pg_catalog.unnest(p_partner_church_ids) AS partner_id
+              FROM pg_catalog.unnest(p_partner_church_ids) AS partners(partner_id)
           ) <> pg_catalog.cardinality(p_partner_church_ids) THEN
         RAISE EXCEPTION 'The host branch cannot be invited as a partner, and partner branches must be unique.'
             USING ERRCODE = '22023';
@@ -519,6 +575,7 @@ BEGIN
 
     IF p_collaboration_id IS NULL
        OR p_church_id IS NULL
+       OR p_decision IS NULL
        OR p_decision NOT IN ('accept', 'decline') THEN
         RAISE EXCEPTION 'Choose a collaboration, your branch and an accept or decline decision.'
             USING ERRCODE = '22023';
@@ -563,7 +620,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    IF NOT private.can_manage_branch_collaboration(v_organization_id, p_church_id) THEN
+    IF NOT private.can_respond_to_branch_collaboration(v_organization_id, p_church_id) THEN
         RAISE EXCEPTION 'You do not have permission to respond for this branch.'
             USING ERRCODE = '42501';
     END IF;
@@ -670,6 +727,7 @@ BEGIN
     END IF;
 
     IF p_collaboration_id IS NULL
+       OR p_action IS NULL
        OR p_action NOT IN ('complete', 'cancel')
        OR p_reason IS NULL
        OR pg_catalog.char_length(pg_catalog.btrim(p_reason)) NOT BETWEEN 10 AND 500 THEN
