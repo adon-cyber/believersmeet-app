@@ -27,8 +27,8 @@ test('draft manager uses only secure RPCs and does not write unpublished rows to
 
 test('publishing a saved draft persists the latest form values before secure publish', () => {
     const html = read('events.html');
-    const save = html.indexOf("rpc('save_event_draft_with_capacity_secure'");
-    const publish = html.indexOf("rpc('publish_event_draft_with_capacity_secure'");
+    const save = html.indexOf("rpc('save_event_draft_with_capacity_for_branch_secure'");
+    const publish = html.indexOf("rpc('publish_event_draft_with_capacity_for_branch_secure'");
     assert.ok(save >= 0, 'edited draft must be saved before publishing');
     assert.ok(publish > save, 'draft updates must commit before publish RPC is called');
     assert.match(html, /ticket_price:\s*document\.getElementById\('event-ticket-price'\)\?\.value/);
