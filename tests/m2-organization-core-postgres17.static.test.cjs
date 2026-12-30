@@ -75,6 +75,16 @@ test('fixture covers cross-branch deduplication, entitlement, immutable billing 
   }
 });
 
+test('secondary branch approval requires an existing eligible Owner and never creates another Owner', () => {
+  for (const marker of [
+    'additional branch created an unexpected Organization Owner',
+    'additional branch was approved without an active eligible Organization Owner',
+    'rejected additional-branch approval changed its pending lifecycle state',
+  ]) {
+    assert.ok(runtime.includes(marker), 'missing secondary-branch ownership assertion: ' + marker);
+  }
+});
+
 test('workflow uses PostgreSQL 17 and never connects to a live Supabase project', () => {
   assert.match(workflow, /postgres:17/);
   assert.match(workflow, /tests\/m2-organization-core-postgres17\.runtime\.sql/);
