@@ -644,12 +644,25 @@
                 }
 
                 const profile = await loadOwnProfile(client, data.user.id);
+                const savedJoin = readPendingMemberJoin();
+                const invitationToken = activeInvitationToken ||
+                    pendingMemberInvitationToken ||
+                    (savedJoin?.email === email ? savedJoin.invitationToken : '');
+
+                if (invitationToken) {
+                    activeInvitationToken = invitationToken;
+                    pendingMemberInvitationToken = invitationToken;
+                    memberEmailVerificationPanel.classList.add('hidden');
+                    updateFormForSession(data, profile);
+                    await acceptMemberInvitation(client, invitationToken);
+                    return;
+                }
+
                 if (profile.role !== 'member') {
                     await client.auth.signOut({ scope: 'local' });
                     throw new Error('This page is only for ordinary church member accounts.');
                 }
 
-                const savedJoin = readPendingMemberJoin();
                 const joinCode = pendingMemberJoinCode ||
                     (savedJoin?.email === email ? savedJoin.joinCode : '') ||
                     churchCodeInput.value.trim();
@@ -693,7 +706,9 @@
             try {
                 const client = await waitForSupabase();
                 if (!client) throw new Error('BelieversMeet could not connect. Please refresh and try again.');
-                const redirectUrl = `${window.location.origin}/join-church.html?verify=1`;
+                const redirectParams = new URLSearchParams({ verify: '1' });
+                if (activeInvitationToken) redirectParams.set('invite', activeInvitationToken);
+                const redirectUrl = `${window.location.origin}/join-church.html?${redirectParams.toString()}`;
                 const { error } = await client.auth.resend({
                     type: 'signup',
                     email,
@@ -729,7 +744,10 @@
                     throw error || new Error('The previous account is still signed in. Please sign out and try again.');
                 }
 
-                window.location.replace('join-church.html?new=1');
+                const newAccountUrl = activeInvitationToken
+                    ? 'join-church.html?new=1&invite=' + encodeURIComponent(activeInvitationToken)
+                    : 'join-church.html?new=1';
+                window.location.replace(newAccountUrl);
             } catch (error) {
                 showError(error.message || 'Could not switch accounts. Please try again.');
                 createDifferentAccountButton.disabled = false;
@@ -750,8 +768,12 @@ form.addEventListener('submit', async event => {
             }
 
             const churchCode = churchCodeInput.value.trim();
-            if (!churchCode || churchCode.length < 3 || churchCode.length > 64) {
+            if (!activeInvitationToken && (!churchCode || churchCode.length < 3 || churchCode.length > 64)) {
                 showError('Please enter a valid church join code.');
+                return;
+            }
+            if (activeInvitationToken && !INVITATION_TOKEN_PATTERN.test(activeInvitationToken)) {
+                showError('This invitation link is not valid. Ask the organization to send a new link.');
                 return;
             }
 
@@ -775,6 +797,11 @@ form.addEventListener('submit', async event => {
 
                     const profile = await loadOwnProfile(client, session.user.id);
                     updateFormForSession(session, profile);
+
+                    if (activeInvitationToken) {
+                        await acceptMemberInvitation(client, activeInvitationToken);
+                        return;
+                    }
 
                     if (profile.role !== 'member') {
                         throw new Error('Church join codes can only be used with ordinary member accounts. Please sign in with a member account.');
@@ -823,8 +850,17 @@ form.addEventListener('submit', async event => {
                 // Keep the server-side IP rate limit and approved church-code check.
                 // The Edge Function is now a preflight only; Auth signUp sends the actual
                 // confirmation email and must not use the service-role createUser API.
+                const signupPreflightBody = {
+                    fullName,
+                    email,
+                    password,
+                    joinCode: activeInvitationToken ? '' : churchCode
+                };
+                if (activeInvitationToken) {
+                    signupPreflightBody.invitationToken = activeInvitationToken;
+                }
                 const { data: preflightData, error: preflightError } = await client.functions.invoke('member-signup', {
-                    body: { fullName, email, password, joinCode: churchCode }
+                    body: signupPreflightBody
                 });
 
                 if (preflightError) {
@@ -840,10 +876,14 @@ form.addEventListener('submit', async event => {
                     throw new Error(message);
                 }
                 if (!preflightData?.success || preflightData.emailVerificationRequired !== true) {
-                    throw new Error(preflightData?.error || 'Your church membership eligibility could not be confirmed.');
+                    throw new Error(preflightData?.error || (activeInvitationToken
+                        ? 'Your invitation could not be validated.'
+                        : 'Your church membership eligibility could not be confirmed.'));
                 }
 
-                const redirectUrl = `${window.location.origin}/join-church.html?verify=1`;
+                const redirectParams = new URLSearchParams({ verify: '1' });
+                if (activeInvitationToken) redirectParams.set('invite', activeInvitationToken);
+                const redirectUrl = `${window.location.origin}/join-church.html?${redirectParams.toString()}`;
                 const { data: authSignupData, error: authSignupError } = await client.auth.signUp({
                     email,
                     password,
