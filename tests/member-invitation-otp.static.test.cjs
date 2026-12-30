@@ -36,7 +36,7 @@ test('invitation token is validated from the link and retained with the OTP hand
 test('new invitation signups use existing email OTP and service-side invitation preflight', () => {
   const submit = getBlock(joinPage, "form.addEventListener('submit'", "\n        });");
   assert.ok(submit.length > 0, 'member signup submit handler must be present');
-  assert.match(submit, /invitationToken:\s*activeInvitationToken/);
+  assert.match(submit, /signupPreflightBody\.invitationToken = activeInvitationToken/);
   assert.match(submit, /joinCode:\s*activeInvitationToken \? '' : churchCode/);
   assert.match(submit, /client\.auth\.signUp\(/);
   assert.match(submit, /redirectParams\.set\('invite', activeInvitationToken\)/);
@@ -64,7 +64,7 @@ test('OTP verification must complete before the invitation acceptance RPC is cal
 });
 
 test('ordinary church join-code flow remains isolated on its original secure RPC', () => {
-  const join = getBlock(joinPage, 'async function joinChurch(client, churchCode) {', '\n        function showMemberEmailVerification');
+  const join = getBlock(joinPage, 'async function joinChurch(client, churchCode) {', '\n        async function acceptMemberInvitation');
   assert.ok(join.length > 0, 'legacy church join function must remain present');
   assert.match(join, /join_church_by_code/);
   assert.match(join, /p_join_code:\s*churchCode/);
