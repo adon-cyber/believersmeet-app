@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organization Governance | BelieversMeet</title>
+    <meta name="description" content="Review organization membership, branch assignments and governance roles in BelieversMeet.">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body { background: #f5f7fb; }
+        .bm-gov-card { border: 1px solid #e2e8f0; border-radius: 1.1rem; background: #fff; box-shadow: 0 8px 28px rgba(15, 23, 42, .045); }
+        .bm-gov-label { color: #64748b; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+        .bm-gov-badge { display:inline-flex; align-items:center; border-radius:999px; padding:.28rem .62rem; font-size:.72rem; font-weight:700; background:#eff6ff; color:#1d4ed8; }
+        .bm-gov-badge.good { background:#ecfdf5; color:#047857; }
+        .bm-gov-badge.warn { background:#fff7ed; color:#c2410c; }
+        .bm-gov-table th { color:#64748b; font-size:.68rem; letter-spacing:.09em; text-transform:uppercase; font-weight:800; padding:.8rem 1rem; text-align:left; white-space:nowrap; }
+        .bm-gov-table td { border-top:1px solid #edf2f7; padding:.95rem 1rem; vertical-align:top; }
+        .bm-gov-button { border:1px solid #dbe3ef; border-radius:.75rem; padding:.65rem .9rem; font-size:.84rem; font-weight:700; color:#334155; background:white; }
+        .bm-gov-button:disabled { opacity:.5; cursor:not-allowed; }
+        .bm-gov-select { width:100%; min-height:3rem; border:1px solid #cbd5e1; border-radius:.8rem; background:white; padding:.7rem .9rem; color:#0f172a; }
+        @media (max-width: 640px) { .bm-gov-table-wrap { overflow-x:auto; } }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261230-p31-governance"></script>
+
+    <main class="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+        <header class="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Organization workspace</p>
+                <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Governance &amp; Delegation</h1>
+                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+                    Review who belongs to the organization, which branches they belong to, and the roles assigned at each scope.
+                    This first release is read-only; changes are not available here yet.
+                </p>
+            </div>
+            <a href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Dashboard
+            </a>
+        </header>
+
+        <section id="gov-loading" class="bm-gov-card mb-6 p-5" aria-live="polite">
+            <div class="flex items-center gap-3 text-sm font-semibold text-slate-600">
+                <i class="fa-solid fa-circle-notch fa-spin text-blue-700" aria-hidden="true"></i>
+                Loading your organization access…
+            </div>
+        </section>
+
+        <section id="gov-error" class="mb-6 hidden rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="alert">
+            <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-info mt-0.5" aria-hidden="true"></i>
+                <div>
+                    <h2 class="font-extrabold">Organization governance is not available</h2>
+                    <p id="gov-error-message" class="mt-1 leading-6">We could not confirm your organization governance access.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="gov-workspace" class="hidden">
+            <div class="bm-gov-card mb-6 grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,.7fr)] md:items-end">
+                <div>
+                    <label for="gov-organization-select" class="bm-gov-label">Organization</label>
+                    <select id="gov-organization-select" class="bm-gov-select mt-2">
+                        <option value="">Choose an organization</option>
+                    </select>
+                    <p class="mt-2 text-xs leading-5 text-slate-500">Only organizations where you hold an active Owner or Administrator role are listed.</p>
+                </div>
+                <div class="rounded-xl bg-blue-50 px-4 py-3">
+                    <div class="flex items-center gap-2 text-sm font-extrabold text-blue-950">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Scope protection
+                    </div>
+                    <p class="mt-1 text-xs leading-5 text-blue-900">The server checks your access on every request. Organization membership does not automatically grant access to every branch.</p>
+                </div>
+            </div>
+
+            <div id="gov-summary" class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
+
+            <section class="bm-gov-card mb-6 p-5">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="bm-gov-label">Organization structure</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Branches</h2>
+                    </div>
+                    <span id="gov-branch-count" class="bm-gov-badge"></span>
+                </div>
+                <div id="gov-branches" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+            </section>
+
+            <section class="bm-gov-card overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div>
+                        <p class="bm-gov-label">People &amp; assignments</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Organization directory</h2>
+                    </div>
+                    <span id="gov-member-count" class="bm-gov-badge"></span>
+                </div>
+                <div class="bm-gov-table-wrap">
+                    <table class="bm-gov-table w-full min-w-[760px]">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th>Person</th>
+                                <th>Account</th>
+                                <th>Organization roles</th>
+                                <th>Branch memberships &amp; roles</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gov-members"></tbody>
+                    </table>
+                </div>
+                <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs leading-5 text-slate-500">
+                    This directory displays organization membership and explicit branch assignments. It does not expose financial transactions, donor details, confidential Pastoral Care notes or private messages.
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const el = (id) => document.getElementById(id);
+        const state = { client: null, options: [], selectedOrganizationId: null };
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
+        function humanize(value) {
+            return String(value || '').replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+        }
+
+        function badge(label, variant) {
+            const css = variant === 'good' ? 'good' : variant === 'warn' ? 'warn' : '';
+            return '<span class="bm-gov-badge ' + css + '">' + escapeHtml(humanize(label)) + '</span>';
+        }
+
+        function showError(message) {
+            el('gov-loading').classList.add('hidden');
+            el('gov-workspace').classList.add('hidden');
+            el('gov-error-message').textContent = message;
+            el('gov-error').classList.remove('hidden');
+        }
+
+        function summaryCard(label, value, icon, note) {
+            return '<article class="bm-gov-card p-5">' +
+                '<div class="flex items-center justify-between gap-3"><span class="bm-gov-label">' + escapeHtml(label) +
+                '</span><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fa-solid ' +
+                escapeHtml(icon) + '" aria-hidden="true"></i></span></div>' +
+                '<p class="mt-3 text-2xl font-black tracking-tight text-slate-950">' + escapeHtml(value) + '</p>' +
+                '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(note) + '</p></article>';
+        }
+
+        function renderBranches(directory) {
+            const branches = Array.isArray(directory.branches) ? directory.branches : [];
+            el('gov-branch-count').textContent = branches.length + (branches.length === 1 ? ' branch' : ' branches');
+            if (!branches.length) {
+                el('gov-branches').innerHTML = '<p class="text-sm text-slate-500">No branch records are available.</p>';
+                return;
+            }
+            el('gov-branches').innerHTML = branches.map((branch) => {
+                const primary = branch.is_primary === true;
+                return '<article class="rounded-xl border border-slate-200 bg-white p-4">' +
+                    '<div class="flex items-start justify-between gap-3"><div class="min-w-0">' +
+                    '<p class="font-extrabold text-slate-900">' + escapeHtml(branch.name || 'Church branch') + '</p>' +
+                    '<p class="mt-1 text-xs text-slate-500">' + (branch.branch_code ? 'Branch code: ' + escapeHtml(branch.branch_code) : 'Branch identity retained') + '</p>' +
+                    '</div>' + (primary ? badge('Primary branch', 'good') : '') + '</div>' +
+                    '<div class="mt-3 flex flex-wrap gap-2">' + badge(branch.branch_status || 'unknown', branch.branch_status === 'approved' ? 'good' : 'warn') + '</div>' +
+                    '</article>';
+            }).join('');
+        }
+
+        function renderMembers(directory) {
+            const members = Array.isArray(directory.members) ? directory.members : [];
+            el('gov-member-count').textContent = members.length + (members.length === 1 ? ' person' : ' people');
+            if (!members.length) {
+                el('gov-members').innerHTML = '<tr><td colspan="4" class="text-sm text-slate-500">No organization memberships are available.</td></tr>';
+                return;
+            }
+            el('gov-members').innerHTML = members.map((member) => {
+                const orgRoles = Array.isArray(member.organization_roles) ? member.organization_roles : [];
+                const branches = Array.isArray(member.branch_memberships) ? member.branch_memberships : [];
+                const accountStatus = member.account_blocked === true ? 'Blocked' : humanize(member.account_status || 'unknown');
+                const orgRoleMarkup = orgRoles.length
+                    ? orgRoles.map((role) => badge(role.role_code, role.assignment_status === 'active' ? 'good' : 'warn')).join(' ')
+                    : '<span class="text-xs text-slate-400">No organization role</span>';
+                const branchMarkup = branches.length
+                    ? branches.map((branch) => {
+                        const roles = Array.isArray(branch.roles) ? branch.roles : [];
+                        return '<div class="mb-2 last:mb-0"><p class="text-xs font-bold text-slate-700">' +
+                            escapeHtml(branch.branch_name || 'Branch') + '</p><div class="mt-1 flex flex-wrap gap-1">' +
+                            badge(branch.membership_status || 'unknown', branch.membership_status === 'active' ? 'good' : 'warn') +
+                            roles.map((role) => badge(role.role_code, role.assignment_status === 'active' ? 'good' : 'warn')).join('') +
+                            '</div></div>';
+                    }).join('')
+                    : '<span class="text-xs text-slate-400">No branch membership</span>';
+                return '<tr>' +
+                    '<td><p class="font-extrabold text-slate-900">' + escapeHtml(member.display_name || 'Member') + '</p>' +
+                    '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(member.email || 'No email on profile') + '</p></td>' +
+                    '<td><div class="flex flex-col items-start gap-1">' + badge(accountStatus, member.account_status === 'active' && member.account_blocked !== true ? 'good' : 'warn') +
+                    badge(member.membership_status || 'unknown', member.membership_status === 'active' ? 'good' : 'warn') + '</div></td>' +
+                    '<td><div class="flex flex-wrap gap-1">' + orgRoleMarkup + '</div></td>' +
+                    '<td>' + branchMarkup + '</td></tr>';
+            }).join('');
+        }
+
+        function renderDirectory(directory) {
+            const organization = directory.organization || {};
+            const branches = Array.isArray(directory.branches) ? directory.branches : [];
+            const members = Array.isArray(directory.members) ? directory.members : [];
+            const owners = members.filter((member) =>
+                Array.isArray(member.organization_roles) &&
+                member.organization_roles.some((role) => role.role_code === 'owner' && role.assignment_status === 'active')
+            ).length;
+            el('gov-summary').innerHTML = [
+                summaryCard('Organization', organization.name || 'Organization', 'fa-building', 'Organization-level workspace'),
+                summaryCard('Branches', String(branches.length), 'fa-code-branch', 'Explicit branch identities'),
+                summaryCard('Members', String(members.length), 'fa-users', 'Organization membership records'),
+                summaryCard('Active owners', String(owners), 'fa-user-shield', 'Current eligible Owner assignments')
+            ].join('');
+            renderBranches(directory);
+            renderMembers(directory);
+            el('gov-loading').classList.add('hidden');
+            el('gov-error').classList.add('hidden');
+            el('gov-workspace').classList.remove('hidden');
+        }
+
+        async function loadDirectory(organizationId) {
+            state.selectedOrganizationId = organizationId;
+            el('gov-summary').innerHTML = '';
+            el('gov-branches').innerHTML = '';
+            el('gov-members').innerHTML = '<tr><td colspan="4" class="text-sm text-slate-500">Loading directory…</td></tr>';
+            el('gov-loading').classList.remove('hidden');
+            el('gov-loading').innerHTML = '<div class="flex items-center gap-3 text-sm font-semibold text-slate-600"><i class="fa-solid fa-circle-notch fa-spin text-blue-700" aria-hidden="true"></i> Loading the selected organization…</div>';
+            try {
+                const { data, error } = await state.client.rpc('get_my_organization_governance_directory', {
+                    p_organization_id: organizationId
+                });
+                if (error) throw error;
+                if (!data || typeof data !== 'object' || !data.organization) {
+                    throw new Error('The organization directory could not be loaded.');
+                }
+                renderDirectory(data);
+            } catch (error) {
+                console.error('[organization-governance] directory request failed:', error);
+                showError('We could not load this organization directory. Your access remains protected; please refresh or contact your platform administrator.');
+            }
+        }
+
+        async function initialize() {
+            let attempts = 0;
+            while (!(window.sbClient || window.supabaseClient) && attempts < 30) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                attempts++;
+            }
+            state.client = window.sbClient || window.supabaseClient;
+            if (!state.client?.auth) {
+                showError('The secure connection could not be initialized. Please refresh and sign in again.');
+                return;
+            }
+
+            try {
+                const { data: authData, error: authError } = await state.client.auth.getUser();
+                if (authError || !authData?.user) {
+                    window.location.replace('login.html');
+                    return;
+                }
+                const { data, error } = await state.client.rpc('list_my_organization_governance_options');
+                if (error) throw error;
+                state.options = Array.isArray(data) ? data : [];
+                if (!state.options.length) {
+                    showError('Your account does not currently have an active Organization Owner or Administrator assignment.');
+                    return;
+                }
+
+                const select = el('gov-organization-select');
+                select.innerHTML = '<option value="">Choose an organization</option>' + state.options.map((option) =>
+                    '<option value="' + escapeHtml(option.organization_id) + '">' +
+                    escapeHtml(option.organization_name || 'Organization') + ' · ' +
+                    escapeHtml((option.role_codes || []).map(humanize).join(', ')) + '</option>'
+                ).join('');
+                select.addEventListener('change', () => {
+                    const selected = state.options.find((option) => option.organization_id === select.value);
+                    if (!selected) return;
+                    void loadDirectory(selected.organization_id);
+                });
+                el('gov-loading').classList.add('hidden');
+                el('gov-workspace').classList.remove('hidden');
+                if (state.options.length === 1) {
+                    select.value = state.options[0].organization_id;
+                    await loadDirectory(state.options[0].organization_id);
+                }
+            } catch (error) {
+                console.error('[organization-governance] initialization failed:', error);
+                showError('Organization governance could not be loaded. This feature requires the organization access services to be enabled for this environment.');
+            }
+        }
+
+        void initialize();
+    })();
+    </script>
+</body>
+</html>
