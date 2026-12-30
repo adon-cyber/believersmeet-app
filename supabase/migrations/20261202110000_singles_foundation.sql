@@ -18,7 +18,9 @@ CREATE TABLE public.singles_age_gate (
 );
 
 ALTER TABLE public.singles_age_gate ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_age_gate FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT ON TABLE public.singles_age_gate TO authenticated;
 
 CREATE POLICY singles_age_gate_select_own
@@ -47,9 +49,18 @@ CREATE TABLE public.singles_consent_documents (
         'terms_acceptance',
         'privacy_notice'
     )),
-    document_version text NOT NULL CHECK (length(btrim(document_version)) BETWEEN 1 AND 80),
-    document_title text NOT NULL CHECK (length(btrim(document_title)) BETWEEN 1 AND 160),
-    document_body text NOT NULL CHECK (length(btrim(document_body)) BETWEEN 1 AND 100000),
+    document_version text NOT NULL CHECK (
+        document_version ~ '[^[:space:]]'
+        AND length(btrim(document_version)) BETWEEN 1 AND 80
+    ),
+    document_title text NOT NULL CHECK (
+        document_title ~ '[^[:space:]]'
+        AND length(btrim(document_title)) BETWEEN 1 AND 160
+    ),
+    document_body text NOT NULL CHECK (
+        document_body ~ '[^[:space:]]'
+        AND length(btrim(document_body)) BETWEEN 1 AND 100000
+    ),
     document_sha256 character(64) NOT NULL CHECK (document_sha256 ~ '^[0-9a-f]{64}$'),
     is_published boolean NOT NULL DEFAULT false,
     is_current boolean NOT NULL DEFAULT false,
@@ -93,6 +104,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_guard_consent_document_hash() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_guard_consent_document_hash()
     FROM PUBLIC, anon, authenticated;
 
@@ -105,7 +117,9 @@ CREATE UNIQUE INDEX singles_consent_documents_one_current_idx
     WHERE is_published = true AND is_current = true;
 
 ALTER TABLE public.singles_consent_documents ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_consent_documents FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT ON TABLE public.singles_consent_documents TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.singles_guard_consent_document_mutation()
@@ -150,6 +164,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_guard_consent_document_mutation() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_guard_consent_document_mutation()
     FROM PUBLIC, anon, authenticated;
 
@@ -176,7 +191,10 @@ CREATE TABLE public.singles_consents (
         'privacy_notice'
     )),
     consent_action text NOT NULL CHECK (consent_action IN ('granted', 'withdrawn')),
-    document_version text NOT NULL CHECK (length(btrim(document_version)) BETWEEN 1 AND 80),
+    document_version text NOT NULL CHECK (
+        document_version ~ '[^[:space:]]'
+        AND length(btrim(document_version)) BETWEEN 1 AND 80
+    ),
     document_sha256 character(64) NOT NULL CHECK (document_sha256 ~ '^[0-9a-f]{64}$'),
     recorded_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     CONSTRAINT singles_consents_document_fk
@@ -189,7 +207,9 @@ CREATE INDEX singles_consents_user_latest_idx
     ON public.singles_consents (user_id, consent_type, recorded_at DESC, id DESC);
 
 ALTER TABLE public.singles_consents ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_consents FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT ON TABLE public.singles_consents TO authenticated;
 
 CREATE POLICY singles_consents_select_own
@@ -204,7 +224,10 @@ CREATE POLICY singles_consents_select_own
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.singles_profiles (
     user_id uuid PRIMARY KEY REFERENCES public.singles_age_gate(user_id) ON DELETE CASCADE,
-    display_name text NOT NULL CHECK (length(btrim(display_name)) BETWEEN 2 AND 60),
+    display_name text NOT NULL CHECK (
+        display_name ~ '[^[:space:]]'
+        AND length(btrim(display_name)) BETWEEN 2 AND 60
+    ),
     gender_identity text NOT NULL CHECK (gender_identity IN (
         'man', 'woman', 'non_binary', 'self_described', 'prefer_not_to_say'
     )),
@@ -264,8 +287,10 @@ END;
 $function$;
 
 ALTER FUNCTION public.record_singles_age_gate(date) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.record_singles_age_gate(date)
     FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.record_singles_age_gate(date)
     TO authenticated;
 
@@ -274,13 +299,17 @@ CREATE INDEX singles_profiles_active_location_idx
     WHERE profile_status = 'active';
 
 ALTER TABLE public.singles_profiles ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_profiles FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT ON TABLE public.singles_profiles TO authenticated;
+
 GRANT INSERT (
     user_id, display_name, gender_identity,
     relationship_intention, christian_declaration, bio, occupation,
     interests, country_code, region, district
 ) ON public.singles_profiles TO authenticated;
+
 GRANT UPDATE (
     display_name, gender_identity, relationship_intention,
     christian_declaration, bio, occupation, interests,
@@ -322,6 +351,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_touch_updated_at() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_touch_updated_at()
     FROM PUBLIC, anon, authenticated;
 
@@ -355,13 +385,17 @@ CREATE TABLE public.singles_preferences (
 );
 
 ALTER TABLE public.singles_preferences ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_preferences FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT ON TABLE public.singles_preferences TO authenticated;
+
 GRANT INSERT (
     user_id, minimum_age, maximum_age, preferred_gender_identities,
     preferred_relationship_intentions, preferred_country_code,
     preferred_region, preferred_district
 ) ON public.singles_preferences TO authenticated;
+
 GRANT UPDATE (
     minimum_age, maximum_age, preferred_gender_identities,
     preferred_relationship_intentions, preferred_country_code,
@@ -404,8 +438,11 @@ CREATE INDEX singles_blocks_blocked_user_idx
     ON public.singles_blocks (blocked_user_id, blocker_user_id);
 
 ALTER TABLE public.singles_blocks ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_blocks FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT, DELETE ON TABLE public.singles_blocks TO authenticated;
+
 GRANT INSERT (blocker_user_id, blocked_user_id) ON public.singles_blocks TO authenticated;
 
 CREATE POLICY singles_blocks_select_own
@@ -437,6 +474,10 @@ CREATE TABLE public.singles_reports (
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     CONSTRAINT singles_reports_no_self_report CHECK (
         reported_user_id IS NULL OR reporter_user_id <> reported_user_id
+    ),
+    CONSTRAINT singles_reports_resolution_note_required CHECK (
+        report_status NOT IN ('resolved', 'dismissed')
+        OR (resolution_note IS NOT NULL AND resolution_note ~ '[^[:space:]]')
     )
 );
 
@@ -445,10 +486,14 @@ CREATE INDEX singles_reports_open_idx
     WHERE report_status IN ('open', 'reviewing');
 
 ALTER TABLE public.singles_reports ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_reports FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT ON TABLE public.singles_reports TO authenticated;
+
 GRANT INSERT (reporter_user_id, reported_user_id, reason, details)
     ON public.singles_reports TO authenticated;
+
 GRANT UPDATE (report_status, resolution_note)
     ON public.singles_reports TO authenticated;
 
@@ -487,8 +532,10 @@ AS $function$
 $function$;
 
 ALTER FUNCTION public.list_my_singles_reports() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.list_my_singles_reports()
     FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.list_my_singles_reports()
     TO authenticated;
 
@@ -540,6 +587,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_guard_report_moderation_audit() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_guard_report_moderation_audit()
     FROM PUBLIC, anon, authenticated;
 
@@ -592,6 +640,7 @@ AS $function$
 $function$;
 
 ALTER FUNCTION public.singles_has_current_consents(uuid) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_has_current_consents(uuid)
     FROM PUBLIC, anon, authenticated;
 
@@ -626,6 +675,7 @@ AS $function$
 $function$;
 
 ALTER FUNCTION public.singles_has_current_photo_consent(uuid) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_has_current_photo_consent(uuid)
     FROM PUBLIC, anon, authenticated;
 
@@ -667,6 +717,7 @@ AS $function$
 $function$;
 
 ALTER FUNCTION public.singles_has_profile_collection_consents(uuid) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_has_profile_collection_consents(uuid)
     FROM PUBLIC, anon, authenticated;
 
@@ -711,7 +762,9 @@ BEGIN
         RAISE EXCEPTION 'Consent action must be granted or withdrawn.' USING ERRCODE = '22023';
     END IF;
 
-    IF p_document_version IS NULL OR length(btrim(p_document_version)) NOT BETWEEN 1 AND 80 THEN
+    IF p_document_version IS NULL
+       OR p_document_version !~ '[^[:space:]]'
+       OR length(btrim(p_document_version)) NOT BETWEEN 1 AND 80 THEN
         RAISE EXCEPTION 'A valid document version is required.' USING ERRCODE = '22023';
     END IF;
 
@@ -783,8 +836,10 @@ END;
 $function$;
 
 ALTER FUNCTION public.record_singles_consent(text, text, text) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.record_singles_consent(text, text, text)
     FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.record_singles_consent(text, text, text)
     TO authenticated;
 
@@ -921,6 +976,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_guard_profile_write() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_guard_profile_write()
     FROM PUBLIC, anon, authenticated;
 
@@ -954,8 +1010,10 @@ END;
 $function$;
 
 ALTER FUNCTION public.activate_singles_profile() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.activate_singles_profile()
     FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.activate_singles_profile()
     TO authenticated;
 
@@ -981,8 +1039,10 @@ END;
 $function$;
 
 ALTER FUNCTION public.pause_singles_profile() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.pause_singles_profile()
     FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.pause_singles_profile()
     TO authenticated;
 
@@ -1010,10 +1070,14 @@ CREATE INDEX singles_profile_photos_user_order_idx
     ON public.singles_profile_photos (user_id, display_order);
 
 ALTER TABLE public.singles_profile_photos ENABLE ROW LEVEL SECURITY;
+
 REVOKE ALL ON TABLE public.singles_profile_photos FROM PUBLIC, anon, authenticated;
+
 GRANT SELECT, DELETE ON TABLE public.singles_profile_photos TO authenticated;
+
 GRANT INSERT (photo_id, user_id, object_path, display_order)
     ON public.singles_profile_photos TO authenticated;
+
 GRANT UPDATE (moderation_status, moderation_note)
     ON public.singles_profile_photos TO authenticated;
 
@@ -1077,6 +1141,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_guard_profile_photo_insert() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_guard_profile_photo_insert()
     FROM PUBLIC, anon, authenticated;
 
@@ -1084,8 +1149,10 @@ CREATE TRIGGER singles_profile_photos_guard_insert
     BEFORE INSERT ON public.singles_profile_photos
     FOR EACH ROW EXECUTE FUNCTION public.singles_guard_profile_photo_insert();
 
--- Photo-scoped visibility helper. The UUID argument is a random photo ID,
--- not a user ID, limiting its value as a profile-participation oracle.
+-- Photo-scoped Super Admin moderation helper. The UUID argument is a random
+-- photo ID, not a user ID. Owners retain access through owner SELECT policies;
+-- cross-member photo visibility will be introduced only with the later secure
+-- discovery tranche.
 CREATE OR REPLACE FUNCTION public.can_view_singles_photo(p_photo_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -1109,59 +1176,37 @@ AS $function$
               AND target_age.date_of_birth <= (CURRENT_DATE - INTERVAL '18 years')::date
               AND target_account.status = 'active'
               AND COALESCE(target_account.is_blocked, false) = false
-              AND (
-                  -- Super Admin review includes pending, approved and rejected photos
-                  -- while the target's five required and optional photo consents
-                  -- remain current.
-                  (
-                      target_photo.moderation_status IN ('pending', 'approved', 'rejected')
-                      AND public.is_super_admin()
-                      AND public.singles_has_current_consents(target_singles.user_id)
-                      AND public.singles_has_current_photo_consent(target_singles.user_id)
-                  )
-                  OR
-                  (
-                      target_photo.moderation_status = 'approved'
-                      AND target_singles.profile_status = 'active'
-                      AND target_singles.christian_declaration = true
-                      AND public.singles_has_current_consents(target_singles.user_id)
-                      AND public.singles_has_current_photo_consent(target_singles.user_id)
-                      AND EXISTS (
-                          SELECT 1
-                          FROM public.singles_profiles AS viewer_singles
-                          JOIN public.profiles AS viewer_account
-                            ON viewer_account.id = viewer_singles.user_id
-                          JOIN public.singles_age_gate AS viewer_age
-                            ON viewer_age.user_id = viewer_singles.user_id
-                          WHERE viewer_singles.user_id = (SELECT auth.uid())
-                            AND viewer_singles.profile_status = 'active'
-                            AND viewer_singles.christian_declaration = true
-                            AND viewer_age.date_of_birth <= (CURRENT_DATE - INTERVAL '18 years')::date
-                            AND viewer_account.status = 'active'
-                            AND COALESCE(viewer_account.is_blocked, false) = false
-                            AND public.singles_has_current_consents(viewer_singles.user_id)
-                      )
-                      AND NOT EXISTS (
-                          SELECT 1
-                          FROM public.singles_blocks AS b
-                          WHERE (b.blocker_user_id = (SELECT auth.uid()) AND b.blocked_user_id = target_singles.user_id)
-                             OR (b.blocker_user_id = target_singles.user_id AND b.blocked_user_id = (SELECT auth.uid()))
-                      )
-                  )
-              )
+              -- Super Admin moderation includes pending, approved and rejected
+              -- photos only while existing account, age and consent safeguards
+              -- remain satisfied. Ordinary members cannot view other members.
+              AND target_photo.moderation_status IN ('pending', 'approved', 'rejected')
+              AND public.is_super_admin()
+              AND public.singles_has_current_consents(target_singles.user_id)
+              AND public.singles_has_current_photo_consent(target_singles.user_id)
         ),
         false
     );
 $function$;
 
 ALTER FUNCTION public.can_view_singles_photo(uuid) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.can_view_singles_photo(uuid)
     FROM PUBLIC, anon;
+
 GRANT EXECUTE ON FUNCTION public.can_view_singles_photo(uuid)
     TO authenticated;
 
 CREATE POLICY singles_profile_photos_select_authorized
     ON public.singles_profile_photos FOR SELECT TO authenticated
+    USING (
+        user_id = (SELECT auth.uid())
+        OR public.can_view_singles_photo(photo_id)
+    );
+
+-- Restrictive guard keeps future permissive SELECT policies from granting
+-- cross-member access before secure discovery is introduced.
+CREATE POLICY singles_profile_photos_select_visibility_guard
+    ON public.singles_profile_photos AS RESTRICTIVE FOR SELECT TO authenticated
     USING (
         user_id = (SELECT auth.uid())
         OR public.can_view_singles_photo(photo_id)
@@ -1222,6 +1267,7 @@ END;
 $function$;
 
 ALTER FUNCTION public.singles_guard_photo_moderation_audit() OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.singles_guard_photo_moderation_audit()
     FROM PUBLIC, anon, authenticated;
 
@@ -1290,6 +1336,26 @@ CREATE POLICY singles_photos_authorized_profile_select
         )
     );
 
+-- Restrictive guard prevents any other permissive Storage policy from exposing
+-- another member's Singles object before the secure discovery tranche.
+CREATE POLICY singles_photos_select_visibility_guard
+    ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated
+    USING (
+        bucket_id <> 'singles-photos'
+        OR split_part(name, '/', 1) = (SELECT auth.uid())::text
+        OR EXISTS (
+            SELECT 1
+            FROM public.singles_profile_photos AS photo
+            WHERE photo.object_path = storage.objects.name
+              AND public.can_view_singles_photo(photo.photo_id)
+        )
+    );
+
+-- Anonymous access must not expose Singles objects through another permissive
+-- Storage policy; private Singles photos remain unavailable without a user.
+CREATE POLICY singles_photos_select_anonymous_guard
+    ON storage.objects AS RESTRICTIVE FOR SELECT TO anon
+    USING (bucket_id <> 'singles-photos');
 
 -- Re-check the account, profile and current consents at the actual Storage
 -- object upload. A valid metadata row created earlier must not be reusable
@@ -1330,8 +1396,10 @@ AS $function$
 $function$;
 
 ALTER FUNCTION public.can_upload_singles_photo(text) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.can_upload_singles_photo(text)
     FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.can_upload_singles_photo(text) TO authenticated;
 
 CREATE POLICY singles_photos_owner_insert
