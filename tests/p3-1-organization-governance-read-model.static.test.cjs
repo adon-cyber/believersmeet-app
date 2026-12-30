@@ -610,3 +610,18 @@ test('the P3.1 design keeps Finance, Pastoral Care and branch authority explicit
   assert.match(design, /Pastoral Care notes remain visible only to the assigned, active caregiver/);
   assert.match(design, /Branch Admin authority never extends to another branch/);
 });
+
+test('the governance workspace uses only the secured directory RPCs and remains read-only', () => {
+  const page = read('organization-governance.html');
+  const navigation = read('js/workspace-nav.js');
+  assert.match(page, /list_my_organization_governance_options/);
+  assert.match(page, /get_my_organization_governance_directory/);
+  assert.match(page, /escapeHtml\(value\)/);
+  assert.match(page, /Organization Governance/);
+  assert.match(page, /read-only/);
+  assert.doesNotMatch(page, /\.from\(['"](?:church_organizations|church_organization_branches|organization_memberships|branch_memberships|organization_role_assignments|branch_role_assignments)['"]\)/);
+  assert.doesNotMatch(page, /\.rpc\(['"][^'"]*(?:assign|revoke|transfer|suspend|reactivate)[^'"]*['"]/i);
+  assert.match(navigation, /client\.rpc\('list_my_organization_governance_options'\)/);
+  assert.match(navigation, /__bmCanManageOrganizationGovernance/);
+  assert.match(navigation, /href: 'organization-governance\.html'/);
+});
