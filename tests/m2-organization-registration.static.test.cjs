@@ -138,6 +138,6 @@ test('PostgreSQL fixture covers Owner-only request, platform review, feedback, r
   assert.match(runtime, /super_admin_review_organization_branch_registration_application/);
   assert.match(runtime, /ENT-02/);
   assert.match(runtime, /existing organization billing account/);
-  assert.match(runtime, /No duplicate Owner or organization/);
+  assert.match(runtime, /additional branch approval reuses the existing organization billing account and creates no duplicate Owner or organization/);
   assert.doesNotMatch(runtime, /namosoubpvwbspuczzqj|tgwbhvutozgcmnthxhzo|SERVICE_ROLE_KEY|SUPABASE_URL/i);
 });
