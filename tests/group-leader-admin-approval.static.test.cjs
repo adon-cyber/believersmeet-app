@@ -38,7 +38,7 @@ test('Community group cards render before membership, roster and Group Admin det
     const init = page.slice(initStart, initEnd);
     assert.ok(init.indexOf('void loadGroups()') < init.indexOf('fetchUserMemberships()'));
     assert.match(init, /loadGroupAssignableMembers\(\)\s*\.then/);
-    assert.match(init, /loadChurchGroups\(currentUserProfile\.church_id \|\| null\)\s*\.catch/);
+    assert.match(init, /loadChurchGroups\(activeGroupChurchId \|\| null\)\s*\.catch/);
 
     const loadStart = page.indexOf('async function loadGroups()');
     const loadEnd = page.indexOf('async function refreshGroupMemberships()', loadStart);
