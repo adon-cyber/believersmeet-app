@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - work/m2-organization-registration-20261231
+  push:
+    branches:
+      - work/m2-organization-affiliations-20261231
 
 permissions:
   contents: read
