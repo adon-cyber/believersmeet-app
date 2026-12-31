@@ -330,7 +330,7 @@ BEGIN
         RAISE EXCEPTION 'An organisation cannot affiliate with itself.'
             USING ERRCODE = '22023';
     END IF;
-    IF p_affiliation_type NOT IN ('denominational_member', 'church_network_member', 'ministry_partner') THEN
+    IF p_affiliation_type IS NULL OR p_affiliation_type NOT IN ('denominational_member', 'church_network_member', 'ministry_partner') THEN
         RAISE EXCEPTION 'Choose a valid affiliation relationship type.'
             USING ERRCODE = '22023';
     END IF;
@@ -576,7 +576,7 @@ BEGIN
         RAISE EXCEPTION 'Sign in and choose an affiliation request.'
             USING ERRCODE = '42501';
     END IF;
-    IF p_decision NOT IN ('approve', 'reject') THEN
+    IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject') THEN
         RAISE EXCEPTION 'Choose approve or reject.'
             USING ERRCODE = '22023';
     END IF;
@@ -680,7 +680,7 @@ BEGIN
         RAISE EXCEPTION 'Sign in and select the affiliation request to resubmit.'
             USING ERRCODE = '42501';
     END IF;
-    IF p_affiliation_type NOT IN ('denominational_member', 'church_network_member', 'ministry_partner')
+    IF p_affiliation_type IS NULL OR p_affiliation_type NOT IN ('denominational_member', 'church_network_member', 'ministry_partner')
        OR v_reason IS NULL OR pg_catalog.char_length(v_reason) NOT BETWEEN 10 AND 1500
        OR p_directory_sharing_consent IS DISTINCT FROM true THEN
         RAISE EXCEPTION 'Confirm directory-only sharing, select a relationship type and enter a reason between 10 and 1500 characters.'
@@ -976,7 +976,7 @@ BEGIN
         RAISE EXCEPTION 'Unauthorized: Super Admin access is required to review organisation affiliations.'
             USING ERRCODE = '42501';
     END IF;
-    IF p_application_id IS NULL OR p_decision NOT IN ('approve', 'request_changes', 'reject') THEN
+    IF p_application_id IS NULL OR p_decision IS NULL OR p_decision NOT IN ('approve', 'request_changes', 'reject') THEN
         RAISE EXCEPTION 'Choose a valid affiliation application and review decision.'
             USING ERRCODE = '22023';
     END IF;
