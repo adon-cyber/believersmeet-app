@@ -45,7 +45,7 @@
         }
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
@@ -684,8 +684,8 @@
         }
         .bm-events-page .bm-ticket-code-panel p { margin: 0; color: #64748b; font-size: .7rem; line-height: 1.5; text-align: center; }
 
-        /* Verified admission barcode: real reference, print-safe and scanner-readable. */
-        .bm-events-page .bm-ticket-barcode-wrap {
+        /* Verified admission QR: compact, print-safe and scanner-readable. */
+        .bm-events-page .bm-ticket-qr-wrap {
             display: grid;
             justify-items: center;
             gap: .35rem;
@@ -695,15 +695,26 @@
             border: 1px solid #e2e8f0;
             border-radius: .65rem;
             max-width: 100%;
+            break-inside: avoid;
         }
-        .bm-events-page .bm-ticket-barcode {
-            display: block;
-            width: 100%;
-            max-width: 360px;
-            min-height: 58px;
+        .bm-events-page .bm-ticket-qr {
+            display: grid;
+            place-items: center;
+            width: 208px;
+            height: 208px;
+            max-width: 100%;
+            padding: 8px;
             background: #ffffff;
         }
-        .bm-events-page .bm-ticket-barcode-caption {
+        .bm-events-page .bm-ticket-qr img,
+        .bm-events-page .bm-ticket-qr canvas {
+            display: block;
+            width: 192px !important;
+            height: 192px !important;
+            max-width: 100%;
+            image-rendering: pixelated;
+        }
+        .bm-events-page .bm-ticket-qr-caption {
             color: #475569;
             font-size: .62rem;
             font-weight: 750;
@@ -724,19 +735,25 @@
             border-radius: .75rem;
         }
         @media print {
-            body.bm-print-coupon .bm-ticket-barcode-wrap {
+            body.bm-print-coupon .bm-ticket-qr-wrap {
                 border: 0 !important;
                 padding: 2mm !important;
                 margin: 3mm auto !important;
                 background: #ffffff !important;
                 break-inside: avoid !important;
             }
-            body.bm-print-coupon .bm-ticket-barcode {
-                max-width: 100% !important;
-                min-height: 18mm !important;
+            body.bm-print-coupon .bm-ticket-qr {
+                width: 54mm !important;
+                height: 54mm !important;
+                padding: 2mm !important;
                 background: #ffffff !important;
                 print-color-adjust: exact !important;
                 -webkit-print-color-adjust: exact !important;
+            }
+            body.bm-print-coupon .bm-ticket-qr img,
+            body.bm-print-coupon .bm-ticket-qr canvas {
+                width: 50mm !important;
+                height: 50mm !important;
             }
         }
 
@@ -1017,15 +1034,15 @@
             <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3" aria-labelledby="event-checkin-scan-title">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission barcode</h4>
-                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the Code 128 barcode on a verified BelieversMeet pass. The scan fills the verification field and sends it to the secure check-in service.</p>
+                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission QR code</h4>
+                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the QR code on a verified BelieversMeet pass. Previously issued Code 128 passes remain scannable during the transition. The scan is sent to the secure check-in service.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="event-checkin-scan-start" class="px-4 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-lg text-xs"> <i class="fas fa-camera mr-1" aria-hidden="true"></i> Scan &amp; Verify</button>
                         <button type="button" id="event-checkin-scan-stop" class="hidden px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-lg text-xs">Stop camera</button>
                     </div>
                 </div>
-                <div id="event-checkin-scan-reader" class="hidden" aria-label="Camera barcode scanner"></div>
+                <div id="event-checkin-scan-reader" class="hidden" aria-label="Camera QR scanner"></div>
                 <p id="event-checkin-scan-status" class="text-xs text-sky-800" role="status" aria-live="polite">Camera access is requested only when you press Scan &amp; Verify. Manual verification remains available below.</p>
             </div>
 
@@ -2414,7 +2431,7 @@ async function handleEventCheckinLookup(e) {
             `).join('') + (matches.length > 10
                 ? '<p class="text-xs text-gray-500">Showing the first 10 matches. Refine your search to narrow the list.</p>'
                 : '');
-            renderEventAdmissionBarcodes(lookupResults);
+            renderEventAdmissionQrCodes(lookupResults);
 
             lookupResults.querySelectorAll('[data-use-event-checkin-reference]').forEach(button => {
                 button.addEventListener('click', () => {
@@ -2513,26 +2530,31 @@ async function startEventCheckinScanner() {
     }
     if (typeof window.Html5Qrcode !== 'function' ||
         !window.Html5QrcodeSupportedFormats ||
-        typeof window.Html5QrcodeSupportedFormats.CODE_128 !== 'number') {
-        showEventCheckinScanStatus('The barcode scanning library could not be loaded. Use the manual verification field below.', true);
+        typeof window.Html5QrcodeSupportedFormats.QR_CODE !== 'number') {
+        showEventCheckinScanStatus('The QR scanner could not be loaded. Use the manual verification field below.', true);
         return;
     }
     if (eventCheckinScanner) return;
 
+    const scanFormats = [Html5QrcodeSupportedFormats.QR_CODE];
+    if (typeof Html5QrcodeSupportedFormats.CODE_128 === 'number') {
+        scanFormats.push(Html5QrcodeSupportedFormats.CODE_128);
+    }
+
     if (startButton) startButton.classList.add('hidden');
     if (stopButton) stopButton.classList.remove('hidden');
     if (reader) reader.classList.remove('hidden');
-    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then point it at the printed barcode.');
+    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then hold the QR code inside the frame.');
 
     try {
         const scanner = new Html5Qrcode('event-checkin-scan-reader', {
             verbose: false,
-            formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128]
+            formatsToSupport: scanFormats
         });
         eventCheckinScanner = scanner;
         await scanner.start(
             { facingMode: 'environment' },
-            { fps: 10, qrbox: { width: 300, height: 112 }, aspectRatio: 2 },
+            { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
             async decodedText => {
                 if (eventCheckinScanBusy) return;
                 eventCheckinScanBusy = true;
@@ -2540,11 +2562,11 @@ async function startEventCheckinScanner() {
                 const acceptedReference = /^(?:BM-TKT-[0-9A-F-]{36}|BM-GUEST-TKT-[0-9A-F-]{36}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
                 await stopEventCheckinScanner(
                     acceptedReference
-                        ? 'Barcode captured. BelieversMeet is verifying it against the selected event.'
-                        : 'A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
+                        ? 'Admission code captured. BelieversMeet is verifying it against the selected event.'
+                        : 'A code was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
                 );
                 if (!acceptedReference) {
-                    showEventCheckinScanStatus('A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
+                    showEventCheckinScanStatus('A code was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
                     return;
                 }
                 if (!referenceInput || !checkinForm) {
@@ -2557,9 +2579,9 @@ async function startEventCheckinScanner() {
             },
             () => {}
         );
-        showEventCheckinScanStatus('Camera ready. Hold the Code 128 barcode steady inside the frame.');
+        showEventCheckinScanStatus('Camera ready. Hold the QR code steady inside the frame. Older Code 128 passes are also supported.');
     } catch (error) {
-        console.error('[events] barcode scanner could not start:', error);
+        console.error('[events] admission scanner could not start:', error);
         await stopEventCheckinScanner();
         const message = String(error?.message || error || 'Camera could not be started.');
         const cameraDenied = /permission|denied|notallowed|not allowed/i.test(message);
@@ -4251,7 +4273,7 @@ async function handleCreateEvent(e) {
         }));
 
         container.innerHTML = cards.join('');
-        renderEventAdmissionBarcodes(container);
+        renderEventAdmissionQrCodes(container);
     }
     async function searchCoupon() {
     const queryVal =
@@ -4328,41 +4350,41 @@ function isEventAdmissionReference(value) {
     return /^(?:BM-TKT-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|BM-GUEST-TKT-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
 }
 
-function renderEventAdmissionBarcodes(root = document) {
+function renderEventAdmissionQrCodes(root = document) {
     if (!root || typeof root.querySelectorAll !== 'function') return;
-    root.querySelectorAll('svg[data-event-ticket-barcode]').forEach(svg => {
-        const reference = String(svg.dataset.eventTicketBarcode || '').trim();
+    root.querySelectorAll('[data-event-ticket-qr]').forEach(container => {
+        const reference = String(container.dataset.eventTicketQr || '').trim().toUpperCase();
         if (!isEventAdmissionReference(reference)) {
-            svg.remove();
+            container.remove();
             return;
         }
-        if (svg.dataset.barcodeRendered === 'true') return;
-        if (typeof window.JsBarcode !== 'function') {
+        if (container.dataset.qrRendered === 'true') return;
+        if (typeof window.QRCode !== 'function') {
             const fallback = document.createElement('p');
-            fallback.className = 'bm-ticket-barcode-caption';
-            fallback.textContent = 'Barcode generator unavailable. Use the printed reference above for manual verification.';
-            svg.replaceWith(fallback);
+            fallback.className = 'bm-ticket-qr-caption';
+            fallback.textContent = 'QR generation is unavailable. Use the printed reference above for manual verification.';
+            container.replaceWith(fallback);
             return;
         }
         try {
-            window.JsBarcode(svg, reference, {
-                format: 'CODE128',
-                lineColor: '#111827',
-                background: '#ffffff',
-                width: 2,
-                height: 62,
-                displayValue: false,
-                margin: 8
+            container.replaceChildren();
+            new window.QRCode(container, {
+                text: reference,
+                width: 192,
+                height: 192,
+                colorDark: '#111827',
+                colorLight: '#ffffff',
+                correctLevel: window.QRCode.CorrectLevel.M
             });
-            svg.dataset.barcodeRendered = 'true';
-            svg.setAttribute('role', 'img');
-            svg.setAttribute('aria-label', 'Code 128 admission barcode for ' + reference);
+            container.dataset.qrRendered = 'true';
+            container.setAttribute('role', 'img');
+            container.setAttribute('aria-label', 'QR admission code for ' + reference);
         } catch (error) {
-            console.warn('[events] admission barcode rendering failed:', error);
+            console.warn('[events] admission QR rendering failed:', error);
             const fallback = document.createElement('p');
-            fallback.className = 'bm-ticket-barcode-caption';
-            fallback.textContent = 'Barcode could not be rendered. Use the printed reference above for manual verification.';
-            svg.replaceWith(fallback);
+            fallback.className = 'bm-ticket-qr-caption';
+            fallback.textContent = 'QR could not be rendered. Use the printed admission reference for manual verification.';
+            container.replaceWith(fallback);
         }
     });
 }
@@ -4401,8 +4423,8 @@ function buildVerifiedAdmissionPassMarkup(options = {}) {
             '<div class="bm-ticket-detail-grid"><div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span><strong>' + escapeHtml(eventDate) + '</strong></div>' +
             '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>' +
             '<div class="bm-ticket-detail bm-ticket-detail-wide"><span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> ADMISSION TYPE</span><strong>' + escapeHtml(label) + ' · ' + escapeHtml(amountDisplay || 'Verified admission') + '</strong></div></div>' +
-            '<aside class="bm-ticket-code-panel" aria-label="Verified admission barcode"><div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">UNIQUE ADMISSION REFERENCE</span><span class="bm-ticket-code-flag">ISSUED</span></div>' +
-            '<strong class="bm-ticket-code">' + escapeHtml(code) + '</strong><div class="bm-ticket-barcode-wrap"><svg class="bm-ticket-barcode" data-event-ticket-barcode="' + escapeHtml(code) + '"></svg><span class="bm-ticket-barcode-caption">Scan this Code 128 barcode at event check-in</span></div>' +
+            '<aside class="bm-ticket-code-panel" aria-label="Verified admission QR code"><div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">UNIQUE ADMISSION REFERENCE</span><span class="bm-ticket-code-flag">ISSUED</span></div>' +
+            '<strong class="bm-ticket-code">' + escapeHtml(code) + '</strong><div class="bm-ticket-qr-wrap"><div class="bm-ticket-qr" data-event-ticket-qr="' + escapeHtml(code) + '"></div><span class="bm-ticket-qr-caption">Scan this QR code at event check-in</span></div>' +
             '<p>This pass is checked against the selected event. A previously used pass cannot be admitted again.</p></aside></div>' +
         '<footer class="bm-ticket-footer"><div><strong>Please present this pass at the event entrance.</strong><span>Payment and admission status are verified by BelieversMeet when scanned.</span></div><span class="bm-ticket-footer-brand">' + escapeHtml(churchName) + '</span></footer>' +
         '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(\'' + escapeHtml(safeCardId) + '\')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Verified Pass</button></div></article>';
@@ -4570,7 +4592,7 @@ async function renderCouponCards(regList) {
             '</p></aside></div></article>';
     }).join('');
 
-    renderEventAdmissionBarcodes(container);
+    renderEventAdmissionQrCodes(container);
 }
 
     function escapeHtml(value) {
