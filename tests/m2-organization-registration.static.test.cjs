@@ -125,7 +125,10 @@ test('additional branch migration securely provisions into the target organizati
   assert.match(branchMigration, /REVOKE ALL ON TABLE private\.organization_branch_registration_applications/);
   assert.match(branchMigration, /create_my_organization_branch_registration_application/);
   assert.match(branchMigration, /role_assignment\.role_code = 'owner'/);
-  assert.match(branchMigration, /believersmeet\.organization_branch_application_id/);
+  assert.match(branchMigration, /CREATE TABLE private\.organization_branch_provisioning_authorizations/);
+  assert.match(branchMigration, /backend_pid = pg_catalog\.pg_backend_pid\(\)/);
+  assert.match(branchMigration, /transaction_id = pg_catalog\.txid_current\(\)/);
+  assert.doesNotMatch(branchMigration, /current_setting\('believersmeet\.organization_branch_application_id'/);
   assert.match(branchMigration, /branch_status/);
   assert.match(branchMigration, /ON CONFLICT \(organization_id\) DO NOTHING/);
   assert.match(branchMigration, /billing_account_unchanged/);
