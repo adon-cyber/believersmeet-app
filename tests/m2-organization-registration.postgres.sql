@@ -5,6 +5,11 @@
 \ir p3-release-migration-chain.postgres.sql
 
 ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS admin_feedback text;
+-- The full application schema stores both legacy join-code fields. The compact
+-- M2/P3 fixture adds them so branch approval can exercise the actual code-release
+-- behavior used by the Owner-facing application-status RPC.
+ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS join_code text;
+ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS code text;
 
 CREATE OR REPLACE FUNCTION public.is_super_admin()
 RETURNS boolean
