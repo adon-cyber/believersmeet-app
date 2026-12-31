@@ -474,7 +474,7 @@ DECLARE
     v_application_status text;
     v_feedback text := NULLIF(pg_catalog.btrim(COALESCE(p_feedback, '')), '');
 BEGIN
-    IF v_actor_id IS NULL OR p_application_id IS NULL OR p_decision NOT IN ('accept', 'decline') THEN
+    IF v_actor_id IS NULL OR p_application_id IS NULL OR p_decision IS NULL OR p_decision NOT IN ('accept', 'decline') THEN
         RAISE EXCEPTION 'Choose a valid incoming affiliation request and consent decision.'
             USING ERRCODE = '22023';
     END IF;
@@ -683,7 +683,7 @@ BEGIN
         RAISE EXCEPTION 'Unauthorized: Super Admin access is required to review organisation affiliations.'
             USING ERRCODE = '42501';
     END IF;
-    IF p_application_id IS NULL OR p_decision NOT IN ('approve', 'reject') THEN
+    IF p_application_id IS NULL OR p_decision IS NULL OR p_decision NOT IN ('approve', 'reject') THEN
         RAISE EXCEPTION 'Choose a valid affiliation application and approve/reject decision.'
             USING ERRCODE = '22023';
     END IF;
