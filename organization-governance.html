@@ -320,7 +320,8 @@
             currentUserId: null,
             directory: null,
             roleDialogTarget: null,
-            invitationToRevoke: null
+            invitationToRevoke: null,
+            branchApplicationEditingId: null
         };
 
         function escapeHtml(value) {
@@ -512,6 +513,7 @@
                     badge(labels[status] || humanize(status), status === 'approved' ? 'good' : status === 'rejected' ? 'warn' : '') +
                     '</div>' +
                     (application.review_feedback ? '<p class="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">' + escapeHtml(application.review_feedback) + '</p>' : '') +
+                    (status === 'changes_requested' ? '<button type="button" class="mt-3 bm-gov-action primary" data-gov-branch-edit="' + escapeHtml(application.application_id) + '">Revise and Resubmit</button>' : '') +
                     (isApproved ? '<div class="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-emerald-50 px-3 py-2"><span class="text-xs font-semibold text-emerald-900">Member join code</span><code class="rounded bg-white px-2 py-1 text-sm font-black tracking-wider text-emerald-900">' + escapeHtml(application.join_code) + '</code></div>' : '') +
                     '</article>';
             }).join('');
@@ -565,23 +567,36 @@
             button.disabled = true;
             button.textContent = 'Submitting…';
             try {
-                const { data, error } = await state.client.rpc(
-                    'create_my_organization_branch_registration_application',
-                    {
-                        p_organization_id: state.selectedOrganizationId,
-                        p_branch_name: branchName,
-                        p_branch_location: location,
-                        p_branch_address: address,
-                        p_country_code: countryCode,
-                        p_branch_code: branchCode || null,
-                        p_logo_url: logoUrl || null
-                    }
-                );
+                const rpcName = state.branchApplicationEditingId
+                ? 'update_my_organization_branch_registration_application'
+                : 'create_my_organization_branch_registration_application';
+            const rpcArguments = state.branchApplicationEditingId
+                ? {
+                    p_application_id: state.branchApplicationEditingId,
+                    p_branch_name: branchName,
+                    p_branch_location: location,
+                    p_branch_address: address,
+                    p_country_code: countryCode,
+                    p_branch_code: branchCode || null,
+                    p_logo_url: logoUrl || null
+                }
+                : {
+                    p_organization_id: state.selectedOrganizationId,
+                    p_branch_name: branchName,
+                    p_branch_location: location,
+                    p_branch_address: address,
+                    p_country_code: countryCode,
+                    p_branch_code: branchCode || null,
+                    p_logo_url: logoUrl || null
+                };
+            const { data, error } = await state.client.rpc(rpcName, rpcArguments);
                 if (error) throw error;
                 const result = Array.isArray(data) ? data[0] : data;
                 if (!result?.application_id) throw new Error('The server did not confirm the branch application.');
                 form.reset();
-                feedback.textContent = 'Branch application submitted. It will appear in this list and must be approved by BelieversMeet before the new branch can accept members.';
+                state.branchApplicationEditingId = null;
+                button.textContent = 'Submit for Review';
+                feedback.textContent = 'Branch application submitted or resubmitted. It will appear in this list and must be approved by BelieversMeet before the new branch can accept members.';
                 feedback.className = 'mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800';
                 feedback.classList.remove('hidden');
                 await loadBranchRegistrationApplications();
@@ -1117,9 +1132,45 @@
             el('gov-branch-registration-cancel').addEventListener('click', () => {
                 el('gov-branch-registration-panel').classList.add('hidden');
                 el('gov-branch-registration-form').reset();
+                state.branchApplicationEditingId = null;
+                el('gov-branch-registration-submit').textContent = 'Submit for Review';
                 el('gov-branch-registration-feedback').classList.add('hidden');
             });
             el('gov-branch-registration-form').addEventListener('submit', submitBranchRegistrationApplication);
+            el('gov-branch-applications').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-gov-branch-edit]');
+                if (!button) return;
+                const applicationId = button.dataset.govBranchEdit;
+                void (async () => {
+                    const { data, error } = await state.client.rpc(
+                        'list_my_organization_branch_registration_applications',
+                        { p_organization_id: state.selectedOrganizationId }
+                    );
+                    if (error) {
+                        showFeedback('The branch application could not be opened for editing.', 'error');
+                        return;
+                    }
+                    const application = (data || []).find((item) => item.application_id === applicationId);
+                    if (!application || application.application_status !== 'changes_requested') {
+                        showFeedback('This branch application is no longer available for revision.', 'error');
+                        await loadBranchRegistrationApplications();
+                        return;
+                    }
+                    state.branchApplicationEditingId = applicationId;
+                    el('gov-branch-name').value = application.branch_name || '';
+                    el('gov-branch-location').value = application.location || '';
+                    el('gov-branch-address').value = application.address || '';
+                    el('gov-branch-country').value = application.country_code || '';
+                    el('gov-branch-code').value = application.branch_code || '';
+                    el('gov-branch-logo').value = application.logo_url || '';
+                    el('gov-branch-registration-submit').textContent = 'Resubmit Application';
+                    el('gov-branch-registration-feedback').textContent = application.review_feedback || 'Update the requested details and resubmit for review.';
+                    el('gov-branch-registration-feedback').className = 'mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900';
+                    el('gov-branch-registration-feedback').classList.remove('hidden');
+                    el('gov-branch-registration-panel').classList.remove('hidden');
+                    el('gov-branch-name').focus();
+                })();
+            });
             el('gov-invite-open').addEventListener('click', openInvitationDialog);
             el('gov-invite-scope').addEventListener('change', updateInvitationBranchField);
             el('gov-invite-form').addEventListener('submit', submitCreateInvitation);
