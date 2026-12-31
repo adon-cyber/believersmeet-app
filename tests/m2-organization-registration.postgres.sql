@@ -91,6 +91,7 @@ VALUES (
 
 \ir ../supabase/migrations/20261231100000_m2_organization_registration_applications.sql
 \ir ../supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql
+\ir ../supabase/migrations/20261231120000_m2_existing_church_organization_affiliations.sql
 
 CREATE OR REPLACE FUNCTION pg_temp.assert_true(p_condition boolean, p_message text)
 RETURNS void LANGUAGE plpgsql AS $function$
@@ -512,4 +513,304 @@ SELECT pg_temp.assert_true(
     'Owner branch application status returns the join code only after approval'
 );
 
-SELECT 'M2 organisation registration and additional-branch onboarding PostgreSQL 17 acceptance passed.' AS result;
+-- Create a second, genuinely independent church organisation. The existing
+-- church identity is approved under its own one-branch organisation and has an
+-- active initial Owner. This is the source church requesting affiliation.
+SELECT gen_random_uuid() AS source_church_id
+\gset
+
+INSERT INTO public.profiles (
+    id, church_id, role, status, is_blocked, is_approved,
+    username, full_name, display_name, email
+)
+VALUES (
+    '20000000-0000-4000-8000-000000000098',
+    NULL, 'church_admin', 'active', false, true,
+    'independent-owner', 'Independent Church Owner', 'Independent Church Owner',
+    'independent-owner@example.test'
+);
+
+INSERT INTO public.churches (
+    id,
+    name,
+    location,
+    address,
+    join_code,
+    code,
+    applicant_user_id,
+    subscription_status,
+    trial_ends_at,
+    logo_url,
+    status,
+    country_code,
+    billing_currency
+)
+VALUES (
+    :'source_church_id'::uuid,
+    'Independent Hope Church',
+    'Jinja',
+    'Plot 4 Main Street, Jinja',
+    'HOPECHURCH2026',
+    'HOPECHURCH2026',
+    '20000000-0000-4000-8000-000000000098'::uuid,
+    'pending_trial',
+    NULL,
+    NULL,
+    'pending',
+    'UG',
+    'UGX'
+);
+
+UPDATE public.profiles
+   SET church_id = :'source_church_id'::uuid
+ WHERE id = '20000000-0000-4000-8000-000000000098'::uuid;
+
+UPDATE public.churches
+   SET status = 'approved'
+ WHERE id = :'source_church_id'::uuid;
+
+SELECT branch.organization_id AS source_organization_id
+  FROM public.church_organization_branches AS branch
+ WHERE branch.church_id = :'source_church_id'::uuid
+\gset source_
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.churches AS church
+       JOIN public.church_organization_branches AS branch
+         ON branch.church_id = church.id
+       JOIN public.church_organizations AS organization
+         ON organization.id = branch.organization_id
+      WHERE church.id = :'source_church_id'::uuid
+        AND church.status = 'approved'
+        AND church.join_code = 'HOPECHURCH2026'
+        AND organization.id = :'source_organization_id'::uuid
+        AND organization.primary_church_id = church.id
+        AND organization.status = 'active')
+    AND (SELECT count(*) = 1
+           FROM public.church_organization_branches AS branch
+          WHERE branch.organization_id = :'source_organization_id'::uuid)
+    AND (SELECT count(*) = 1
+           FROM public.organization_role_assignments AS assignment
+          WHERE assignment.organization_id = :'source_organization_id'::uuid
+            AND assignment.user_id = '20000000-0000-4000-8000-000000000098'::uuid
+            AND assignment.role_code = 'owner'
+            AND assignment.assignment_status = 'active'
+            AND assignment.revoked_at IS NULL),
+    'source is an active independent one-branch church organisation with its own verified Owner'
+);
+
+-- The receiving organisation Owner uses the existing church join code to
+-- request affiliation. The relationship remains pending source consent.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000099',
+    false
+);
+
+SELECT *
+  FROM public.create_my_organization_affiliation_application(
+      :'registered_organization_id'::uuid,
+      'HOPECHURCH2026'
+  )
+\gset affiliation_
+
+SELECT pg_temp.assert_true(
+    :'affiliation_application_status' = 'pending_source_consent'
+    AND :'affiliation_source_organization_name' = 'Independent Hope Church'
+    AND :'affiliation_source_church_name' = 'Independent Hope Church'
+    AND EXISTS (
+        SELECT 1
+          FROM private.organization_affiliation_applications AS application
+         WHERE application.id = :'affiliation_application_id'::uuid
+           AND application.parent_organization_id = :'registered_organization_id'::uuid
+           AND application.affiliate_organization_id = :'source_organization_id'::uuid
+           AND application.affiliate_church_id = :'source_church_id'::uuid
+           AND application.source_consent_status = 'pending'
+           AND application.application_status = 'pending_source_consent'
+    ),
+    'receiving Owner creates a pending affiliation request against the existing independent church organisation'
+);
+
+SELECT pg_temp.assert_true(
+    NOT EXISTS (
+        SELECT 1
+          FROM public.organization_affiliations AS affiliation
+         WHERE affiliation.affiliate_organization_id = :'source_organization_id'::uuid
+    )
+    AND EXISTS (
+        SELECT 1
+          FROM public.church_organization_branches AS branch
+         WHERE branch.organization_id = :'source_organization_id'::uuid
+           AND branch.church_id = :'source_church_id'::uuid
+    ),
+    'requesting affiliation does not move the source church or create an approved affiliation before consent'
+);
+
+-- A non-Owner cannot initiate an affiliation request.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000002',
+    false
+);
+
+DO $deny_non_owner_affiliation_request$
+BEGIN
+    BEGIN
+        PERFORM *
+          FROM public.create_my_organization_affiliation_application(
+              :'registered_organization_id'::uuid,
+              'HOPECHURCH2026'
+          );
+    EXCEPTION WHEN insufficient_privilege THEN
+        RETURN;
+    END;
+    RAISE EXCEPTION 'Non-Owner unexpectedly created an organisation affiliation request.';
+END;
+$deny_non_owner_affiliation_request$;
+
+-- Only the existing independent church Owner can consent or decline.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000098',
+    false
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.list_my_incoming_organization_affiliation_requests()
+      WHERE application_id = :'affiliation_application_id'::uuid
+        AND affiliate_organization_id = :'source_organization_id'::uuid
+        AND parent_organization_id = :'registered_organization_id'::uuid
+        AND parent_organization_name = 'Grace Fellowship Network'),
+    'existing source Owner can see the incoming request before consenting'
+);
+
+SELECT public.respond_to_my_organization_affiliation_request(
+    :'affiliation_application_id'::uuid,
+    'accept',
+    NULL
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM private.organization_affiliation_applications AS application
+      WHERE application.id = :'affiliation_application_id'::uuid
+        AND application.source_consent_status = 'accepted'
+        AND application.source_consent_by = '20000000-0000-4000-8000-000000000098'::uuid
+        AND application.source_consent_at IS NOT NULL
+        AND application.application_status = 'pending_platform_review'),
+    'source church Owner explicitly consents and the request advances to platform review'
+);
+
+-- Super Admin final approval is a distinct, third decision.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000001',
+    false
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.super_admin_list_organization_affiliation_applications()
+      WHERE application_id = :'affiliation_application_id'::uuid
+        AND parent_organization_id = :'registered_organization_id'::uuid
+        AND affiliate_organization_id = :'source_organization_id'::uuid
+        AND source_consent_status = 'accepted'
+        AND source_consent_by_name = 'Independent Church Owner'),
+    'Super Admin review queue requires and displays the existing church Owner consent'
+);
+
+SELECT public.super_admin_review_organization_affiliation_application(
+    :'affiliation_application_id'::uuid,
+    'approve',
+    NULL
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.organization_affiliations AS affiliation
+      WHERE affiliation.parent_organization_id = :'registered_organization_id'::uuid
+        AND affiliation.affiliate_organization_id = :'source_organization_id'::uuid
+        AND affiliation.affiliate_church_id = :'source_church_id'::uuid
+        AND affiliation.requested_by = '20000000-0000-4000-8000-000000000099'::uuid
+        AND affiliation.source_consent_by = '20000000-0000-4000-8000-000000000098'::uuid
+        AND affiliation.approved_by = '20000000-0000-4000-8000-000000000001'::uuid
+        AND affiliation.affiliation_status = 'active')
+    AND (SELECT count(*) = 1
+           FROM private.organization_affiliation_applications AS application
+          WHERE application.id = :'affiliation_application_id'::uuid
+            AND application.application_status = 'affiliated'
+            AND application.reviewed_by = '20000000-0000-4000-8000-000000000001'::uuid
+            AND application.reviewed_at IS NOT NULL),
+    'Super Admin approval records the three-party affiliation decision'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.church_organization_branches AS branch
+      WHERE branch.organization_id = :'source_organization_id'::uuid
+        AND branch.church_id = :'source_church_id'::uuid)
+    AND NOT EXISTS (
+        SELECT 1
+          FROM public.church_organization_branches AS branch
+         WHERE branch.organization_id = :'registered_organization_id'::uuid
+           AND branch.church_id = :'source_church_id'::uuid
+    )
+    AND (SELECT count(*) = 1
+           FROM public.organization_billing_accounts AS account
+          WHERE account.organization_id = :'source_organization_id'::uuid
+            AND account.bill_to_church_id = :'source_church_id'::uuid)
+    AND (SELECT count(*) = 1
+           FROM public.organization_billing_accounts AS account
+          WHERE account.organization_id = :'registered_organization_id'::uuid
+            AND account.bill_to_church_id = :'registered_church_id'::uuid)
+    AND (SELECT count(*) = 1
+           FROM public.branch_memberships AS membership
+          WHERE membership.organization_id = :'source_organization_id'::uuid
+            AND membership.church_id = :'source_church_id'::uuid
+            AND membership.user_id = '20000000-0000-4000-8000-000000000098'::uuid
+            AND membership.membership_status = 'active')
+    AND (SELECT count(*) = 1
+           FROM public.organization_role_assignments AS assignment
+          WHERE assignment.organization_id = :'source_organization_id'::uuid
+            AND assignment.user_id = '20000000-0000-4000-8000-000000000098'::uuid
+            AND assignment.role_code = 'owner'
+            AND assignment.assignment_status = 'active'
+            AND assignment.revoked_at IS NULL),
+    'approved affiliation preserves the source branch, members, Owner and both organisations original billing anchors'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.list_my_organization_affiliations(
+           :'registered_organization_id'::uuid
+       ) AS affiliation
+      WHERE affiliation.affiliation_id = (
+          SELECT id FROM public.organization_affiliations
+           WHERE affiliate_organization_id = :'source_organization_id'::uuid
+      )
+        AND affiliation.relationship_role = 'affiliate'
+        AND affiliation.related_organization_name = 'Independent Hope Church')
+    AND (SELECT count(*) = 1
+           FROM public.list_my_organization_affiliations(
+               :'source_organization_id'::uuid
+           ) AS affiliation
+          WHERE affiliation.relationship_role = 'parent'
+            AND affiliation.related_organization_name = 'Grace Fellowship Network'),
+    'both organisation Owners can see the approved affiliation relationship from their own governance workspace'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM private.organization_audit_log AS audit
+      WHERE audit.organization_id = :'registered_organization_id'::uuid
+        AND audit.action = 'organization_affiliation_approved')
+    AND (SELECT count(*) = 1
+           FROM private.organization_audit_log AS audit
+          WHERE audit.organization_id = :'source_organization_id'::uuid
+            AND audit.action = 'organization_affiliation_approved'),
+    'the final platform decision is privately audited against both organisations'
+);
+
+SELECT 'M2 existing independent church organisation affiliation PostgreSQL 17 acceptance passed.' AS result;
