@@ -489,6 +489,113 @@
             }).join('');
         }
 
+        function renderBranchRegistrationApplications(applications) {
+            const host = el('gov-branch-applications');
+            if (!Array.isArray(applications) || !applications.length) {
+                host.innerHTML = '<p class="rounded-lg border border-slate-200 bg-white px-3 py-3 text-xs text-slate-500">No additional branch applications have been submitted for this organization.</p>';
+                return;
+            }
+            const labels = {
+                pending: 'Pending Super Admin review',
+                changes_requested: 'Changes requested',
+                approved: 'Approved',
+                rejected: 'Not approved'
+            };
+            host.innerHTML = applications.map((application) => {
+                const status = String(application.application_status || 'pending').toLowerCase();
+                const isApproved = status === 'approved' && application.join_code;
+                return '<article class="rounded-lg border border-slate-200 bg-white p-3">' +
+                    '<div class="flex flex-wrap items-start justify-between gap-2">' +
+                    '<div class="min-w-0"><p class="text-sm font-extrabold text-slate-900">' + escapeHtml(application.branch_name || 'Branch application') + '</p>' +
+                    '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(application.location || '') + ' · ' + escapeHtml(application.country_code || '') +
+                    (application.branch_code ? ' · ' + escapeHtml(application.branch_code) : '') + '</p></div>' +
+                    badge(labels[status] || humanize(status), status === 'approved' ? 'good' : status === 'rejected' ? 'warn' : '') +
+                    '</div>' +
+                    (application.review_feedback ? '<p class="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">' + escapeHtml(application.review_feedback) + '</p>' : '') +
+                    (isApproved ? '<div class="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-emerald-50 px-3 py-2"><span class="text-xs font-semibold text-emerald-900">Member join code</span><code class="rounded bg-white px-2 py-1 text-sm font-black tracking-wider text-emerald-900">' + escapeHtml(application.join_code) + '</code></div>' : '') +
+                    '</article>';
+            }).join('');
+        }
+
+        async function loadBranchRegistrationApplications() {
+            const host = el('gov-branch-applications');
+            host.innerHTML = '<p class="text-xs text-slate-500">Loading branch registration requests…</p>';
+            const { data, error } = await state.client.rpc(
+                'list_my_organization_branch_registration_applications',
+                { p_organization_id: state.selectedOrganizationId }
+            );
+            if (error) {
+                console.error('[organization-governance] branch application list failed:', error);
+                host.innerHTML = '<p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-xs text-amber-900">Branch registration requests could not be loaded. Refresh the page and try again.</p>';
+                return;
+            }
+            renderBranchRegistrationApplications(Array.isArray(data) ? data : []);
+        }
+
+        async function submitBranchRegistrationApplication(event) {
+            event.preventDefault();
+            const form = el('gov-branch-registration-form');
+            const button = el('gov-branch-registration-submit');
+            const feedback = el('gov-branch-registration-feedback');
+            const branchName = el('gov-branch-name').value.trim();
+            const location = el('gov-branch-location').value.trim();
+            const address = el('gov-branch-address').value.trim();
+            const countryCode = el('gov-branch-country').value.trim().toUpperCase();
+            const branchCode = el('gov-branch-code').value.trim().toUpperCase();
+            const logoUrl = el('gov-branch-logo').value.trim();
+
+            feedback.classList.add('hidden');
+            if (!state.selectedOrganizationId || branchName.length < 2 || location.length < 1 ||
+                address.length < 1 || !/^[A-Z]{2}$/.test(countryCode) ||
+                (branchCode && branchCode.length > 32)) {
+                feedback.textContent = 'Complete the branch name, location, physical address and a valid two-letter country code.';
+                feedback.className = 'mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700';
+                return;
+            }
+            if (logoUrl) {
+                let parsed;
+                try { parsed = new URL(logoUrl); } catch (_) { parsed = null; }
+                if (!parsed || parsed.protocol !== 'https:') {
+                    feedback.textContent = 'The optional logo URL must use HTTPS.';
+                    feedback.className = 'mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700';
+                    return;
+                }
+            }
+
+            button.disabled = true;
+            button.textContent = 'Submitting…';
+            try {
+                const { data, error } = await state.client.rpc(
+                    'create_my_organization_branch_registration_application',
+                    {
+                        p_organization_id: state.selectedOrganizationId,
+                        p_branch_name: branchName,
+                        p_branch_location: location,
+                        p_branch_address: address,
+                        p_country_code: countryCode,
+                        p_branch_code: branchCode || null,
+                        p_logo_url: logoUrl || null
+                    }
+                );
+                if (error) throw error;
+                const result = Array.isArray(data) ? data[0] : data;
+                if (!result?.application_id) throw new Error('The server did not confirm the branch application.');
+                form.reset();
+                feedback.textContent = 'Branch application submitted. It will appear in this list and must be approved by BelieversMeet before the new branch can accept members.';
+                feedback.className = 'mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800';
+                feedback.classList.remove('hidden');
+                await loadBranchRegistrationApplications();
+            } catch (error) {
+                console.error('[organization-governance] branch registration submission failed:', error);
+                feedback.textContent = error?.message || 'The branch registration request could not be submitted.';
+                feedback.className = 'mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700';
+                feedback.classList.remove('hidden');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Submit for Review';
+            }
+        }
+
         function renderMembers(directory) {
             const members = Array.isArray(directory.members) ? directory.members : [];
             el('gov-member-count').textContent = members.length + (members.length === 1 ? ' person' : ' people');
@@ -537,6 +644,8 @@
             );
             const isOwner = actorOrganizationRoles().includes('owner');
             el('gov-owner-transfer-open').hidden = !(isOwner && ownerCandidates.length > 0);
+            el('gov-branch-register-open').hidden = !isOwner;
+            if (!isOwner) el('gov-branch-registration-panel').classList.add('hidden');
             const canInvite = isOwner || (
                 actorOrganizationRoles().includes('administrator') &&
                 branches.some((branch) => branch.branch_status === 'approved' && actorCanManageBranch(branch.church_id))
@@ -574,6 +683,7 @@
                 }
                 renderDirectory(data);
                 await loadInvitations();
+                await loadBranchRegistrationApplications();
                 return true;
             } catch (error) {
                 console.error('[organization-governance] directory request failed:', error);
@@ -998,6 +1108,18 @@
         }
 
         function bindGovernanceActions() {
+            el('gov-branch-register-open').addEventListener('click', () => {
+                el('gov-branch-registration-panel').classList.toggle('hidden');
+                if (!el('gov-branch-registration-panel').classList.contains('hidden')) {
+                    el('gov-branch-name').focus();
+                }
+            });
+            el('gov-branch-registration-cancel').addEventListener('click', () => {
+                el('gov-branch-registration-panel').classList.add('hidden');
+                el('gov-branch-registration-form').reset();
+                el('gov-branch-registration-feedback').classList.add('hidden');
+            });
+            el('gov-branch-registration-form').addEventListener('submit', submitBranchRegistrationApplication);
             el('gov-invite-open').addEventListener('click', openInvitationDialog);
             el('gov-invite-scope').addEventListener('change', updateInvitationBranchField);
             el('gov-invite-form').addEventListener('submit', submitCreateInvitation);
