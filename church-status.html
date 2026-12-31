@@ -77,6 +77,7 @@
                     </div>
                     <div class="grid gap-2 text-xs text-blue-950 sm:grid-cols-2">
                         <p><strong>Registration reference:</strong> <span id="organization-application-number">Not provided</span></p>
+                        <p><strong>Authorised representative:</strong> <span id="organization-application-representative-name">--</span></p>
                         <p><strong>Representative position:</strong> <span id="organization-application-representative">--</span></p>
                         <p class="sm:col-span-2"><strong>Official website:</strong> <span id="organization-application-website">Not provided</span></p>
                     </div>
@@ -269,6 +270,7 @@
             document.getElementById('organization-application-name').textContent = application.organization_name || 'Organisation application';
             document.getElementById('organization-application-type').textContent = typeLabels[application.organization_type] || 'Organisation';
             document.getElementById('organization-application-number').textContent = application.registration_number || 'Not provided';
+            document.getElementById('organization-application-representative-name').textContent = application.representative_full_name || 'Not provided';
             document.getElementById('organization-application-representative').textContent = application.representative_title || 'Not provided';
             const website = document.getElementById('organization-application-website');
             website.textContent = application.website_url || 'Not provided';
