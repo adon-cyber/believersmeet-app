@@ -356,6 +356,18 @@
                 is_approved: false
             };
 
+            try {
+                await window.BMCommunityModeration.review('business_listing', {
+                    business_name: businessData.business_name,
+                    description: businessData.description || null
+                });
+            } catch (reviewError) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Listing';
+                alert(reviewError.message || 'This business listing could not pass Community Standards review.');
+                return;
+            }
+
             const { error } = await window.sbClient
                 .from('business_directory')
                 .insert([businessData]);
