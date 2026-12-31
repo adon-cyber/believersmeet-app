@@ -636,6 +636,7 @@
             }
             if (clean === message.content) return;
             try {
+                await window.BMCommunityModeration.review('group_message', { content: clean });
                 const { error } = await window.sbClient.rpc('edit_my_message', {
                     p_message_id: messageId,
                     p_new_content: clean
@@ -665,6 +666,7 @@
             }
             if (sendButton) { sendButton.disabled = true; sendButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending'; }
             try {
+                await window.BMCommunityModeration.review('group_message', { content });
                 const { data, error } = await window.sbClient
                     .from('messages')
                     .insert({
