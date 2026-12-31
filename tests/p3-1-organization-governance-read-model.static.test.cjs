@@ -56,7 +56,7 @@ test('the PostgreSQL fixture covers directory access and denial cases', () => {
     '$cross_org_denied$', '$stale_snapshot_denied$', '$blocked_profile_denied$',
     'P3.1-A: direct client table SELECT access must remain revoked.'
   ]) assert.ok(runtime.includes(scenario), 'missing directory scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230210000_p31_organization_governance_read_model\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230150000_p31_organization_governance_read_model\.sql/);
 });
 
 test('the organization selector exposes only eligible Owner and Administrator options', () => {
@@ -154,7 +154,7 @@ test('P3.1-B runtime fixtures cover role actions, escalation denial, owner conti
     '$blocked_owner_transfer_denied$',
     '$owner_transfer_visibility$'
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-B runtime scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230220000_p31_organization_role_lifecycle\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230160000_p31_organization_role_lifecycle\.sql/);
 });
 
 
