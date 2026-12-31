@@ -112,6 +112,44 @@
                 <p class="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">An organization invitation creates organization membership only. A branch invitation creates membership for that branch only. Neither invitation grants leadership or financial permissions.</p>
             </section>
 
+            <section id="gov-affiliations-card" class="bm-gov-card mb-6 p-5">
+                <div class="mb-4">
+                    <p class="bm-gov-label">Network relationships</p>
+                    <h2 class="mt-1 text-xl font-extrabold text-slate-950">Church Organisation Affiliations</h2>
+                    <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-500">Request a formal affiliation with an existing independent church using its church join code. The receiving Owner requests, the existing church Owner explicitly consents, and BelieversMeet Super Admin completes the review.</p>
+                    <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">Affiliation is a recorded network relationship, not a branch or billing transfer. Each organisation keeps its own members, branch data, subscription, invoices, financial history and access controls. Affiliation does not grant access to the other organisation's private branch data.</p>
+                </div>
+                <form id="gov-affiliation-create-form" class="mb-4 hidden grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                    <div>
+                        <label class="bm-gov-label" for="gov-affiliation-join-code">Existing Church Join Code</label>
+                        <input id="gov-affiliation-join-code" class="bm-gov-input" type="text" maxlength="32" minlength="6" pattern="[A-Za-z0-9-]+" required autocomplete="off" placeholder="Enter the independent church join code">
+                        <p class="mt-1 text-xs text-slate-500">The code identifies the approved independent church. Its Owner must consent before platform review.</p>
+                    </div>
+                    <button id="gov-affiliation-submit" type="submit" class="bm-gov-action primary">Request Affiliation</button>
+                </form>
+                <div id="gov-affiliation-feedback" class="mb-4 hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
+                <div class="grid gap-4 lg:grid-cols-2">
+                    <div class="rounded-xl border border-slate-200 p-4">
+                        <h3 class="text-sm font-extrabold text-slate-900">Requests from this organisation</h3>
+                        <div id="gov-affiliation-outgoing" class="mt-3 space-y-2">
+                            <p class="text-xs text-slate-500">Select an organisation to review affiliation requests.</p>
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-4">
+                        <h3 class="text-sm font-extrabold text-slate-900">Consent requests for this church</h3>
+                        <div id="gov-affiliation-incoming" class="mt-3 space-y-2">
+                            <p class="text-xs text-slate-500">Incoming requests are visible to the existing church organisation Owner.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 border-t border-slate-100 pt-4">
+                    <h3 class="text-sm font-extrabold text-slate-900">Approved affiliation relationships</h3>
+                    <div id="gov-affiliation-existing" class="mt-3 space-y-2">
+                        <p class="text-xs text-slate-500">No affiliation relationships loaded.</p>
+                    </div>
+                </div>
+            </section>
+
             <div id="gov-summary" class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
 
             <section class="bm-gov-card mb-6 p-5">
