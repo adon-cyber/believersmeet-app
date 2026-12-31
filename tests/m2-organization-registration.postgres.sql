@@ -106,6 +106,7 @@ SELECT *
       'UG-NGO-1042',
       'https://grace-network.example.org',
       'General Secretary',
+      'Jane Doe',
       'Grace Fellowship Main Church',
       'Kampala',
       'Plot 12 Main Street',
@@ -145,14 +146,16 @@ SELECT pg_temp.assert_true(
        FROM public.get_my_organization_registration_application() AS application
       WHERE application.organization_name = 'Grace Fellowship Network'
         AND application.organization_type = 'church_network'
-        AND application.registration_number = 'UG-NGO-1042'),
+        AND application.registration_number = 'UG-NGO-1042'
+        AND application.representative_full_name = 'Jane Doe'
+        AND application.representative_title = 'General Secretary'),
     'applicant can read their own organisation application'
 );
 
 SELECT pg_temp.assert_true(
-    has_function_privilege('authenticated', 'public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text)', 'EXECUTE')
+    has_function_privilege('authenticated', 'public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text,text)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.get_my_organization_registration_application()', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text,text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'private.organization_registration_applications', 'SELECT'),
     'application entry points are authenticated RPCs and the private table is not directly exposed'
 );
@@ -191,7 +194,8 @@ SELECT pg_temp.assert_true(
     (SELECT count(*) = 1
        FROM public.super_admin_list_organization_registration_applications()
       WHERE primary_church_id = :'registered_church_id'::uuid
-        AND organization_name = 'Grace Fellowship Network'),
+        AND organization_name = 'Grace Fellowship Network'
+        AND representative_full_name = 'Jane Doe'),
     'Super Admin review RPC exposes organisation details to the existing church approval queue'
 );
 
