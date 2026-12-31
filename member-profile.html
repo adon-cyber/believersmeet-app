@@ -36,11 +36,7 @@
             <p class="text-gray-500 py-8">Loading member profile details...</p>
         </div>
 
-        <div class="text-center mt-6">
-            <button id="block-profile-btn" class="hidden text-sm font-semibold text-red-600 border border-red-200 bg-white px-5 py-2.5 rounded-xl hover:bg-red-50 transition shadow-sm">
-                🚫 Block Member
-            </button>
-        </div>
+<div id="member-safety-feedback" class="hidden mt-4 rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
     </main>
 
     <!-- Footer -->
@@ -174,13 +170,16 @@
                     <button id="message-member-btn" type="button" onclick="handleChatClick()" class="${canMessage ? 'inline-flex' : 'hidden'} items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow transition hover:bg-indigo-700">
                         <i class="fas fa-comment-dots"></i> Message
                     </button>
-                    ${isOwner ? '<a href="profile.html" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-200">Edit my profile</a>' : ''}
+                    ${isOwner ? '<a href="profile.html" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-200">Edit my profile</a>' : `
+                        <button id="block-profile-btn" type="button" onclick="blockProfileMember()" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50">
+                            <i class="fas fa-ban"></i> Block member
+                        </button>
+                        <button id="report-profile-btn" type="button" onclick="openMemberReportModal()" class="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-5 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100">
+                            <i class="fas fa-flag"></i> Report member
+                        </button>`}
                 </div>
                 ${!isOwner && !canMessage ? '<p id="member-chat-gate-note" class="mt-3 text-center text-xs text-slate-500">Private chat becomes available when a cross-church connection is accepted. Members of your church are connected automatically.</p>' : ''}
             `;
-
-            const blockBtn = document.getElementById('block-profile-btn');
-            if (blockBtn && currentUser && !isOwner) blockBtn.classList.remove('hidden');
 
             setConnectButtonState(data.connection_status || 'none', data.connection_requester_id || '', isOwner);
         }
@@ -337,19 +336,161 @@
             }
         }
 
-        async function blockUser(idOfTargetToBlock) {
-            const { data: { user } } = await window.sbClient.auth.getUser();
-            if (!user) return alert("Authentication error.");
+        function showMemberSafetyFeedback(message, tone = 'success') {
+            const box = document.getElementById('member-safety-feedback');
+            if (!box) return;
+            box.textContent = message;
+            box.className = tone === 'error'
+                ? 'mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800'
+                : 'mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800';
+        }
 
-            const { error } = await window.sbClient
-                .from('blocks')
-                .insert([{ blocker_id: user.id, blocked_id: idOfTargetToBlock }]);
+        async function blockProfileMember() {
+            if (!targetUserId || !loggedInUser) {
+                showMemberSafetyFeedback('Please sign in again before blocking a member.', 'error');
+                return;
+            }
+            const targetName = document.querySelector('#profile-container h1')?.textContent?.trim() || 'this member';
+            const confirmed = window.confirm(
+                `Block ${targetName}? They will no longer be able to find your profile, send you connection requests or message you. You will not be notified if they attempt to contact you.`
+            );
+            if (!confirmed) return;
 
-            if (error) {
-                alert("Could not block user: " + error.message);
-            } else {
-                alert("User has been blocked successfully.");
-                window.location.replace('feed.html');
+            const button = document.getElementById('block-profile-btn');
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Blocking…';
+            }
+
+            try {
+                const { error } = await window.sbClient.rpc('block_fellowship_member', {
+                    p_target_user_id: targetUserId
+                });
+                if (error) throw error;
+                window.location.replace('fellowship-connect.html');
+            } catch (error) {
+                console.error('Member block failed:', error);
+                showMemberSafetyFeedback(error?.message || 'We could not block this member. Please try again.', 'error');
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-ban"></i> Block member';
+                }
+            }
+        }
+
+        function closeMemberReportModal() {
+            document.getElementById('member-report-modal')?.remove();
+        }
+
+        function openMemberReportModal() {
+            if (!targetUserId || !loggedInUser) {
+                showMemberSafetyFeedback('Please sign in again before submitting a report.', 'error');
+                return;
+            }
+            if (document.getElementById('member-report-modal')) return;
+
+            const targetName = document.querySelector('#profile-container h1')?.textContent?.trim() || 'this member';
+            const modal = document.createElement('div');
+            modal.id = 'member-report-modal';
+            modal.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4';
+            modal.innerHTML = `
+                <section class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="member-report-title">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-widest text-amber-700">Community safety</p>
+                            <h2 id="member-report-title" class="mt-1 text-xl font-extrabold text-slate-900">Report member</h2>
+                            <p class="mt-1 text-sm text-slate-600">Report concerning behaviour from <strong>${escapeHTML(targetName)}</strong>.</p>
+                        </div>
+                        <button type="button" onclick="closeMemberReportModal()" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close report form"><i class="fas fa-times"></i></button>
+                    </div>
+                    <form id="member-report-form" class="space-y-4">
+                        <div>
+                            <label for="member-report-reason" class="mb-1.5 block text-sm font-semibold text-slate-700">Why are you reporting this member?</label>
+                            <select id="member-report-reason" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-100">
+                                <option value="">Choose a reason</option>
+                                <option value="Harassment or bullying">Harassment or bullying</option>
+                                <option value="Threats or intimidation">Threats or intimidation</option>
+                                <option value="Impersonation or fake profile">Impersonation or fake profile</option>
+                                <option value="Scam or financial solicitation">Scam or financial solicitation</option>
+                                <option value="Inappropriate content">Inappropriate content</option>
+                                <option value="Spam or unwanted contact">Spam or unwanted contact</option>
+                                <option value="Other safety concern">Other safety concern</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="member-report-details" class="mb-1.5 block text-sm font-semibold text-slate-700">Additional information (optional)</label>
+                            <textarea id="member-report-details" rows="4" maxlength="3000" placeholder="Describe what happened. Please do not include passwords, payment-card information or verification codes." class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-100"></textarea>
+                            <p class="mt-1 text-xs text-slate-500">Your report is private and is sent to the BelieversMeet Super Admin moderation queue.</p>
+                        </div>
+                        <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
+                            Need additional assistance? <a href="mailto:adoniakasango@gmail.com?subject=BelieversMeet%20member%20safety%20support" class="font-bold underline">Contact BelieversMeet Support</a>. A report does not automatically block the member.
+                        </div>
+                        <div id="member-report-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                        <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                            <button type="button" onclick="closeMemberReportModal()" class="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                            <button id="member-report-submit" type="submit" class="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700 disabled:cursor-wait disabled:opacity-60"><i class="fas fa-paper-plane mr-2"></i>Submit report</button>
+                        </div>
+                    </form>
+                </section>`;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', event => {
+                if (event.target === modal) closeMemberReportModal();
+            });
+            modal.querySelector('#member-report-form').addEventListener('submit', submitMemberReport);
+            modal.querySelector('#member-report-reason')?.focus();
+        }
+
+        async function submitMemberReport(event) {
+            event.preventDefault();
+            if (!loggedInUser || !targetUserId) return;
+            const form = event.currentTarget;
+            const reason = document.getElementById('member-report-reason')?.value;
+            const details = document.getElementById('member-report-details')?.value?.trim() || null;
+            const status = document.getElementById('member-report-status');
+            const button = document.getElementById('member-report-submit');
+
+            if (!reason) {
+                if (status) {
+                    status.textContent = 'Choose a report reason before submitting.';
+                    status.className = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800';
+                }
+                return;
+            }
+
+            if (details && details.length > 3000) {
+                if (status) {
+                    status.textContent = 'Please keep the additional information within 3,000 characters.';
+                    status.className = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800';
+                }
+                return;
+            }
+
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending report…';
+            }
+
+            try {
+                const { data, error } = await window.sbClient.rpc('report_fellowship_member', {
+                    p_target_user_id: targetUserId,
+                    p_reason: reason,
+                    p_details: details
+                });
+                if (error) throw error;
+                if (!data) throw new Error('The report was not confirmed by the server.');
+                closeMemberReportModal();
+                showMemberSafetyFeedback('Your report has been submitted privately to the BelieversMeet Super Admin team for review.', 'success');
+            } catch (error) {
+                console.error('Member report failed:', error);
+                if (status) {
+                    status.textContent = error?.message || 'We could not submit your report. Please try again.';
+                    status.className = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800';
+                }
+            } finally {
+                if (button && button.isConnected) {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit report';
+                }
             }
         }
 
@@ -371,13 +512,6 @@
             await window.sbClient.auth.signOut();
             window.location.replace('login.html');
         }
-
-        document.getElementById('block-profile-btn').addEventListener('click', () => {
-            if (!targetUserId) return;
-            if (confirm("Block this user? Their profile and interactions will be hidden.")) {
-                blockUser(targetUserId);
-            }
-        });
 
         (async () => {
             let retries = 0;
