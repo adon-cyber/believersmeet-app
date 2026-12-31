@@ -929,6 +929,7 @@
                 renderDirectory(data);
                 await loadInvitations();
                 await loadBranchRegistrationApplications();
+                await loadAffiliationData();
                 return true;
             } catch (error) {
                 console.error('[organization-governance] directory request failed:', error);
@@ -1367,6 +1368,15 @@
                 el('gov-branch-registration-feedback').classList.add('hidden');
             });
             el('gov-branch-registration-form').addEventListener('submit', submitBranchRegistrationApplication);
+            el('gov-affiliation-create-form').addEventListener('submit', submitAffiliationApplication);
+            el('gov-affiliation-incoming').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-gov-affiliation-response]');
+                if (!button) return;
+                void respondToAffiliationRequest(
+                    button.dataset.govAffiliationResponse,
+                    button.dataset.decision
+                );
+            });
             el('gov-branch-applications').addEventListener('click', (event) => {
                 const button = event.target.closest('[data-gov-branch-edit]');
                 if (!button) return;
