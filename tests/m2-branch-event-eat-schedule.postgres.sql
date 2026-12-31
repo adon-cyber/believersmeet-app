@@ -45,6 +45,42 @@ CREATE TABLE private.event_drafts (
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp()
 );
 
+CREATE TABLE public.profiles (
+    id uuid PRIMARY KEY,
+    status text NOT NULL DEFAULT 'active',
+    is_blocked boolean NOT NULL DEFAULT false
+);
+
+INSERT INTO public.profiles(id) VALUES
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc');
+
+CREATE OR REPLACE FUNCTION public.can_create_event(
+    p_church_id uuid, p_host_church_id uuid, p_created_by uuid, p_user_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles AS profile
+         WHERE profile.id = auth.uid()
+           AND profile.status = 'active'
+           AND COALESCE(profile.is_blocked, false) = false
+           AND p_church_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid
+    );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT false;
+$function$;
+
 CREATE TABLE public.transactions (
     id uuid PRIMARY KEY,
     user_id uuid,
@@ -165,9 +201,12 @@ BEGIN
         VALUES(p_church_id,auth.uid(),p_payload)
         RETURNING id INTO v_id;
     ELSE
+        IF NOT public.can_create_event(p_church_id,NULL,auth.uid(),auth.uid()) THEN
+            RAISE EXCEPTION 'Not authorised for this branch.' USING ERRCODE = '42501';
+        END IF;
         UPDATE private.event_drafts
            SET payload=p_payload,updated_at=pg_catalog.clock_timestamp()
-         WHERE id=p_draft_id AND church_id=p_church_id AND created_by=auth.uid()
+         WHERE id=p_draft_id AND church_id=p_church_id
         RETURNING id INTO v_id;
         IF NOT FOUND THEN
             RAISE EXCEPTION 'Draft not found or not owned by this branch.' USING ERRCODE = '42501';
@@ -189,11 +228,14 @@ DECLARE
     v_payload jsonb;
     v_id uuid;
 BEGIN
+    IF auth.uid() IS NULL OR NOT public.can_create_event(p_church_id,NULL,auth.uid(),auth.uid()) THEN
+        RAISE EXCEPTION 'Not authorised for this branch.' USING ERRCODE = '42501';
+    END IF;
     SELECT payload INTO v_payload
       FROM private.event_drafts
-     WHERE id=p_draft_id AND church_id=p_church_id AND created_by=auth.uid()
+     WHERE id=p_draft_id AND church_id=p_church_id
      FOR UPDATE;
-    IF NOT FOUND OR auth.uid() IS NULL THEN
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Draft not found or not authorised.' USING ERRCODE = '42501';
     END IF;
     INSERT INTO public.events(
