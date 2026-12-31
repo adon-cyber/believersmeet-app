@@ -1,0 +1,97 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (relativePath) => fs.readFileSync(path.join(__dirname, '..', relativePath), 'utf8');
+
+const signup = read('signup.html');
+const registration = read('register-church.html');
+const status = read('church-status.html');
+const superAdmin = read('js/super-admin.js');
+const migration = read('supabase/migrations/20261231100000_m2_organization_registration_applications.sql');
+const runtime = read('tests/m2-organization-registration.postgres.sql');
+
+test('public Get Started page distinguishes independent church, organisation and member routes', () => {
+  assert.match(signup, /Register a Church/);
+  assert.match(signup, /Register an Organisation/);
+  assert.match(signup, /register-church\.html\?type=organization/);
+  assert.match(signup, /join-church\.html\?new=1/);
+});
+
+test('organisation registration collects parent identity separately from its primary church branch', () => {
+  for (const id of [
+    'organization-name',
+    'organization-type',
+    'organization-registration-number',
+    'organization-website',
+    'organization-representative-title',
+    'church-name',
+    'church-location',
+    'church-address',
+  ]) {
+    assert.ok(registration.includes('id="' + id + '"'), 'missing organisation registration field ' + id);
+  }
+  assert.match(registration, /Primary Church \/ Branch Name/);
+  assert.match(registration, /initial <strong>Organisation Owner<\/strong>/);
+  assert.match(registration, /bm_organization_registration_draft_v1/);
+  assert.match(registration, /bm_church_registration_draft_v1/);
+});
+
+test('organisation registration preserves the selected route throughout email OTP verification', () => {
+  assert.match(registration, /function registrationVerifyRedirectUrl\(\)/);
+  assert.match(registration, /params\.set\('type', 'organization'\)/);
+  assert.match(registration, /emailRedirectTo: redirectUrl/);
+  assert.match(registration, /registrationVerifyRedirectUrl\(\)/);
+  assert.match(registration, /registrationType === 'organization'/);
+});
+
+test('organisation registration validates parent details and calls the dedicated secure RPC', () => {
+  assert.match(registration, /function validateOrganizationDetails\(\)/);
+  assert.match(registration, /submit_organization_church_application/);
+  assert.match(registration, /p_organization_name: organization\.name/);
+  assert.match(registration, /p_organization_type: organization\.type/);
+  assert.match(registration, /p_primary_church_name: church\.name/);
+  assert.match(registration, /account_identity_type: isOrganizationRegistration \? 'organization' : 'church'/);
+  assert.match(registration, /isOrganizationRegistration && mode === 'resubmit'/);
+  assert.doesNotMatch(registration, /from\(['"]church_organizations['"]\)\.insert/);
+});
+
+test('organisation application status is fetched for the signed-in applicant only', () => {
+  assert.match(status, /organization-application-panel/);
+  assert.match(status, /get_my_organization_registration_application/);
+  assert.match(status, /application_status/);
+  assert.match(status, /review_feedback/);
+  assert.match(status, /application\.organization_name/);
+});
+
+test('Super Admin review distinguishes organisation applications in the existing church queue', () => {
+  assert.match(superAdmin, /super_admin_list_organization_registration_applications/);
+  assert.match(superAdmin, /organizationApplicationsByChurch/);
+  assert.match(superAdmin, /organizationReviewHtml/);
+  assert.match(superAdmin, /Organisation & Primary Branch Review/);
+  assert.match(superAdmin, /Approve Organisation & Primary Branch/);
+});
+
+test('database migration stores applications privately and restricts public entry points', () => {
+  assert.match(migration, /CREATE TABLE private\.organization_registration_applications/);
+  assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration, /REVOKE ALL ON TABLE private\.organization_registration_applications/);
+  assert.match(migration, /SECURITY DEFINER/);
+  assert.match(migration, /auth\.uid\(\)/);
+  assert.match(migration, /public\.submit_church_application\(/);
+  assert.match(migration, /public\.is_super_admin\(\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.submit_organization_church_application/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_registration_application/);
+  assert.match(migration, /application_status = v_status/);
+});
+
+test('runtime fixture covers private access, approval state and initial owner assignment', () => {
+  assert.match(runtime, /p3-release-migration-chain\.postgres\.sql/);
+  assert.match(runtime, /submit_organization_church_application/);
+  assert.match(runtime, /changes_requested/);
+  assert.match(runtime, /application_status = 'approved'/);
+  assert.match(runtime, /role_code = 'owner'/);
+  assert.match(runtime, /private\.organization_registration_applications/);
+  assert.doesNotMatch(runtime, /namosoubpvwbspuczzqj|tgwbhvutozgcmnthxhzo|SERVICE_ROLE_KEY|SUPABASE_URL/i);
+});
