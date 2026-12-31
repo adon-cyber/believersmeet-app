@@ -486,6 +486,14 @@ SELECT pg_temp.assert_true(
     'additional branch approval reuses the existing organization billing account and creates no duplicate Owner or organization'
 );
 
+-- The owner-scoped status RPC must be checked as the organization Owner,
+-- not with the Super Admin identity used for the approval decision.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000099',
+    false
+);
+
 SELECT pg_temp.assert_true(
     NOT EXISTS (
         SELECT 1
