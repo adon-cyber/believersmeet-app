@@ -85,7 +85,7 @@
 
     <!-- Navigation Header -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+<script src="js/workspace-nav.js?v=20270101-m2p3-fellowship-v1"></script>
 <script>
 function toggleProfileFeaturesDropdown(event) {
     if (event) event.stopPropagation();
@@ -143,9 +143,8 @@ document.addEventListener('keydown', function (event) {
                 <span class="fw-bold text-secondary fs-6 text-gray-700 font-bold flex items-center gap-2">🔍 Active View:</span>
                 <select id="profile-view-switcher" class="form-select form-select-sm w-auto fw-semibold border-primary view-switcher px-4 py-2 bg-gray-50 border border-gray-300 rounded-xl text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-blue-600 outline-none" data-target-group="page-sections">
                     <option value="all">Show All Sections</option>
-                    <option value="settings">My Profile Settings & Photo</option>
+                    <option value="settings">Personal Profile & Photo</option>
                     <option value="pending">Pending Requests</option>
-                    <option value="directory">Fellowship Directory</option>
                 </select>
             </div>
         </div>
@@ -205,6 +204,55 @@ document.addEventListener('keydown', function (event) {
                     </div>
                 </div>
 
+                <section id="profile-privacy-settings" class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/60 p-6 shadow-sm">
+                    <div class="mb-4 flex items-start gap-3">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-700"><i class="fas fa-shield-halved"></i></span>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900">Profile Privacy</h2>
+                            <p class="mt-1 text-xs leading-5 text-slate-600">Choose who can open your full Fellowship Connect profile. Your choice is enforced by the member directory, not just this page.</p>
+                        </div>
+                    </div>
+                    <form id="profile-privacy-form" class="space-y-4">
+                        <div>
+                            <label for="profile-visibility-select" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Who can view your profile?</label>
+                            <select id="profile-visibility-select" required class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                                <option value="everyone">Everyone in my eligible Fellowship directory</option>
+                                <option value="connected_only">Connected members only</option>
+                            </select>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-white p-3">
+                            <p class="text-xs leading-5 text-slate-600">
+                                <strong class="text-slate-800">Connected members</strong> includes members of your own approved church and people from other churches whose connection request you have accepted.
+                            </p>
+                            <p class="mt-2 text-xs leading-5 text-slate-500">
+                                When you choose Connected members only, unconnected members cannot find or open your full profile. Existing connections keep access. A pending request from a private member is shown without their profile details so you can still accept or decline it.
+                            </p>
+                        </div>
+                        <div id="profile-privacy-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                        <button id="profile-privacy-save" type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
+                            <i class="fas fa-shield-halved"></i> Save Privacy Settings
+                        </button>
+                    </form>
+                </section>
+
+                <section id="blocked-members-settings" class="rounded-2xl border border-rose-100 bg-gradient-to-br from-white to-rose-50/50 p-6 shadow-sm">
+                    <div class="mb-4 flex items-start gap-3">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700"><i class="fas fa-user-shield"></i></span>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900">Blocked members</h2>
+                            <p class="mt-1 text-xs leading-5 text-slate-600">Manage members you have blocked. A blocked member cannot find your profile, send a new connection request or message you.</p>
+                        </div>
+                    </div>
+                    <div id="blocked-members-list" class="space-y-3" aria-live="polite">
+                        <p class="text-xs text-slate-400">Loading your blocked members…</p>
+                    </div>
+                    <div id="blocked-members-feedback" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                    <p class="mt-4 border-t border-rose-100 pt-3 text-xs leading-5 text-slate-500">
+                        Unblocking does not automatically restore a previous cross-church connection; either member may send a new request.
+                        Need help with a safety concern? <a href="mailto:adoniakasango@gmail.com?subject=BelieversMeet%20member%20safety%20support" class="font-semibold text-blue-700 underline">Contact BelieversMeet Support</a>.
+                    </p>
+                </section>
+
                 <section id="chat-identity-settings" class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50/60 p-6 shadow-sm">
                     <div class="mb-4 flex items-start gap-3">
                         <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><i class="fas fa-comments"></i></span>
@@ -250,33 +298,19 @@ document.addEventListener('keydown', function (event) {
                 </div>
             </div>
             
-            <div class="lg:col-span-2" id="fellowship-directory-section">
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-                    <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                        <i class="fas fa-users text-blue-600"></i> Fellowship Directory
-                    </h2>
-
-                    <!-- Category Tabs Navigation -->
-                    <div class="flex border-b border-gray-200 mb-6">
-                        <button id="tab-fellow" onclick="switchDirectoryTab('fellow')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-church"></i> Fellow Church Members <span id="count-fellow" class="ml-1 bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full">0</span>
-                        </button>
-                        <button id="tab-other" onclick="switchDirectoryTab('other')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-globe"></i> Other Churches <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
-                        </button>
+            <div class="lg:col-span-2" id="fellowship-connect-entry">
+                <section class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50 p-8 shadow-sm">
+                    <div class="flex items-start gap-4">
+                        <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-100 text-xl text-blue-700"><i class="fas fa-user-group"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-xl font-extrabold text-slate-900">Meet your fellowship community</h2>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Member discovery, church directories and connection requests now live together in Fellowship Connect. Your incoming requests remain here in My Profile.</p>
+                            <a href="fellowship-connect.html" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700">
+                                Open Fellowship Connect <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
                     </div>
-                    
-                    <div class="mb-6 relative">
-                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                            <i class="fas fa-search"></i>
-                        </span>
-                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search by member or church name..." autocomplete="off">
-                    </div>
-                    
-                    <div id="directory-container" class="space-y-4">
-                        <p class="text-center text-gray-500 py-8">Loading member records...</p>
-                    </div>
-                </div>
+                </section>
             </div>
         </div>
           </div>
@@ -298,8 +332,8 @@ document.addEventListener('keydown', function (event) {
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
-                <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
-                <a href="tel:+256751522766">Call us</a>
+                <a href="https://wa.me/256777778843" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
+                <a href="tel:+256774288710">Call us</a>
             </nav>
         </div>
         <div class="bm-site-footer__bottom">
@@ -549,7 +583,7 @@ document.addEventListener('keydown', function (event) {
             // Fetch logged in user profile
             const { data: profile, error: profError } = await window.sbClient
                 .from('profiles')
-                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
+                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, profile_visibility, churches:church_id(name, logo_url)')
                 .eq('id', user.id)
                 .maybeSingle();
 
@@ -602,6 +636,7 @@ document.addEventListener('keydown', function (event) {
                     document.getElementById('profile-bio-field')?.classList.add('hidden');
                     document.getElementById('profile-edit-form')?.querySelector('button[type="submit"]')?.classList.add('hidden');
                     document.getElementById('profile-avatar-caption').textContent = 'Official church logo';
+                    document.getElementById('profile-avatar-upload-section')?.classList.add('hidden');
                     document.getElementById('profile-avatar-upload-label').textContent = 'Choose Church Logo:';
                     document.getElementById('profile-avatar-upload-button').innerHTML = '<i class="fas fa-image mr-2"></i> Update Church Logo';
                     document.getElementById('profile-avatar-placeholder-icon')?.classList.replace('fa-user', 'fa-church');
@@ -614,11 +649,168 @@ document.addEventListener('keydown', function (event) {
                 document.getElementById('prof-bio').value = loggedInUserProfile.bio || '';
             }
 
+            const privacySection = document.getElementById('profile-privacy-settings');
+            const privacySelect = document.getElementById('profile-visibility-select');
+            if (loggedInUserProfile.role === 'church_admin') {
+                privacySection?.classList.add('hidden');
+                document.getElementById('blocked-members-settings')?.classList.add('hidden');
+            } else if (privacySelect) {
+                privacySelect.value = loggedInUserProfile.profile_visibility === 'connected_only'
+                    ? 'connected_only'
+                    : 'everyone';
+            }
+
             await fetchDirectoryRecords();
             await fetchPendingRequests();
-            
-            document.getElementById('directory-search').addEventListener('input', runDirectoryFilter);
+            if (loggedInUserProfile.role !== 'church_admin') await loadBlockedMembers();
+
             document.getElementById('profile-edit-form').addEventListener('submit', handleProfileUpdateSubmission);
+            document.getElementById('profile-privacy-form')?.addEventListener('submit', handleProfileVisibilitySubmission);
+            document.getElementById('blocked-members-list')?.addEventListener('click', event => {
+                const button = event.target.closest('[data-unblock-user]');
+                if (button) unblockMember(button.dataset.unblockUser, button);
+            });
+        }
+
+        function setProfilePrivacyStatus(message, tone = 'success') {
+            const status = document.getElementById('profile-privacy-status');
+            if (!status) return;
+            status.textContent = message;
+            status.className = tone === 'error'
+                ? 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800'
+                : 'rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800';
+        }
+
+        async function handleProfileVisibilitySubmission(event) {
+            event.preventDefault();
+            if (!loggedInUser?.id || !window.sbClient || loggedInUserProfile?.role === 'church_admin') return;
+
+            const select = document.getElementById('profile-visibility-select');
+            const button = document.getElementById('profile-privacy-save');
+            const visibility = select?.value;
+            if (!['everyone', 'connected_only'].includes(visibility)) {
+                setProfilePrivacyStatus('Choose one of the available privacy options.', 'error');
+                return;
+            }
+
+            const originalHtml = button?.innerHTML || '<i class="fas fa-shield-halved"></i> Save Privacy Settings';
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving privacy…';
+            }
+
+            try {
+                // Authenticated users have UPDATE permission for this column only.
+                // The existing profiles_update_own_avatar RLS policy still limits
+                // the row to auth.uid() = profiles.id.
+                const { data, error } = await window.sbClient
+                    .from('profiles')
+                    .update({ profile_visibility: visibility })
+                    .eq('id', loggedInUser.id)
+                    .select('id, profile_visibility')
+                    .maybeSingle();
+
+                if (error) throw error;
+                if (!data || data.id !== loggedInUser.id || data.profile_visibility !== visibility) {
+                    throw new Error('The privacy setting was not confirmed. Please try again.');
+                }
+
+                loggedInUserProfile.profile_visibility = visibility;
+                setProfilePrivacyStatus(
+                    visibility === 'connected_only'
+                        ? 'Your profile is now visible only to connected members.'
+                        : 'Your profile is visible in eligible Fellowship directories.',
+                    'success'
+                );
+                showSuccessToast('Your profile privacy settings have been saved.');
+            } catch (error) {
+                console.error('Profile privacy update failed:', error);
+                setProfilePrivacyStatus(
+                    error?.message || 'We could not save your privacy settings. Please try again.',
+                    'error'
+                );
+            } finally {
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = originalHtml;
+                }
+            }
+        }
+
+        function showBlockedMembersFeedback(message, tone = 'success') {
+            const box = document.getElementById('blocked-members-feedback');
+            if (!box) return;
+            box.textContent = String(message || '');
+            box.className = tone === 'error'
+                ? 'mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800'
+                : 'mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800';
+        }
+
+        async function loadBlockedMembers() {
+            const container = document.getElementById('blocked-members-list');
+            if (!container || !window.sbClient || !loggedInUser?.id) return;
+            container.innerHTML = '<p class="text-xs text-slate-400">Loading your blocked members…</p>';
+
+            try {
+                const { data, error } = await window.sbClient.rpc('list_my_blocked_fellowship_members');
+                if (error) throw error;
+                const blocked = Array.isArray(data) ? data : [];
+
+                if (!blocked.length) {
+                    container.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"><i class="fas fa-user-check mb-2 block text-xl text-emerald-600"></i>You have not blocked any members.</div>';
+                    return;
+                }
+
+                container.innerHTML = blocked.map(member => {
+                    const id = escapeHTML(member.blocked_user_id || '');
+                    const name = escapeHTML(member.full_name || 'BelieversMeet member');
+                    const church = escapeHTML(member.church_name || 'Approved church member');
+                    const avatar = safeDirectoryImageUrl(member.avatar_url) || 'images/BELIEVERS.LOGO.png';
+                    return `
+                        <article class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <img src="${escapeHTML(avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-full border border-slate-200 object-cover" loading="lazy">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-bold text-slate-900">${name}</p>
+                                    <p class="truncate text-xs text-slate-500">${church}</p>
+                                </div>
+                            </div>
+                            <button type="button" data-unblock-user="${id}" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100">
+                                <i class="fas fa-unlock"></i> Unblock
+                            </button>
+                        </article>`;
+                }).join('');
+            } catch (error) {
+                console.error('Blocked members could not be loaded:', error);
+                container.innerHTML = '<p class="rounded-xl border border-red-100 bg-red-50 p-3 text-xs text-red-700">We could not load your blocked members. Please refresh and try again.</p>';
+            }
+        }
+
+        async function unblockMember(targetUserId, button) {
+            if (!targetUserId || !loggedInUser?.id) return;
+            if (!window.confirm('Unblock this member? They may be able to find your profile and send a new connection request again.')) return;
+
+            const originalHtml = button?.innerHTML || '<i class="fas fa-unlock"></i> Unblock';
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Unblocking…';
+            }
+
+            try {
+                const { error } = await window.sbClient.rpc('unblock_fellowship_member', {
+                    p_target_user_id: targetUserId
+                });
+                if (error) throw error;
+                showBlockedMembersFeedback('The member has been unblocked.');
+                await loadBlockedMembers();
+            } catch (error) {
+                console.error('Member unblock failed:', error);
+                showBlockedMembersFeedback('We could not unblock this member. Please try again.', 'error');
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = originalHtml;
+                }
+            }
         }
 
         async function fetchPendingRequests() {
@@ -791,7 +983,7 @@ document.addEventListener('keydown', function (event) {
 
         async function fetchDirectoryRecords() {
             const target = document.getElementById('directory-container');
-            target.innerHTML = `<div class="py-10 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading approved church members…</div>`;
+            if (target) target.innerHTML = `<div class="py-10 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading approved church members…</div>`;
             try {
                 // This RPC is the approved, limited directory projection. Do not
                 // query public.profiles directly: its RLS intentionally exposes only
@@ -824,7 +1016,7 @@ document.addEventListener('keydown', function (event) {
                 processDirectoryRecords(decorate(sameChurchResult.data), decorate(otherChurchResult.data), approvedChurchesDataset);
             } catch (error) {
                 console.error('Fellowship directory could not be loaded:', error);
-                target.innerHTML = `
+                if (target) target.innerHTML = `
                     <div class="rounded-2xl border border-red-100 bg-red-50 p-5 text-center">
                         <i class="fas fa-exclamation-circle text-xl text-red-500"></i>
                         <p class="mt-2 text-sm font-bold text-slate-900">Directory unavailable</p>
@@ -835,149 +1027,13 @@ document.addEventListener('keydown', function (event) {
         }
 
         function processDirectoryRecords(sameChurchMembers, otherChurchMembers, churches = approvedChurchesDataset) {
+            // Retain the approved directory projection only to populate incoming
+            // connection requests. Member discovery is owned by Fellowship Connect.
             fellowMembersDataset = Array.isArray(sameChurchMembers) ? sameChurchMembers : [];
             otherMembersDataset = Array.isArray(otherChurchMembers) ? otherChurchMembers : [];
             approvedChurchesDataset = Array.isArray(churches) ? churches : approvedChurchesDataset;
-            document.getElementById('count-fellow').textContent = String(fellowMembersDataset.length);
-            document.getElementById('count-other').textContent = String(otherMembersDataset.length);
-            renderActiveDirectoryView();
-        }
-        function switchDirectoryTab(tabName) {
-            currentActiveTab = tabName;
-            const btnFellow = document.getElementById('tab-fellow');
-            const btnOther = document.getElementById('tab-other');
-
-            if (tabName === 'fellow') {
-                btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2";
-                btnOther.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
-            } else {
-                btnOther.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2";
-                btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
-            }
-
-            activeDirectoryChurchFilter = '';
-            document.getElementById('directory-search').value = '';
-            renderActiveDirectoryView();
         }
 
-        function renderActiveDirectoryView() {
-            const activeDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
-            renderDirectoryCards(activeDataset);
-        }
-
-        function connectionActionMarkup(member) {
-            const status = String(member.connection_status || '').toLowerCase();
-            const requesterId = member.connection_requester_id || '';
-            if (status === 'accepted') {
-                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-check-circle"></i> Connected</span>`;
-            }
-            if (status === 'pending' && requesterId === loggedInUser.id) {
-                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700"><i class="fas fa-clock"></i> Request sent</span>`;
-            }
-            if (status === 'pending') {
-                return `<button type="button" onclick="event.stopPropagation(); document.getElementById('pending-requests-section').scrollIntoView({behavior:'smooth',block:'start'});" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">Review request</button>`;
-            }
-            if (status === 'rejected' && requesterId !== loggedInUser.id) {
-                return `<span class="text-xs font-semibold text-slate-500">Request declined</span>`;
-            }
-            const label = status === 'rejected' ? 'Send again' : 'Connect';
-            return `<button type="button" data-connect-user="${member.id}" onclick="event.stopPropagation(); sendConnectionRequest('${member.id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
-                <i class="fas fa-user-plus mr-1"></i> ${label}
-            </button>`;
-        }
-
-        function renderOtherChurchesPicker(dataset) {
-            const ownChurchId = loggedInUserProfile?.church_id || '';
-            const churches = approvedChurchesDataset.filter(church => church.id && church.id !== ownChurchId);
-            if (!churches.length) return '';
-
-            const memberCounts = new Map();
-            for (const member of otherMembersDataset) {
-                memberCounts.set(member.church_id, (memberCounts.get(member.church_id) || 0) + 1);
-            }
-            const allActive = !activeDirectoryChurchFilter;
-            return `
-                <section class="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Church communities</p>
-                            <p class="mt-1 text-xs text-slate-500">Browse members from any approved church.</p>
-                        </div>
-                        <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600">${churches.length} churches</span>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="filterDirectoryByChurch('')" class="rounded-full border px-3 py-2 text-xs font-bold transition ${allActive ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-700'}">
-                            All churches
-                        </button>
-                        ${churches.map(church => {
-                            const count = memberCounts.get(church.id) || 0;
-                            const selected = activeDirectoryChurchFilter === church.id;
-                            const logo = safeDirectoryImageUrl(church.logo_url);
-                            return `
-                                <button type="button" data-directory-church="${escapeHTML(church.id)}" onclick="filterDirectoryByChurch('${escapeHTML(church.id)}')" class="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-2 text-left text-xs font-bold transition ${selected ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-700'}">
-                                    ${logo ? `<img src="${escapeHTML(logo)}" alt="" class="h-6 w-6 rounded-full border border-slate-100 bg-white object-cover">` : '<span class="grid h-6 w-6 place-items-center rounded-full bg-blue-50 text-blue-600"><i class="fas fa-church"></i></span>'}
-                                    <span class="max-w-[180px] truncate">${escapeHTML(church.name || 'Approved church')}</span>
-                                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">${count}</span>
-                                </button>`;
-                        }).join('')}
-                    </div>
-                </section>`;
-        }
-
-        function filterDirectoryByChurch(churchId) {
-            activeDirectoryChurchFilter = String(churchId || '');
-            runDirectoryFilter();
-        }
-
-        function renderDirectoryCards(dataset) {
-            const targetContainer = document.getElementById('directory-container');
-            const churchPicker = currentActiveTab === 'other' ? renderOtherChurchesPicker(dataset) : '';
-            const empty = currentActiveTab === 'fellow'
-                ? 'No other active members from your approved church are available in the directory yet.'
-                : 'No active members from the selected approved church are available right now.';
-            if (!dataset.length) {
-                targetContainer.innerHTML = churchPicker + `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-10 text-center"><i class="fas fa-users text-2xl text-slate-300"></i><p class="mt-3 text-sm font-semibold text-slate-600">${empty}</p></div>`;
-                return;
-            }
-
-            targetContainer.innerHTML = churchPicker + dataset.map(member => {
-                const name = escapeHTML(member.full_name || 'Believer');
-                const churchName = escapeHTML(member.churches?.name || 'Approved church');
-                const avatar = safeDirectoryImageUrl(member.avatar_url) || 'images/BELIEVERS.LOGO.png';
-                const verified = member.is_verified === true
-                    ? `<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700"><i class="fas fa-check-circle mr-1"></i>Verified</span>`
-                    : '';
-                const connectionAction = connectionActionMarkup(member);
-                return `
-                    <article class="member-card flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:flex-row sm:items-center">
-                        <div class="flex min-w-0 flex-1 items-center gap-3">
-                            <img src="${escapeHTML(avatar)}" alt="${name}" loading="lazy" class="h-14 w-14 shrink-0 rounded-full border border-slate-200 bg-white object-cover">
-                            <span class="min-w-0">
-                                <strong class="block truncate text-sm font-extrabold text-slate-900">${name}</strong>
-                                <span class="mt-1 block truncate text-xs text-slate-500"><i class="fas fa-church mr-1 text-blue-600"></i>${churchName}</span>
-                                <span class="mt-1 flex flex-wrap items-center gap-2">${verified}</span>
-                            </span>
-                        </div>
-                        <div class="flex shrink-0 flex-wrap items-center gap-2">
-                            ${connectionAction}
-                            <button type="button" onclick="event.stopPropagation(); openDirectoryReportModal('${member.id}', '${name.replace(/'/g, "&#39;")}')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700" title="Report this profile"><i class="fas fa-flag"></i></button>
-                        </div>
-                    </article>`;
-            }).join('');
-        }
-        function runDirectoryFilter(e) {
-            const searchInput = document.getElementById('directory-search');
-            const query = String(e?.target?.value ?? searchInput?.value ?? '').toLowerCase().trim();
-            const baseDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
-            const filtered = baseDataset.filter(member =>
-                (!activeDirectoryChurchFilter || member.church_id === activeDirectoryChurchFilter) &&
-                (
-                    String(member.full_name || '').toLowerCase().includes(query) ||
-                    String(member.churches?.name || '').toLowerCase().includes(query)
-                )
-            );
-            renderDirectoryCards(filtered);
-        }
         async function handleProfileUpdateSubmission(e) {
             e.preventDefault();
 
@@ -1013,7 +1069,7 @@ document.addEventListener('keydown', function (event) {
                 // Re-read our own row through the existing self-only SELECT policy.
                 const { data: refreshedProfile, error: refreshError } = await window.sbClient
                     .from('profiles')
-                    .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
+                    .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, profile_visibility, churches:church_id(name, logo_url)')
                     .eq('id', loggedInUser.id)
                     .maybeSingle();
 
@@ -1140,9 +1196,8 @@ document.addEventListener('keydown', function (event) {
         if (typeof setupPageSwitcher === 'function') {
             setupPageSwitcher('profile-view-switcher', {
                 'settings': 'profile-settings-section',
-                'pending': 'pending-requests-section',
-                'directory': 'fellowship-directory-section'
-            });
+                'pending': 'pending-requests-section'
+                });
         }
     </script>
   <script src="js/notifications.js"></script>
