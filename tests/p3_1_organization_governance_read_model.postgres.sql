@@ -164,8 +164,8 @@ REVOKE ALL ON TABLE
     public.branch_role_assignments
 FROM PUBLIC, anon, authenticated;
 
-\ir ../supabase/migrations/20261230210000_p31_organization_governance_read_model.sql
-\ir ../supabase/migrations/20261230220000_p31_organization_role_lifecycle.sql
+\ir ../supabase/migrations/20261230150000_p31_organization_governance_read_model.sql
+\ir ../supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql
 \ir ../supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql
 \ir ../supabase/migrations/20261230180000_p31_governance_audit_read_model.sql
 \ir ../supabase/migrations/20261230190000_p31_organization_member_invitations.sql
