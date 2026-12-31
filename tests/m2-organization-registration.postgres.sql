@@ -279,9 +279,9 @@ SELECT pg_temp.assert_true(
 
 -- An active Owner requests a second church branch under this existing
 -- organisation. The request must not create a church or a second org yet.
-SELECT count(*)::integer AS count
-  FROM public.church_organizations
-\gset org_before_
+CREATE TEMP TABLE m2_organization_count_before_branch AS
+SELECT count(*)::integer AS organization_count
+  FROM public.church_organizations;
 
 SELECT pg_catalog.set_config(
     'request.jwt.claim.sub',
@@ -316,7 +316,7 @@ SELECT pg_temp.assert_true(
 );
 
 SELECT pg_temp.assert_true(
-    (SELECT count(*) = :'org_before_count'::integer
+    (SELECT count(*) = (SELECT organization_count FROM m2_organization_count_before_branch)
        FROM public.church_organizations)
     AND NOT EXISTS (
         SELECT 1 FROM public.churches AS church
@@ -389,7 +389,13 @@ SELECT pg_catalog.set_config(
 );
 
 SELECT pg_temp.assert_true(
-    (SELECT count(*) = 1
+    NOT EXISTS (
+        SELECT 1
+          FROM private.organization_branch_provisioning_authorizations AS authorization
+         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
+           AND authorization.transaction_id = pg_catalog.txid_current()
+    )
+    AND (SELECT count(*) = 1
        FROM public.list_my_organization_branch_registration_applications(
            :'registered_organization_id'::uuid
        ) AS application
@@ -456,7 +462,7 @@ SELECT pg_temp.assert_true(
 );
 
 SELECT pg_temp.assert_true(
-    (SELECT count(*) = :'org_before_count'::integer
+    (SELECT count(*) = (SELECT organization_count FROM m2_organization_count_before_branch)
        FROM public.church_organizations)
     AND (SELECT count(*) = 1
            FROM public.organization_billing_accounts AS account
@@ -473,7 +479,13 @@ SELECT pg_temp.assert_true(
 );
 
 SELECT pg_temp.assert_true(
-    (SELECT count(*) = 1
+    NOT EXISTS (
+        SELECT 1
+          FROM private.organization_branch_provisioning_authorizations AS authorization
+         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
+           AND authorization.transaction_id = pg_catalog.txid_current()
+    )
+    AND (SELECT count(*) = 1
        FROM public.list_my_organization_branch_registration_applications(
            :'registered_organization_id'::uuid
        ) AS application
