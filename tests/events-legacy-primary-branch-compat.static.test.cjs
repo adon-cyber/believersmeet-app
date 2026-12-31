@@ -39,7 +39,7 @@ test('legacy fallback is restricted to an eligible primary-church administrator 
 test('legacy mode reuses server-secured single-branch pricing and event-creation RPCs', () => {
     assert.match(html, /eventManagementApiMode === 'legacy_primary_branch'[\s\S]*?rpc\('get_event_pricing_options'\)/);
     assert.match(html, /rpc\('create_event_with_schedule_secure', createEventArgs\)/);
-    assert.match(html, /rpc\('create_event_with_capacity_for_branch_secure'/);
+    assert.match(html, /rpc\('create_event_with_schedule_for_branch_secure'/);
     assert.match(html, /rpc\('get_event_pricing_options_for_branch'/);
     assert.doesNotMatch(html, /from\(['"]events['"]\)\s*\.insert/);
 });
