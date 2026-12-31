@@ -38,7 +38,7 @@ test('legacy fallback is restricted to an eligible primary-church administrator 
 
 test('legacy mode reuses server-secured single-branch pricing and event-creation RPCs', () => {
     assert.match(html, /eventManagementApiMode === 'legacy_primary_branch'[\s\S]*?rpc\('get_event_pricing_options'\)/);
-    assert.match(html, /rpc\('create_event_with_capacity_secure', createEventArgs\)/);
+    assert.match(html, /rpc\('create_event_with_schedule_secure', createEventArgs\)/);
     assert.match(html, /rpc\('create_event_with_capacity_for_branch_secure'/);
     assert.match(html, /rpc\('get_event_pricing_options_for_branch'/);
     assert.doesNotMatch(html, /from\(['"]events['"]\)\s*\.insert/);
@@ -47,9 +47,9 @@ test('legacy mode reuses server-secured single-branch pricing and event-creation
 test('legacy mode retains the secure primary-church event draft lifecycle', () => {
     for (const rpc of [
         "rpc('list_my_event_drafts_secure')",
-        "rpc('save_event_draft_with_capacity_secure'",
+        "rpc('save_event_draft_with_schedule_secure'",
         "rpc('delete_event_draft_secure'",
-        "rpc('publish_event_draft_with_capacity_secure'"
+        "rpc('publish_event_draft_with_schedule_secure'"
     ]) {
         assert.ok(html.includes(rpc), 'missing compatibility call: ' + rpc);
     }
