@@ -47,6 +47,7 @@ jobs:
         run: >
           node --test
           tests/m2-branch-event-eat-schedule.static.test.cjs
+          tests/m2-member-event-list.static.test.cjs
           tests/events-legacy-primary-branch-compat.static.test.cjs
           tests/event-capacity-v1.static.test.cjs
           tests/event-drafts.static.test.cjs
