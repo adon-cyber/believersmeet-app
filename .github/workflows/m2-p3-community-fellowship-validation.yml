@@ -1,0 +1,63 @@
+name: M2 P3 Community Standards and Fellowship Connect
+
+on:
+  push:
+    branches:
+      - work/m2-p3-community-standards-integration-20270101
+  pull_request:
+    branches:
+      - work/m2-p3-event-eat-schedule-20270101
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-p3-community-fellowship-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  community-fellowship:
+    name: community-standards-and-fellowship-connect
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install locked Node dependencies
+        run: npm ci
+
+      - name: Check API, moderation, navigation and Fellowship Connect syntax
+        run: |
+          node --check api/believersmeet-ai.js
+          node --check lib/community-moderation-handler.js
+          node --check lib/community-moderation-policy.js
+          node --check js/community-moderation.js
+          node --check js/fellowship-connect.js
+          node --check js/workspace-nav.js
+
+      - name: Run Community Standards, Fellowship Connect, privacy and branch Events regression tests
+        run: |
+          node --test \
+            tests/community-moderation.test.js \
+            tests/fellowship-connect-profile-details.static.test.cjs \
+            tests/fellowship-stories.static.test.cjs \
+            tests/profile-settings-fellowship-unification.static.test.cjs \
+            tests/member-block-report.static.test.cjs \
+            tests/profile-privacy-controls.static.test.cjs \
+            tests/chat-profile-superadmin-integration.static.test.cjs \
+            tests/events-legacy-primary-branch-compat.static.test.cjs \
+            tests/event-capacity-v1.static.test.cjs \
+            tests/event-drafts.static.test.cjs \
+            tests/event-ticket-checkin.static.test.cjs \
+            tests/events-my-tickets.static.test.cjs \
+            tests/events-ticket-pass.static.test.cjs \
+            tests/giving-receipt-and-event-coupon-print.static.test.cjs \
+            tests/event-ticket-reference-search.static.test.cjs \
+            tests/m2-branch-event-eat-schedule.static.test.cjs \
+            tests/m2-member-event-list.static.test.cjs
