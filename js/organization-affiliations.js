@@ -232,10 +232,15 @@
 
     async function handleApplicationAction(action, application) {
         if (action === 'accept' || action === 'decline') {
-            const note = action === 'decline'
-                ? window.prompt('Enter the reason for declining this directory-only affiliation (10–1000 characters):')
-                : window.prompt('Optional note for the source church (you may leave this blank):') || '';
-            if (note === null) return;
+            let note;
+            if (action === 'decline') {
+                note = window.prompt('Enter the reason for declining this directory-only affiliation (10–1000 characters):');
+                if (note === null) return;
+            } else {
+                note = window.prompt('Optional note for the source church (you may leave this blank):');
+                if (note === null) return;
+                note = note || '';
+            }
             if (action === 'decline' && (note.trim().length < 10 || note.trim().length > 1000)) {
                 showFeedback('The decline reason must contain 10 to 1000 characters.', 'error');
                 return;
