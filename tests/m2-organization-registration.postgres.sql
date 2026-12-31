@@ -789,6 +789,12 @@ SELECT pg_temp.assert_true(
     'approved affiliation preserves the source branch, members, Owner and both organisations original billing anchors'
 );
 
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000099',
+    false
+);
+
 SELECT pg_temp.assert_true(
     (SELECT count(*) = 1
        FROM public.list_my_organization_affiliations(
@@ -799,14 +805,24 @@ SELECT pg_temp.assert_true(
            WHERE affiliate_organization_id = :'source_organization_id'::uuid
       )
         AND affiliation.relationship_role = 'affiliate'
-        AND affiliation.related_organization_name = 'Independent Hope Church')
-    AND (SELECT count(*) = 1
-           FROM public.list_my_organization_affiliations(
-               :'source_organization_id'::uuid
-           ) AS affiliation
-          WHERE affiliation.relationship_role = 'parent'
-            AND affiliation.related_organization_name = 'Grace Fellowship Network'),
-    'both organisation Owners can see the approved affiliation relationship from their own governance workspace'
+        AND affiliation.related_organization_name = 'Independent Hope Church'),
+    'receiving organisation Owner can see the independent church in its affiliated-organisation directory'
+);
+
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000098',
+    false
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.list_my_organization_affiliations(
+           :'source_organization_id'::uuid
+       ) AS affiliation
+      WHERE affiliation.relationship_role = 'parent'
+        AND affiliation.related_organization_name = 'Grace Fellowship Network'),
+    'existing independent church Owner can see the receiving parent organisation in its governance workspace'
 );
 
 SELECT pg_temp.assert_true(
