@@ -615,6 +615,37 @@
             </div>
         </div>
 
+        <!-- Consent-based organisation affiliation review -->
+        <div id="super-admin-organization-affiliations-section" class="bm-super-admin-panel bg-white rounded-2xl border border-indigo-100 shadow-sm overflow-hidden mb-12">
+            <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <i class="fas fa-handshake text-indigo-600"></i> Organisation Affiliation Review
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-1">Review affiliations only after the existing church Owner and proposed network Owner have both consented. Approval creates a directory-only relationship; it does not transfer members, roles, church ownership, subscriptions, billing or financial history.</p>
+                </div>
+                <button onclick="loadPendingOrganizationAffiliations()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center gap-2" title="Refresh affiliation applications">
+                    <i class="fas fa-sync-alt"></i> Refresh List
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Existing Church / Source Organisation</th>
+                            <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Proposed Network</th>
+                            <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Relationship &amp; Reason</th>
+                            <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Owner Consents</th>
+                            <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Platform Decision</th>
+                        </tr>
+                    </thead>
+                    <tbody id="super-admin-organization-affiliations-tbody" class="bg-white divide-y divide-gray-200">
+                        <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">Loading affiliation applications…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- User Management Table Section -->
         <div id="super-admin-users-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
             <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

@@ -1,0 +1,50 @@
+name: M2 Organisation Affiliations PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/m2-organization-registration-20261231
+  push:
+    branches:
+      - work/m2-organization-affiliations-20261231
+
+permissions:
+  contents: read
+
+jobs:
+  organisation-affiliations:
+    name: organisation-affiliations-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_org_affiliation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_org_affiliation_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check affiliation static contracts
+        run: |
+          node --check js/organization-affiliations.js
+          node --check js/super-admin.js
+          node --check js/workspace-nav.js
+          node --test tests/m2-organization-affiliation.static.test.cjs
+
+      - name: Rehearse M2 + P3 + affiliation workflow in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/believersmeet_org_affiliation_test" \
+            --set ON_ERROR_STOP=1 \
+            --file tests/m2-organization-affiliations.postgres.sql
