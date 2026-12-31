@@ -42,12 +42,12 @@ test('My Profile retains secure connection actions and links to the Fellowship C
 
     assert.match(profile, /get_chat_directory/);
     assert.match(profile, /async function sendConnectionRequest/);
-    assert.match(profile, /rpc\\('request_connection'/);
+    assert.ok(profile.includes("rpc('request_connection'"));
     assert.match(profile, /respond_to_connection/);
     assert.match(profile, /Connection request sent/);
     assert.match(profile, /You are already connected/);
     assert.match(profile, /Connected members/);
-    assert.match(profile, /fellowship-connect\\.html/);
+    assert.ok(profile.includes('fellowship-connect.html'));
 });
 
 test('Settings does not allow direct editing of church membership', () => {
