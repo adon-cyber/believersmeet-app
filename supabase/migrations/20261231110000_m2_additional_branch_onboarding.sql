@@ -552,6 +552,127 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.update_my_organization_branch_registration_application(
+    p_application_id uuid,
+    p_branch_name text,
+    p_branch_location text,
+    p_branch_address text,
+    p_country_code text,
+    p_branch_code text DEFAULT NULL,
+    p_logo_url text DEFAULT NULL
+)
+RETURNS TABLE (application_id uuid, application_status text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_organization_id uuid;
+    v_organization_status text;
+    v_billing_currency text;
+    v_current_status text;
+    v_name text := NULLIF(pg_catalog.btrim(COALESCE(p_branch_name, '')), '');
+    v_location text := NULLIF(pg_catalog.btrim(COALESCE(p_branch_location, '')), '');
+    v_address text := NULLIF(pg_catalog.btrim(COALESCE(p_branch_address, '')), '');
+    v_country text := pg_catalog.upper(pg_catalog.btrim(COALESCE(p_country_code, '')));
+    v_code text := NULLIF(pg_catalog.upper(pg_catalog.btrim(COALESCE(p_branch_code, ''))), '');
+    v_logo text := NULLIF(pg_catalog.btrim(COALESCE(p_logo_url, '')), '');
+BEGIN
+    IF v_actor_id IS NULL OR p_application_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and choose the branch application you are updating.' USING ERRCODE = '42501';
+    END IF;
+    IF v_name IS NULL OR pg_catalog.char_length(v_name) > 150
+       OR v_location IS NULL OR pg_catalog.char_length(v_location) > 160
+       OR v_address IS NULL OR pg_catalog.char_length(v_address) > 300
+       OR v_country !~ '^[A-Z]{2}$'
+       OR (v_code IS NOT NULL AND pg_catalog.char_length(v_code) > 32)
+       OR (v_logo IS NOT NULL AND (pg_catalog.char_length(v_logo) > 2000 OR v_logo !~* '^https://')) THEN
+        RAISE EXCEPTION 'Enter a valid branch name, location, physical address, two-letter country code and optional HTTPS logo URL.' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT application.organization_id, application.application_status
+      INTO v_organization_id, v_current_status
+      FROM private.organization_branch_registration_applications AS application
+     WHERE application.id = p_application_id
+       AND application.requested_by = v_actor_id
+     FOR UPDATE;
+    IF NOT FOUND OR v_current_status IS DISTINCT FROM 'changes_requested' THEN
+        RAISE EXCEPTION 'Only your own branch application with requested changes can be updated.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT organization.status, organization.billing_currency
+      INTO v_organization_status, v_billing_currency
+      FROM public.church_organizations AS organization
+     WHERE organization.id = v_organization_id
+     FOR UPDATE;
+    IF NOT FOUND OR v_organization_status IS DISTINCT FROM 'active' THEN
+        RAISE EXCEPTION 'The parent organization is not active.' USING ERRCODE = '55000';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.profiles AS profile
+          JOIN public.organization_memberships AS membership
+            ON membership.organization_id = v_organization_id AND membership.user_id = profile.id
+          JOIN public.organization_role_assignments AS assignment
+            ON assignment.organization_id = membership.organization_id AND assignment.user_id = membership.user_id
+         WHERE profile.id = v_actor_id
+           AND profile.status = 'active' AND COALESCE(profile.is_blocked, false) IS FALSE
+           AND membership.membership_status = 'active'
+           AND membership.profile_status_snapshot = 'active'
+           AND membership.profile_is_blocked_snapshot IS FALSE
+           AND assignment.role_code = 'owner'
+           AND assignment.assignment_status = 'active' AND assignment.revoked_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Only an active, eligible Organization Owner may update this branch application.' USING ERRCODE = '42501';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.churches AS church
+         WHERE pg_catalog.lower(pg_catalog.btrim(church.name)) = pg_catalog.lower(v_name)
+    ) THEN
+        RAISE EXCEPTION 'A church with that name already exists. Use a distinctive registered branch name.' USING ERRCODE = '23505';
+    END IF;
+    IF v_code IS NOT NULL AND EXISTS (
+        SELECT 1 FROM public.church_organization_branches AS branch
+         WHERE branch.organization_id = v_organization_id
+           AND pg_catalog.upper(COALESCE(branch.branch_code, '')) = v_code
+    ) THEN
+        RAISE EXCEPTION 'That branch code is already in use within this organization.' USING ERRCODE = '23505';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM private.organization_branch_registration_applications AS application
+         WHERE application.organization_id = v_organization_id
+           AND application.id <> p_application_id
+           AND pg_catalog.lower(application.branch_name) = pg_catalog.lower(v_name)
+           AND application.application_status IN ('pending', 'changes_requested', 'provisioning')
+    ) THEN
+        RAISE EXCEPTION 'Another branch application with that name is already awaiting review.' USING ERRCODE = '23505';
+    END IF;
+
+    UPDATE private.organization_branch_registration_applications
+       SET branch_name = v_name,
+           branch_code = v_code,
+           location = v_location,
+           address = v_address,
+           country_code = v_country,
+           billing_currency = v_billing_currency,
+           logo_url = v_logo,
+           application_status = 'pending',
+           review_feedback = NULL,
+           submitted_at = pg_catalog.statement_timestamp(),
+           reviewed_at = NULL,
+           reviewed_by = NULL,
+           updated_at = pg_catalog.statement_timestamp()
+     WHERE id = p_application_id;
+
+    INSERT INTO private.organization_audit_log (organization_id, actor_user_id, action, details)
+    VALUES (v_organization_id, v_actor_id, 'branch_registration_application_resubmitted',
+            jsonb_build_object('application_id', p_application_id, 'branch_name', v_name));
+
+    RETURN QUERY SELECT p_application_id, 'pending'::text;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.super_admin_list_organization_branch_registration_applications()
 RETURNS TABLE (
     application_id uuid,
@@ -930,5 +1051,9 @@ COMMENT ON FUNCTION public.create_my_organization_branch_registration_applicatio
     'Creates a pending additional-branch request for an active organization. Only an active eligible Organization Owner may submit it.';
 COMMENT ON FUNCTION public.super_admin_review_organization_branch_registration_application(uuid, text, text) IS
     'Super Admin-only approval workflow for additional branches. A one-time transaction-local context routes the church insert to the specified existing organization without creating a new organization, subscription or Owner.';
+
+ALTER FUNCTION public.update_my_organization_branch_registration_application(uuid, text, text, text, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.update_my_organization_branch_registration_application(uuid, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_my_organization_branch_registration_application(uuid, text, text, text, text, text, text) TO authenticated;
 
 COMMIT;
