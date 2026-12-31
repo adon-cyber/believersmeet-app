@@ -430,6 +430,12 @@ SELECT pg_temp.assert_true(
 -- Super Admin approval provisions the church under the target organization,
 -- leaves the existing billing anchor unchanged, and does not create a second
 -- organization or another Owner.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000001',
+    false
+);
+
 SELECT public.super_admin_review_organization_branch_registration_application(
     :'branch_application_application_id'::uuid,
     'approve',
