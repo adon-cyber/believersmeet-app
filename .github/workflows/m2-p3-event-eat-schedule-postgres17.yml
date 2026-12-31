@@ -1,0 +1,71 @@
+name: M2 P3 Branch Event EAT Schedule PostgreSQL 17
+
+on:
+  push:
+    branches:
+      - work/m2-p3-event-eat-schedule-20270101
+  pull_request:
+    branches:
+      - work/m2-p3-events-qr-pass-20270101
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-p3-event-eat-schedule-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-eat-schedule:
+    name: branch-eat-schedule-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run schedule UI, security and Events regression contracts
+        run: >
+          node --test
+          tests/m2-branch-event-eat-schedule.static.test.cjs
+          tests/events-legacy-primary-branch-compat.static.test.cjs
+          tests/event-capacity-v1.static.test.cjs
+          tests/event-drafts.static.test.cjs
+          tests/event-ticket-checkin.static.test.cjs
+          tests/events-my-tickets.static.test.cjs
+          tests/events-ticket-pass.static.test.cjs
+          tests/giving-receipt-and-event-coupon-print.static.test.cjs
+          tests/event-ticket-reference-search.static.test.cjs
+
+      - name: Apply the candidate migration and run PostgreSQL 17 runtime contract
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/m2-branch-event-eat-schedule.postgres.sql
+            '
