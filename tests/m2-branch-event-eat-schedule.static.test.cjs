@@ -91,8 +91,8 @@ test('M2 branch draft publish wrapper rechecks the selected branch before publis
   assert.ok(fn.includes('v_draft_church_id IS DISTINCT FROM p_church_id'));
   assert.ok(fn.includes('public.publish_event_draft_with_capacity_for_branch_secure('));
   assert.ok(fn.includes('UPDATE public.events'));
-  assert.ok(fn.includes('event_row.event_start_time = v_start_time'));
-  assert.ok(fn.includes('event_row.event_end_time = v_end_time'));
+  assert.ok(fn.includes('SET event_start_time = v_start_time'));
+  assert.ok(fn.includes('event_end_time = v_end_time'));
 });
 
 test('schedule wrappers grant execute only to authenticated and revoke public API roles', () => {
