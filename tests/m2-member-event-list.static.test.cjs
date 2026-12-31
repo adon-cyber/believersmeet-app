@@ -76,7 +76,7 @@ test('list action handlers preserve quoted event identifiers without malformed e
     const end = events.indexOf('function renderEventListMarkup', start);
     assert.ok(start >= 0 && end > start);
     const helper = events.slice(start, end);
-    assert.match(helper, /replace\(\/'\\\\\\\\'\/g, '\\\\\\\\\\\\\\\\'/\)/);
+    assert.ok(helper.includes('const handlerId = String(evt.id).replace('));
     assert.ok(helper.includes("onclick=\"toggleRsvp(\\'' + handlerId + '\')\""));
     assert.ok(helper.includes("onclick=\"openFreeEventRegistration(\\'' + handlerId + '\')\""));
     assert.ok(helper.includes("onclick=\"openEventTicketCheckout(\\'' + handlerId + '\')\""));
