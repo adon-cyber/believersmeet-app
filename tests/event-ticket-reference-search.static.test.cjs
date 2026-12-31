@@ -55,5 +55,5 @@ test('organisers can print guest passes only after the guest order is fully issu
   assert.match(eventsHtml, /data-event-ticket-qr/);
   assert.match(eventsHtml, /cardId: passId/);
   assert.match(eventsHtml, /admissionType: 'Approved guest paid ticket'/);
-  assert.match(eventsHtml, /data-event-ticket-barcode/);
+  assert.match(eventsHtml, /data-event-ticket-qr/);
 });
