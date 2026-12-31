@@ -1588,6 +1588,7 @@ async function openChurchReviewModal(churchId) {
                 <p><strong>Registered name:</strong> ${escapeHTML(organization.organization_name || 'Not provided')}</p>
                 <p><strong>Organisation type:</strong> ${escapeHTML(organizationTypeLabels[organization.organization_type] || 'Not provided')}</p>
                 <p><strong>Registration reference:</strong> ${escapeHTML(organization.registration_number || 'Not provided')}</p>
+                <p><strong>Authorised representative:</strong> ${escapeHTML(organization.representative_full_name || 'Not provided')}</p>
                 <p><strong>Official website:</strong> ${escapeHTML(organization.website_url || 'Not provided')}</p>
                 <p><strong>Representative position:</strong> ${escapeHTML(organization.representative_title || 'Not provided')}</p>
                 <p><strong>Organisation review state:</strong> ${escapeHTML(String(organization.application_status || 'pending').replace(/_/g, ' ').toUpperCase())}</p>
