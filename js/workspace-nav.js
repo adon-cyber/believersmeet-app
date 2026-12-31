@@ -271,7 +271,6 @@
                     { href: 'system-flow.html', label: 'How It Works & Help', icon: 'fa-book-open' },
                     { href: 'documents.html', label: 'File Manager', icon: 'fa-folder' },
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
-                    { href: 'edit-profile.html', label: 'Edit Profile', icon: 'fa-user-pen' },
                     { href: 'settings.html', label: 'Settings', icon: 'fa-gear' },
                     { href: 'community-standards.html', label: 'Community Standards', icon: 'fa-shield-halved' },
                     { href: 'believersmeet-ai.html', label: 'Ask BelieversMeet AI', icon: 'fa-robot' }
