@@ -45,20 +45,20 @@ test('Free coupons and Paid member tickets both render official admission passes
 
 test('the printed pass uses the same Code 128 reference that the check-in RPC validates', () => {
   const html = read('events.html');
-  assert.match(html, /jsbarcode@3\.12\.3\/dist\/JsBarcode\.all\.min\.js/);
-  assert.match(html, /format: 'CODE128'/);
-  assert.match(html, /data-event-ticket-barcode/);
+  assert.match(html, /qrcodejs\/1\.0\.0\/qrcode\.min\.js/);
+  assert.match(html, /correctLevel: window.QRCode.CorrectLevel.M/);
+  assert.match(html, /data-event-ticket-qr/);
   assert.match(html, /function isEventAdmissionReference\(value\)/);
   assert.match(html, /BM-TKT-/);
   assert.match(html, /BM-GUEST-TKT-/);
-  assert.match(html, /window\.JsBarcode\(svg, reference/);
-  assert.match(html, /lineColor: '#111827'/);
-  assert.match(html, /background: '#ffffff'/);
-  assert.match(html, /renderEventAdmissionBarcodes\(container\)/);
-  assert.match(html, /Scan this Code 128 barcode at event check-in/);
+  assert.match(html, /new window\.QRCode\(container/);
+  assert.match(html, /colorDark: '#111827'/);
+  assert.match(html, /colorLight: '#ffffff'/);
+  assert.match(html, /renderEventAdmissionQrCodes\(container\)/);
+  assert.match(html, /Scan this QR code at event check-in/);
 });
 
-test('paid ticket barcode is built from the linked event registration ID, not the Pesapal merchant reference', () => {
+test('paid ticket QR is built from the linked event registration ID, not the Pesapal merchant reference', () => {
   const html = read('events.html');
   const start = html.indexOf('async function loadUserPaidTickets()');
   const end = html.indexOf('async function searchCoupon()', start);
@@ -103,7 +103,7 @@ test('verified pass includes actual event, attendee, venue, date, church brandin
     'churchName',
     'churchLogoUrl',
     'UNIQUE ADMISSION REFERENCE',
-    'data-event-ticket-barcode',
+    'data-event-ticket-qr',
     'verified !== true'
   ]) {
     assert.ok(builder.includes(field), 'pass builder should use ' + field);

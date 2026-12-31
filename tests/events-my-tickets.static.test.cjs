@@ -62,7 +62,7 @@ test('only completed, issued and non-revoked member orders generate a printable 
   assert.match(loader, /registration\?\.id/);
   assert.match(loader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
   assert.match(loader, /buildVerifiedAdmissionPassMarkup/);
-  assert.match(loader, /renderEventAdmissionBarcodes\(container\)/);
+  assert.match(loader, /renderEventAdmissionQrCodes\(container\)/);
   assert.doesNotMatch(loader, /data-event-ticket-barcode=.*paymentReference/);
 });
 

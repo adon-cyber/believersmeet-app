@@ -1,0 +1,34 @@
+name: M2 P3 Events QR Admission
+
+on:
+  push:
+    branches:
+      - work/m2-p3-events-qr-pass-20270101
+  pull_request:
+    branches:
+      - work/m2-p3-event-hosting-compat-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  qr-admission:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate QR admission, legacy scanning and Events compatibility
+        run: >
+          node --test
+          tests/events-legacy-primary-branch-compat.static.test.cjs
+          tests/event-capacity-v1.static.test.cjs
+          tests/event-drafts.static.test.cjs
+          tests/event-ticket-checkin.static.test.cjs
+          tests/events-my-tickets.static.test.cjs
+          tests/events-ticket-pass.static.test.cjs
+          tests/giving-receipt-and-event-coupon-print.static.test.cjs
+          tests/event-ticket-reference-search.static.test.cjs
