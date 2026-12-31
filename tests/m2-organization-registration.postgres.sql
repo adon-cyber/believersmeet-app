@@ -83,6 +83,7 @@ VALUES (
 );
 
 \ir ../supabase/migrations/20261231100000_m2_organization_registration_applications.sql
+\ir ../supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql
 
 CREATE OR REPLACE FUNCTION pg_temp.assert_true(p_condition boolean, p_message text)
 RETURNS void LANGUAGE plpgsql AS $function$
@@ -271,4 +272,206 @@ SELECT pg_temp.assert_true(
     'the applicant status page reflects the final organisation approval'
 );
 
-SELECT 'M2 parent organisation registration PostgreSQL 17 acceptance passed.' AS result;
+-- An active Owner requests a second church branch under this existing
+-- organisation. The request must not create a church or a second org yet.
+SELECT count(*)::integer AS organization_count_before
+  FROM public.church_organizations
+\gset org_before_
+
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000099',
+    false
+);
+
+SELECT *
+  FROM public.create_my_organization_branch_registration_application(
+      :'registered_organization_id'::uuid,
+      'Grace Fellowship Entebbe',
+      'Entebbe',
+      'Plot 18 Main Street',
+      'UG',
+      'ENT-01',
+      'https://grace-network.example.org/entebbe-logo.png'
+  )
+\gset branch_application_
+
+SELECT pg_temp.assert_true(
+    :'branch_application_application_status' = 'pending'
+    AND EXISTS (
+        SELECT 1
+          FROM private.organization_branch_registration_applications AS application
+         WHERE application.id = :'branch_application_application_id'::uuid
+           AND application.organization_id = :'registered_organization_id'::uuid
+           AND application.requested_by = '20000000-0000-4000-8000-000000000099'::uuid
+           AND application.application_status = 'pending'
+           AND application.branch_church_id IS NULL
+    ),
+    'Owner branch request is stored as pending and does not create the church until approval'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = :'org_before_count'::integer
+       FROM public.church_organizations)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.churches AS church
+         WHERE church.name = 'Grace Fellowship Entebbe'
+    ),
+    'submitting an additional-branch application does not create another church or organization before review'
+);
+
+-- A non-Owner cannot submit another branch request for the organization.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000002',
+    false
+);
+
+DO $deny_non_owner_branch_request$
+BEGIN
+    PERFORM * FROM public.create_my_organization_branch_registration_application(
+        :'registered_organization_id'::uuid,
+        'Unauthorized Branch',
+        'Kampala',
+        'Unauthorised Road',
+        'UG',
+        'NO-01',
+        NULL
+    );
+    RAISE EXCEPTION 'Non-Owner unexpectedly submitted an additional branch application.';
+EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+END;
+$deny_non_owner_branch_request$;
+
+-- The Super Admin sees the pending request and asks for a branch-code change.
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000001',
+    false
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.super_admin_list_organization_branch_registration_applications()
+      WHERE application_id = :'branch_application_application_id'::uuid
+        AND organization_id = :'registered_organization_id'::uuid
+        AND branch_name = 'Grace Fellowship Entebbe'),
+    'Super Admin branch review RPC lists the requested branch with its target organization'
+);
+
+SELECT public.super_admin_review_organization_branch_registration_application(
+    :'branch_application_application_id'::uuid,
+    'request_changes',
+    'Please confirm the branch code and provide the final physical location.'
+);
+
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000099',
+    false
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.list_my_organization_branch_registration_applications(':' || :'registered_organization_id'::text)::text AS ignored),
+    'placeholder'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.list_my_organization_branch_registration_applications(
+           :'registered_organization_id'::uuid
+       ) AS application
+      WHERE application.application_id = :'branch_application_application_id'::uuid
+        AND application.application_status = 'changes_requested'
+        AND application.review_feedback = 'Please confirm the branch code and provide the final physical location.'),
+    'Owner can see Super Admin feedback on the branch application'
+);
+
+SELECT *
+  FROM public.update_my_organization_branch_registration_application(
+      :'branch_application_application_id'::uuid,
+      'Grace Fellowship Entebbe',
+      'Entebbe Municipality',
+      'Plot 18 Main Street, Entebbe',
+      'UG',
+      'ENT-02',
+      'https://grace-network.example.org/entebbe-logo.png'
+  );
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM private.organization_branch_registration_applications AS application
+      WHERE application.id = :'branch_application_application_id'::uuid
+        AND application.application_status = 'pending'
+        AND application.review_feedback IS NULL
+        AND application.branch_code = 'ENT-02'
+        AND application.address = 'Plot 18 Main Street, Entebbe'),
+    'Owner can revise a changes-requested branch application and resubmit it'
+);
+
+-- Super Admin approval provisions the church under the target organization,
+-- leaves the existing billing anchor unchanged, and does not create a second
+-- organization or another Owner.
+SELECT public.super_admin_review_organization_branch_registration_application(
+    :'branch_application_application_id'::uuid,
+    'approve',
+    NULL
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM private.organization_branch_registration_applications AS application
+      WHERE application.id = :'branch_application_application_id'::uuid
+        AND application.application_status = 'approved'
+        AND application.branch_church_id IS NOT NULL
+        AND application.reviewed_by = '20000000-0000-4000-8000-000000000001'::uuid)
+    AND EXISTS (
+        SELECT 1
+          FROM private.organization_branch_registration_applications AS application
+          JOIN public.church_organization_branches AS branch
+            ON branch.organization_id = application.organization_id
+           AND branch.church_id = application.branch_church_id
+          JOIN public.churches AS church
+            ON church.id = branch.church_id
+         WHERE application.id = :'branch_application_application_id'::uuid
+           AND branch.branch_status = 'approved'
+           AND branch.branch_code = 'ENT-02'
+           AND church.status = 'approved'
+           AND church.applicant_user_id IS NULL
+           AND church.join_code IS NOT NULL
+           AND church.subscription_status = 'active'),
+    'Super Admin approval creates an approved branch, assigns its code and issues a member join code'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = :'org_before_count'::integer
+       FROM public.church_organizations)
+    AND (SELECT count(*) = 1
+           FROM public.organization_billing_accounts AS account
+          WHERE account.organization_id = :'registered_organization_id'::uuid
+            AND account.bill_to_church_id = :'registered_church_id'::uuid)
+    AND (SELECT count(*) = 1
+           FROM public.organization_role_assignments AS assignment
+          WHERE assignment.organization_id = :'registered_organization_id'::uuid
+            AND assignment.user_id = '20000000-0000-4000-8000-000000000099'::uuid
+            AND assignment.role_code = 'owner'
+            AND assignment.assignment_status = 'active'
+            AND assignment.revoked_at IS NULL),
+    'additional branch approval reuses the existing organization billing account and creates no duplicate Owner or organization'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.list_my_organization_branch_registration_applications(
+           :'registered_organization_id'::uuid
+       ) AS application
+      WHERE application.application_id = :'branch_application_application_id'::uuid
+        AND application.application_status = 'approved'
+        AND application.branch_church_id IS NOT NULL
+        AND application.join_code IS NOT NULL),
+    'Owner branch application status returns the join code only after approval'
+);
+
+SELECT 'M2 organisation registration and additional-branch onboarding PostgreSQL 17 acceptance passed.' AS result;
