@@ -10,6 +10,8 @@ const registration = read('register-church.html');
 const status = read('church-status.html');
 const superAdmin = read('js/super-admin.js');
 const migration = read('supabase/migrations/20261231100000_m2_organization_registration_applications.sql');
+const branchMigration = read('supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql');
+const governance = read('organization-governance.html');
 const runtime = read('tests/m2-organization-registration.postgres.sql');
 
 test('public Get Started page distinguishes independent church, organisation and member routes', () => {
@@ -97,5 +99,45 @@ test('runtime fixture covers private access, approval state and initial owner as
   assert.match(runtime, /application_status = 'approved'/);
   assert.match(runtime, /role_code = 'owner'/);
   assert.match(runtime, /private\.organization_registration_applications/);
+  assert.doesNotMatch(runtime, /namosoubpvwbspuczzqj|tgwbhvutozgcmnthxhzo|SERVICE_ROLE_KEY|SUPABASE_URL/i);
+});
+
+test('Organization Governance exposes branch registration only as an Owner-controlled workflow', () => {
+  assert.match(governance, /gov-branch-register-open/);
+  assert.match(governance, /create_my_organization_branch_registration_application/);
+  assert.match(governance, /update_my_organization_branch_registration_application/);
+  assert.match(governance, /list_my_organization_branch_registration_applications/);
+  assert.match(governance, /actorOrganizationRoles\(\)\.includes\('owner'\)/);
+  assert.match(governance, /Revise and Resubmit/);
+});
+
+test('Super Admin has a separate organisation branch review queue and decision RPC', () => {
+  const superAdminHtml = read('super-admin.html');
+  assert.match(superAdminHtml, /super-admin-organization-branches-tbody/);
+  assert.match(superAdmin, /super_admin_list_organization_branch_registration_applications/);
+  assert.match(superAdmin, /super_admin_review_organization_branch_registration_application/);
+  assert.match(superAdmin, /Approve branch/);
+  assert.match(superAdmin, /Request changes/);
+});
+
+test('additional branch migration securely provisions into the target organization without a new organization or Owner', () => {
+  assert.match(branchMigration, /CREATE TABLE private\.organization_branch_registration_applications/);
+  assert.match(branchMigration, /REVOKE ALL ON TABLE private\.organization_branch_registration_applications/);
+  assert.match(branchMigration, /create_my_organization_branch_registration_application/);
+  assert.match(branchMigration, /role_assignment\.role_code = 'owner'/);
+  assert.match(branchMigration, /believersmeet\.organization_branch_application_id/);
+  assert.match(branchMigration, /branch_status/);
+  assert.match(branchMigration, /ON CONFLICT \(organization_id\) DO NOTHING/);
+  assert.match(branchMigration, /billing_account_unchanged/);
+  assert.match(branchMigration, /super_admin_review_organization_branch_registration_application/);
+});
+
+test('PostgreSQL fixture covers Owner-only request, platform review, feedback, resubmission and branch provisioning', () => {
+  assert.match(runtime, /create_my_organization_branch_registration_application/);
+  assert.match(runtime, /update_my_organization_branch_registration_application/);
+  assert.match(runtime, /super_admin_review_organization_branch_registration_application/);
+  assert.match(runtime, /ENT-02/);
+  assert.match(runtime, /billing account unchanged/i);
+  assert.match(runtime, /No duplicate Owner or organization/);
   assert.doesNotMatch(runtime, /namosoubpvwbspuczzqj|tgwbhvutozgcmnthxhzo|SERVICE_ROLE_KEY|SUPABASE_URL/i);
 });
