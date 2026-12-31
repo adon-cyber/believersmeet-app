@@ -131,9 +131,10 @@ test('registration closes at Kampala next midnight without removing the valid pa
 });
 
 test('Events inline scripts remain syntactically valid after the EAT scheduling changes', () => {
-  const scripts = [...events.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter(match => match[2].trim() && !/\\bsrc\\s*=/.test(match[1])
-      && !/\\btype\\s*=\\s*["']application\\/(?:ld\\+json|json)["']/i.test(match[1]));
+  const scriptPattern = new RegExp(String.raw`<script\b([^>]*)>([\s\S]*?)<\/script>`, 'gi');
+  const scripts = [...events.matchAll(scriptPattern)]
+    .filter(match => match[2].trim() && !/\bsrc\s*=/.test(match[1])
+      && !/\btype\s*=\s*["']application\/(?:ld\+json|json)["']/i.test(match[1]));
   assert.ok(scripts.length > 0);
   for (let i = 0; i < scripts.length; i++) {
     assert.doesNotThrow(
