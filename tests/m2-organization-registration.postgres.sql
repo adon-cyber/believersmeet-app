@@ -569,7 +569,7 @@ UPDATE public.churches
    SET status = 'approved'
  WHERE id = :'source_church_id'::uuid;
 
-SELECT branch.organization_id AS source_organization_id
+SELECT branch.organization_id AS organization_id
   FROM public.church_organization_branches AS branch
  WHERE branch.church_id = :'source_church_id'::uuid
 \gset source_
