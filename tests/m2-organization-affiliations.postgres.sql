@@ -85,16 +85,18 @@ SELECT pg_temp.assert_true(
     'both source and target organisations have a separate active Organisation Owner'
 );
 
-CREATE TEMP TABLE m2_affiliation_source_snapshot AS
-SELECT organization.id AS organization_id,
-       organization.primary_church_id,
-       organization.billing_currency,
-       account.bill_to_church_id,
-       account.billing_currency AS account_currency
-  FROM public.church_organizations AS organization
-  JOIN public.organization_billing_accounts AS account
-    ON account.organization_id = organization.id
- WHERE organization.id IN (
+CREATE TEMP TABLE m2_affiliation_org_snapshot AS
+SELECT id, primary_church_id, billing_currency, status
+  FROM public.church_organizations
+ WHERE id IN (
+       :'affiliation_source_id'::uuid,
+       :'registered_organization_id'::uuid
+ );
+
+CREATE TEMP TABLE m2_affiliation_billing_snapshot AS
+SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_currency
+  FROM public.organization_billing_accounts
+ WHERE organization_id IN (
        :'affiliation_source_id'::uuid,
        :'registered_organization_id'::uuid
  );
@@ -382,19 +384,30 @@ SELECT pg_temp.assert_true(
           WHERE organization_id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
     )
     AND NOT EXISTS (
-        (SELECT * FROM public.organization_billing_accounts
+        (SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_currency
+           FROM public.organization_billing_accounts
           WHERE organization_id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid)
          EXCEPT
-         SELECT * FROM m2_affiliation_source_snapshot)
+         SELECT * FROM m2_affiliation_billing_snapshot)
         UNION ALL
-        (SELECT * FROM m2_affiliation_source_snapshot
+        (SELECT * FROM m2_affiliation_billing_snapshot
          EXCEPT
-         SELECT organization.id, organization.primary_church_id, organization.billing_currency,
-                account.bill_to_church_id, account.billing_currency
-           FROM public.church_organizations AS organization
-           JOIN public.organization_billing_accounts AS account
-             ON account.organization_id = organization.id
-          WHERE organization.id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
+         SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_currency
+           FROM public.organization_billing_accounts
+          WHERE organization_id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
+    )
+    AND NOT EXISTS (
+        (SELECT id, primary_church_id, billing_currency, status
+           FROM public.church_organizations
+          WHERE id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid)
+         EXCEPT
+         SELECT * FROM m2_affiliation_org_snapshot)
+        UNION ALL
+        (SELECT * FROM m2_affiliation_org_snapshot
+         EXCEPT
+         SELECT id, primary_church_id, billing_currency, status
+           FROM public.church_organizations
+          WHERE id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
     )
     AND NOT EXISTS (
         (SELECT * FROM public.organization_memberships
