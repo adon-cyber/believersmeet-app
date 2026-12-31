@@ -1400,6 +1400,18 @@ async function loadPendingChurches() {
 
         if (error) throw error;
 
+        // Parent-organisation metadata is separate from the established church
+        // application contract, so older church records remain unchanged.
+        const { data: organizationApplications, error: organizationApplicationsError } = await window.sbClient.rpc(
+            'super_admin_list_organization_registration_applications'
+        );
+        if (organizationApplicationsError) {
+            console.warn('Organisation registration details are not available yet:', organizationApplicationsError);
+        }
+        const organizationApplicationsByChurch = new Map(
+            (organizationApplications || []).map(application => [application.primary_church_id, application])
+        );
+
         // Map RPC fields to standard view format:
         // application_id → church ID
         // church_name → church name
@@ -1411,6 +1423,7 @@ async function loadPendingChurches() {
         // admin_feedback → review feedback
         pendingChurchesData = (churches || []).map(c => ({
             id: c.application_id,
+            organization_application: organizationApplicationsByChurch.get(c.application_id) || null,
             name: c.church_name,
             location: c.church_location,
             address: c.church_address,
@@ -1440,6 +1453,8 @@ async function loadPendingChurches() {
 
         renderPendingChurchesTable(pendingChurchesData);
 
+        await loadPendingOrganizationBranchApplications();
+
         // Also fetch stats using RPC
         const { data: statsData, error: statsError } = await window.sbClient.rpc('get_super_admin_church_stats');
         const stats = Array.isArray(statsData) ? statsData[0] : statsData;
@@ -1457,6 +1472,123 @@ async function loadPendingChurches() {
             tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-500 font-semibold">Error loading church registrations: ${escapeHTML(err.message)}</td></tr>`;
         }
         if (statBadge) statBadge.innerText = '—';
+    }
+}
+
+let pendingOrganizationBranchApplications = [];
+
+async function loadPendingOrganizationBranchApplications() {
+    const tbody = document.getElementById('super-admin-organization-branches-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-center text-gray-500">Loading organisation branch applications…</td></tr>';
+
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_organization_branch_registration_applications');
+        if (error) throw error;
+        pendingOrganizationBranchApplications = Array.isArray(data) ? data : [];
+        renderPendingOrganizationBranchApplications(pendingOrganizationBranchApplications);
+    } catch (error) {
+        console.error('Organisation branch applications could not be loaded:', error);
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-center text-amber-700">Organisation branch applications are unavailable. Refresh the list or check the M2 branch-onboarding migration.</td></tr>';
+    }
+}
+
+function renderPendingOrganizationBranchApplications(applications) {
+    const tbody = document.getElementById('super-admin-organization-branches-tbody');
+    if (!tbody) return;
+    if (!applications?.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">No organisation branch applications are awaiting review.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = applications.map(application => {
+        const submittedAt = application.submitted_at ? new Date(application.submitted_at) : null;
+        const dateLabel = submittedAt && !Number.isNaN(submittedAt.getTime())
+            ? submittedAt.toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Date unavailable';
+        const status = String(application.application_status || 'pending').toLowerCase();
+        const statusClass = status === 'changes_requested'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-blue-100 text-blue-800';
+        const applicant = application.applicant_name || 'Organisation Owner';
+        const email = application.applicant_email || 'Email unavailable';
+        return `
+            <tr class="hover:bg-slate-50">
+                <td class="px-6 py-4 min-w-[180px]">
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(application.organization_name || 'Organisation')}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(application.organization_id || '')}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[220px]">
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(application.branch_name || 'New branch')}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(application.location || '')} · ${escapeHTML(application.country_code || '')}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(application.address || '')}</div>
+                    <div class="mt-1 text-[11px] text-slate-400">${escapeHTML(application.billing_currency || '')}${application.branch_code ? ' · ' + escapeHTML(application.branch_code) : ''}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[160px]">
+                    <div class="text-sm font-semibold text-slate-800">${escapeHTML(applicant)}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(email)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500">${dateLabel}</td>
+                <td class="px-6 py-4 min-w-[240px]">
+                    <span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${statusClass}">${escapeHTML(status.replace(/_/g, ' ').toUpperCase())}</span>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button type="button" onclick="reviewOrganizationBranchApplication('${escapeHTML(application.application_id)}','approve')" class="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700">Approve branch</button>
+                        <button type="button" onclick="reviewOrganizationBranchApplication('${escapeHTML(application.application_id)}','request_changes')" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Request changes</button>
+                        <button type="button" onclick="reviewOrganizationBranchApplication('${escapeHTML(application.application_id)}','reject')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Reject</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function reviewOrganizationBranchApplication(applicationId, decision) {
+    const application = pendingOrganizationBranchApplications.find(item => item.application_id === applicationId);
+    if (!application) {
+        showNotification('The selected branch application could not be found. Refresh the list and try again.', 'error');
+        return;
+    }
+
+    let feedback = null;
+    if (decision === 'approve') {
+        const summary = `Approve "${application.branch_name}" as an additional branch of "${application.organization_name}"? This creates the branch inside that existing organisation, preserves its current billing account and issues a new member join code. It does not create a second Organization Owner.`;
+        if (!window.confirm(summary)) return;
+    } else {
+        const promptText = decision === 'reject'
+            ? 'Enter the reason for rejecting this branch application (10–1000 characters):'
+            : 'Enter the changes required before this branch can be approved (10–1000 characters):';
+        feedback = window.prompt(promptText);
+        if (feedback === null) return;
+        feedback = feedback.trim();
+        if (feedback.length < 10 || feedback.length > 1000) {
+            showNotification('Review feedback must contain 10 to 1000 characters.', 'error');
+            return;
+        }
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_review_organization_branch_registration_application',
+            {
+                p_application_id: applicationId,
+                p_decision: decision,
+                p_feedback: feedback
+            }
+        );
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        if (decision === 'approve' && result?.join_code) {
+            showNotification(`Branch approved. New member join code: ${result.join_code}`, 'success');
+        } else if (decision === 'request_changes') {
+            showNotification('Changes requested. The organisation Owner can review the feedback in Organization Governance.', 'success');
+        } else {
+            showNotification('The branch application was rejected and the decision was recorded.', 'success');
+        }
+        await loadPendingOrganizationBranchApplications();
+        await loadAllUsersAndChurches();
+    } catch (error) {
+        console.error('Organisation branch application review failed:', error);
+        showNotification(error?.message || 'The branch application review could not be saved.', 'error');
     }
 }
 
@@ -1484,6 +1616,17 @@ function renderPendingChurchesTable(churches) {
         const applicantPhone = church.applicant_phone || 'Phone not provided';
         const applicantState = church.applicant_is_blocked ? 'Blocked'
             : church.applicant_profile_status || 'Status unavailable';
+        const organization = church.organization_application;
+        const organizationTypeLabels = {
+            denomination: 'Denomination',
+            church_network: 'Church network',
+            ministry_network: 'Ministry network',
+            faith_based_organization: 'Faith-based organisation',
+            other: 'Other organisation'
+        };
+        const organizationSummary = organization
+            ? `<div class="mt-2 rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-2 text-[11px] text-blue-900"><strong>Organisation application:</strong> ${escapeHTML(organization.organization_name || 'Unnamed organisation')} · ${escapeHTML(organizationTypeLabels[organization.organization_type] || 'Organisation')}</div>`
+            : '<div class="mt-1 text-[11px] text-slate-400">Independent church registration</div>';
 
         return `
             <tr class="hover:bg-gray-50 transition-colors">
@@ -1495,6 +1638,7 @@ function renderPendingChurchesTable(churches) {
                         <div>
                             <div class="text-sm font-bold text-gray-900">${escapeHTML(church.name)}</div>
                             <div class="text-xs text-gray-500">${escapeHTML(church.location || church.address || 'Location not specified')}</div>
+                            ${organizationSummary}
                             <div class="mt-1 text-[11px] text-gray-400">${escapeHTML(church.country_code || 'Country missing')} · ${escapeHTML(church.billing_currency || 'Currency missing')}</div>
                         </div>
                     </div>
@@ -1548,6 +1692,28 @@ async function openChurchReviewModal(churchId) {
     const applicantUserId = church.applicant_user_id || null;
     const applicantPhone = church.applicant_phone || 'Not provided';
     const applicantState = church.applicant_is_blocked ? 'Blocked' : (church.applicant_profile_status || 'Unknown');
+    const organization = church.organization_application || null;
+    const organizationTypeLabels = {
+        denomination: 'Denomination',
+        church_network: 'Church network',
+        ministry_network: 'Ministry network',
+        faith_based_organization: 'Faith-based organisation',
+        other: 'Other organisation'
+    };
+    const organizationReviewHtml = organization ? `
+        <div class="border-t border-blue-100 pt-3">
+            <h5 class="mb-2 flex items-center gap-1.5 text-sm font-bold text-blue-950"><i class="fas fa-sitemap text-blue-600"></i> Parent Organisation Application</h5>
+            <div class="space-y-1 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-950">
+                <p><strong>Registered name:</strong> ${escapeHTML(organization.organization_name || 'Not provided')}</p>
+                <p><strong>Organisation type:</strong> ${escapeHTML(organizationTypeLabels[organization.organization_type] || 'Not provided')}</p>
+                <p><strong>Registration reference:</strong> ${escapeHTML(organization.registration_number || 'Not provided')}</p>
+                <p><strong>Authorised representative:</strong> ${escapeHTML(organization.representative_full_name || 'Not provided')}</p>
+                <p><strong>Official website:</strong> ${escapeHTML(organization.website_url || 'Not provided')}</p>
+                <p><strong>Representative position:</strong> ${escapeHTML(organization.representative_title || 'Not provided')}</p>
+                <p><strong>Organisation review state:</strong> ${escapeHTML(String(organization.application_status || 'pending').replace(/_/g, ' ').toUpperCase())}</p>
+            </div>
+        </div>
+    ` : '';
     const documentRows = (church.documents || []).map(document => {
         const type = document.document_type === 'registration_certificate' ? 'Registration certificate'
             : document.document_type === 'authorization_letter' ? 'Authorisation letter' : 'Other evidence';
@@ -1570,7 +1736,7 @@ async function openChurchReviewModal(churchId) {
         <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-200 animate-fadeIn">
             <div class="bg-indigo-700 text-white px-6 py-4 flex justify-between items-center">
                 <h3 class="text-lg font-bold flex items-center gap-2">
-                    <i class="fas fa-church text-yellow-300"></i> Church Application Review
+                    <i class="fas fa-church text-yellow-300"></i> ${organization ? 'Organisation & Primary Branch Review' : 'Church Application Review'}
                 </h3>
                 <button onclick="document.getElementById('church-review-modal').remove()" class="text-indigo-200 hover:text-white text-xl font-bold">&times;</button>
             </div>
@@ -1604,6 +1770,8 @@ async function openChurchReviewModal(churchId) {
                     </div>
                 </div>
 
+                ${organizationReviewHtml}
+
                 <div class="border-t border-gray-100 pt-3">
                     <h5 class="text-sm font-bold text-gray-900 mb-2 flex items-center gap-1.5"><i class="fas fa-user-shield text-purple-600"></i> Applicant Leader Information</h5>
                     <div class="bg-purple-50/50 p-4 rounded-xl text-sm space-y-1">
@@ -1629,7 +1797,7 @@ async function openChurchReviewModal(churchId) {
             <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-end space-x-3">
                 <button onclick="document.getElementById('church-review-modal').remove()" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl text-sm font-medium transition">Close</button>
                 <button onclick="rejectChurchApplication('${church.id}'); document.getElementById('church-review-modal').remove();" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition">Reject Application</button>
-                <button onclick="approveChurchApplication('${church.id}'); document.getElementById('church-review-modal').remove();" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold transition shadow">Approve & Activate Church</button>
+                <button onclick="approveChurchApplication('${church.id}'); document.getElementById('church-review-modal').remove();" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold transition shadow">${organization ? 'Approve Organisation & Primary Branch' : 'Approve & Activate Church'}</button>
             </div>
         </div>
     `;
@@ -1668,7 +1836,11 @@ async function openChurchApplicationDocument(documentId) {
 }
 
 async function approveChurchApplication(churchId) {
-    if (!confirm("Are you sure you want to approve this church? This will activate the church workspace, authorize the leader, and release the church join code.")) return;
+    const church = pendingChurchesData.find(item => item.id === churchId);
+    const confirmation = church?.organization_application
+        ? "Approve this parent organisation and its primary church branch? This will activate the organisation workspace, assign the initial Organisation Owner and primary-branch Church Admin, and release the primary church join code."
+        : "Are you sure you want to approve this church? This will activate the church workspace, authorize the leader, and release the church join code.";
+    if (!confirm(confirmation)) return;
 
     try {
         const { error } = await window.sbClient.rpc('approve_church_application', {
