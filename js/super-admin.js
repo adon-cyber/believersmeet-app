@@ -1454,6 +1454,7 @@ async function loadPendingChurches() {
         renderPendingChurchesTable(pendingChurchesData);
 
         await loadPendingOrganizationBranchApplications();
+        await loadPendingOrganizationAffiliationApplications();
 
         // Also fetch stats using RPC
         const { data: statsData, error: statsError } = await window.sbClient.rpc('get_super_admin_church_stats');
@@ -1589,6 +1590,104 @@ async function reviewOrganizationBranchApplication(applicationId, decision) {
     } catch (error) {
         console.error('Organisation branch application review failed:', error);
         showNotification(error?.message || 'The branch application review could not be saved.', 'error');
+    }
+}
+
+let pendingOrganizationAffiliationApplications = [];
+
+async function loadPendingOrganizationAffiliationApplications() {
+    const tbody = document.getElementById('super-admin-organization-affiliations-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-6 text-center text-gray-500">Loading consented affiliation applications…</td></tr>';
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_organization_affiliation_applications');
+        if (error) throw error;
+        pendingOrganizationAffiliationApplications = Array.isArray(data) ? data : [];
+        renderPendingOrganizationAffiliationApplications(pendingOrganizationAffiliationApplications);
+    } catch (error) {
+        console.error('Organisation affiliation applications could not be loaded:', error);
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-6 text-center text-amber-700">Affiliation reviews are unavailable. Refresh the list or check the M2 affiliation migration.</td></tr>';
+    }
+}
+
+function renderPendingOrganizationAffiliationApplications(applications) {
+    const tbody = document.getElementById('super-admin-organization-affiliations-tbody');
+    if (!tbody) return;
+    if (!applications?.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500 italic">No consented organisation affiliation applications are awaiting final review.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = applications.map(application => {
+        const submittedAt = application.submitted_at ? new Date(application.submitted_at) : null;
+        const dateLabel = submittedAt && !Number.isNaN(submittedAt.getTime())
+            ? submittedAt.toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Date unavailable';
+        return '<tr class="hover:bg-slate-50">' +
+            '<td class="px-6 py-4 min-w-[190px]"><div class="text-sm font-bold text-slate-900">' + escapeHTML(application.parent_organization_name || 'Receiving organisation') + '</div>' +
+            '<div class="mt-1 text-xs text-slate-500">' + escapeHTML(application.parent_organization_id || '') + '</div></td>' +
+            '<td class="px-6 py-4 min-w-[220px]"><div class="text-sm font-bold text-slate-900">' + escapeHTML(application.affiliate_church_name || 'Existing church') + '</div>' +
+            '<div class="mt-1 text-xs text-slate-600">' + escapeHTML(application.affiliate_organization_name || 'Independent organisation') + '</div>' +
+            '<div class="mt-1 text-xs text-slate-500">' + escapeHTML(application.source_country_code || '') + ' · ' + escapeHTML(application.source_billing_currency || '') + '</div></td>' +
+            '<td class="px-6 py-4 min-w-[170px]"><span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">OWNER CONSENTED</span>' +
+            '<div class="mt-1 text-xs text-slate-500">' + escapeHTML(application.source_consent_by_name || 'Existing church Owner') + '</div></td>' +
+            '<td class="px-6 py-4 min-w-[150px]"><div class="text-sm font-semibold text-slate-800">' + escapeHTML(application.requested_by_name || 'Receiving organisation Owner') + '</div>' +
+            '<div class="mt-1 text-xs text-slate-500">' + escapeHTML(application.requested_by_email || 'Email unavailable') + '</div></td>' +
+            '<td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500">' + dateLabel + '</td>' +
+            '<td class="px-6 py-4 min-w-[200px]"><div class="flex flex-wrap gap-2">' +
+            '<button type="button" onclick="reviewOrganizationAffiliationApplication(\'' + escapeHTML(application.application_id) + '\',\'approve\')" class="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700">Approve affiliation</button>' +
+            '<button type="button" onclick="reviewOrganizationAffiliationApplication(\'' + escapeHTML(application.application_id) + '\',\'reject\')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Reject</button>' +
+            '</div></td></tr>';
+    }).join('');
+}
+
+async function reviewOrganizationAffiliationApplication(applicationId, decision) {
+    const application = pendingOrganizationAffiliationApplications.find(item => item.application_id === applicationId);
+    if (!application) {
+        showNotification('The selected affiliation request could not be found. Refresh the list and try again.', 'error');
+        return;
+    }
+
+    let feedback = null;
+    if (decision === 'approve') {
+        const summary = 'Approve the affiliation of "' + (application.affiliate_church_name || 'the existing church') +
+            '" (' + (application.affiliate_organization_name || 'independent organisation') + ') under "' +
+            (application.parent_organization_name || 'the receiving organisation') +
+            '"? Both organisations retain their own branch ownership, members, billing, subscriptions, invoices and historical records. This does not grant cross-branch data access.';
+        if (!window.confirm(summary)) return;
+    } else if (decision === 'reject') {
+        feedback = window.prompt('Enter the reason for rejecting this consented affiliation (10–1000 characters):');
+        if (feedback === null) return;
+        feedback = feedback.trim();
+        if (feedback.length < 10 || feedback.length > 1000) {
+            showNotification('A rejection reason must contain 10 to 1000 characters.', 'error');
+            return;
+        }
+    } else {
+        return;
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_review_organization_affiliation_application',
+            {
+                p_application_id: applicationId,
+                p_decision: decision,
+                p_feedback: feedback
+            }
+        );
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        if (decision === 'approve' && result?.status === 'affiliated') {
+            showNotification('Organisation affiliation approved. The two organisations retain separate billing and branch access.', 'success');
+        } else {
+            showNotification('The affiliation application was rejected and the decision was recorded.', 'success');
+        }
+        await loadPendingOrganizationAffiliationApplications();
+        await loadAllUsersAndChurches();
+    } catch (error) {
+        console.error('Organisation affiliation final review failed:', error);
+        showNotification(error?.message || 'The affiliation review could not be saved.', 'error');
     }
 }
 
