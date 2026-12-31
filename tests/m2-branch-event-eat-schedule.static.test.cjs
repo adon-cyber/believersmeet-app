@@ -88,7 +88,11 @@ test('M2 branch draft publish wrapper rechecks the selected branch before publis
     migration.indexOf('ALTER FUNCTION public.publish_event_draft_with_schedule_for_branch_secure')
   );
   assert.ok(fn.includes('FOR UPDATE'));
+  assert.ok(fn.includes('An active, unblocked profile is required.'));
+  assert.ok(fn.includes('public.can_create_event(p_church_id, NULL, v_actor_id, v_profile_id)'));
+  assert.ok(fn.includes('ELSIF NOT public.is_super_admin()'));
   assert.ok(fn.includes('v_draft_church_id IS DISTINCT FROM p_church_id'));
+  assert.ok(fn.includes('v_existing_created_by IS DISTINCT FROM v_actor_id'));
   assert.ok(fn.includes('public.publish_event_draft_with_capacity_for_branch_secure('));
   assert.ok(fn.includes('UPDATE public.events'));
   assert.ok(fn.includes('SET event_start_time = v_start_time'));
