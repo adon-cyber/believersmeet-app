@@ -1,0 +1,46 @@
+name: M2 Organisation Registration PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p3-release-validation-20261230
+  push:
+    branches:
+      - work/m2-organization-registration-20261231
+
+permissions:
+  contents: read
+
+jobs:
+  organisation-registration:
+    name: organisation-registration-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_org_registration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_org_registration_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check organisation registration static contracts
+        run: node --test tests/m2-organization-registration.static.test.cjs
+
+      - name: Rehearse M2 + P3 and organisation registration in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/believersmeet_org_registration_test" \
+            --set ON_ERROR_STOP=1 \
+            --file tests/m2-organization-registration.postgres.sql
