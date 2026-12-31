@@ -35,127 +35,158 @@
         </div>
     </nav>
 
-    <!-- Main Content Area -->
-    <main class="bg-light py-4 py-md-5" style="min-height: calc(100vh - 150px);">
-      <div class="container">
-        <div class="row justify-content-center">
-          <div class="col-12 col-lg-10 col-xl-9 space-y-6">
-        
-        <!-- Page Header -->
-        <div class="bg-primary text-white p-4 p-md-5 mb-4 shadow-sm my-6" style="border-radius: 1rem; background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);">
-            <h2 class="fw-bold mb-2"><i class="bi bi-calendar-event me-2"></i> My Profile</h2>
-            <p class="mb-0 text-white-50 fs-5">Manage your account information, church membership, and preferences.</p>
-        </div>
+    <!-- Profile workspace -->
+    <main class="flex-1 bg-slate-50 py-8 sm:py-10">
+      <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+
+        <header class="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p class="mb-2 text-xs font-bold uppercase tracking-widest text-blue-700">Your account</p>
+            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">My Profile</h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Keep your details up to date and connect with people in your fellowship.</p>
+          </div>
+          <nav class="flex flex-wrap gap-2" aria-label="Profile page sections">
+            <a href="#profile-settings-section" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700">My details</a>
+            <a href="#fellowship-directory-section" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">Find people</a>
+          </nav>
+        </header>
+
+        <!-- Personal profile summary -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Profile summary">
+          <div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div class="flex min-w-0 items-center gap-4">
+              <img
+                id="profile-avatar-preview"
+                src="https://ui-avatars.com/api/?name=BelieversMeet&background=eff6ff&color=1d4ed8"
+                alt="Your profile photo"
+                class="h-20 w-20 shrink-0 rounded-2xl border border-slate-200 object-cover sm:h-24 sm:w-24"
+              >
+              <div class="min-w-0">
+                <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Your BelieversMeet profile</p>
+                <h2 id="profile-summary-name" class="truncate text-xl font-bold text-slate-900 sm:text-2xl">Loading your profile…</h2>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <span id="profile-summary-role" class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Member</span>
+                  <span id="profile-summary-church" class="text-sm text-slate-500">Church details loading…</span>
+                </div>
+              </div>
+            </div>
+            <div class="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 sm:max-w-xs">
+              <label for="file-upload" class="mb-2 block text-sm font-semibold text-slate-800">Profile photo</label>
+              <input
+                type="file"
+                id="file-upload"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                class="mb-3 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+              >
+              <button type="button" onclick="uploadAvatar()" class="w-full rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300 transition hover:bg-slate-100">
+                <i class="fas fa-camera mr-2 text-blue-600"></i>Update photo
+              </button>
+              <p class="mt-2 text-xs leading-5 text-slate-500">Use a clear image so other members can recognise you.</p>
+            </div>
+          </div>
+        </section>
 
         <!-- Success Notification Toast -->
-        <div id="success-toast" class="hidden fixed top-20 right-5 z-50 bg-blue-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 transition-opacity duration-300">
-            <i class="fas fa-check-circle text-xl"></i>
-            <span id="success-toast-msg" class="font-medium text-sm">Profile updated successfully!</span>
+        <div id="success-toast" class="hidden fixed right-5 top-20 z-50 flex items-center gap-3 rounded-xl bg-blue-700 px-5 py-3 text-white shadow-xl transition-opacity duration-300" role="status" aria-live="polite">
+          <i class="fas fa-check-circle text-lg"></i>
+          <span id="success-toast-msg" class="text-sm font-semibold">Your changes have been saved.</span>
         </div>
 
-        <!-- Global View Selector Dropdown -->
-        <div class="card border-0 shadow-sm mb-4 p-3 bg-white rounded-2xl border border-gray-200 mt-6">
-            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 flex flex-col sm:flex-row justify-between items-center">
-                <span class="fw-bold text-secondary fs-6 text-gray-700 font-bold flex items-center gap-2">🔍 Active View:</span>
-                <select id="profile-view-switcher" class="form-select form-select-sm w-auto fw-semibold border-primary view-switcher px-4 py-2 bg-gray-50 border border-gray-300 rounded-xl text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-blue-600 outline-none" data-target-group="page-sections">
-                    <option value="all">Show All Sections</option>
-                    <option value="settings">My Profile Settings & Photo</option>
-                    <option value="pending">Pending Requests</option>
-                    <option value="directory">Fellowship Directory</option>
-                </select>
+        <!-- Profile details: full-width form uses the available workspace -->
+        <section id="profile-settings-section" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-col gap-2 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+            <div>
+              <h2 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <i class="fas fa-user-edit text-blue-600"></i> Profile details
+              </h2>
+              <p class="mt-1 text-sm text-slate-500">These details help your church community get to know you.</p>
             </div>
-        </div>
-
-        <div class="grid gap-8 md:grid-cols-1 lg:grid-cols-3 mt-8">
-            <div class="lg:col-span-1 space-y-8" id="profile-settings-section">
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-                    <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                        <i class="fas fa-user-cog text-blue-600"></i> My Profile Settings
-                    </h2>
-                    <form id="profile-edit-form" class="space-y-4">
-                        <div>
-                            <label for="prof-name" class="block text-xs font-semibold text-gray-700 uppercase mb-1">Full Name</label>
-                            <input type="text" id="prof-name" required class="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500">
-                        </div>
-
-                        <div>
-                            <label for="prof-role" class="block text-xs font-semibold text-gray-700 uppercase mb-1">Account Role</label>
-                            <input type="text" id="prof-role" disabled readonly class="w-full text-sm border border-gray-300 rounded-lg p-2.5 bg-gray-100 cursor-not-allowed text-gray-500">
-                        </div>
-                        
-                        <div>
-                            <label for="prof-cell" class="block text-xs font-semibold text-gray-700 uppercase mb-1">Home Cell Group / Fellowship</label>
-                            <input type="text" id="prof-cell" placeholder="e.g., Bethany Center, Grace Cell" class="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500">
-                        </div>
-                        
-                        <div>
-                            <label for="prof-scripture" class="block text-xs font-semibold text-gray-700 uppercase mb-1">Favorite Scripture Reference</label>
-                            <input type="text" id="prof-scripture" placeholder="e.g., Romans 8:28" class="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500">
-                        </div>
-                        
-                        <div>
-                            <label for="prof-bio" class="block text-xs font-semibold text-gray-700 uppercase mb-1">Short Bio / Christian Journey</label>
-                            <textarea id="prof-bio" rows="4" placeholder="Share a brief word about your walk or area of ministry..." class="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500"></textarea>
-                        </div>
-                        
-                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-lg transition-colors shadow-sm w-full">
-                            Save Profile Updates
-                        </button>
-                    </form>
-                    
-                    <div class="mt-8 pt-6 border-t border-gray-200">
-                        <label for="file-upload" class="block text-xs font-semibold text-gray-700 uppercase mb-2">Choose Profile Photo:</label>
-                        <input type="file" id="file-upload" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3">
-                        <button onclick="uploadAvatar()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 px-4 rounded-lg transition-colors text-sm">
-                            <i class="fas fa-camera mr-2"></i> Upload Photo
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Pending Requests Widget -->
-                <div id="pending-requests-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-                    <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center justify-between">
-                        <span class="flex items-center gap-2"><i class="fas fa-user-clock text-blue-600"></i> Pending Requests</span>
-                        <span id="pending-count-badge" class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-full">0</span>
-                    </h2>
-                    <p class="text-xs text-gray-500 mb-4">Manage incoming connection requests from fellow believers.</p>
-                    <div id="pending-requests-container" class="space-y-3">
-                        <p class="text-xs text-gray-400 italic text-center py-4">Checking for pending requests...</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="lg:col-span-2" id="fellowship-directory-section">
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-                    <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                        <i class="fas fa-users text-blue-600"></i> Fellowship Directory
-                    </h2>
-
-                    <!-- Category Tabs Navigation -->
-                    <div class="flex border-b border-gray-200 mb-6">
-                        <button id="tab-fellow" onclick="switchDirectoryTab('fellow')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-church"></i> Fellow Church Members <span id="count-fellow" class="ml-1 bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full">0</span>
-                        </button>
-                        <button id="tab-other" onclick="switchDirectoryTab('other')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-globe"></i> Other Churches / Members <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
-                        </button>
-                    </div>
-                    
-                    <div class="mb-6 relative">
-                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                            <i class="fas fa-search"></i>
-                        </span>
-                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search members by name or cell group..." autocomplete="off">
-                    </div>
-                    
-                    <div id="directory-container" class="space-y-4">
-                        <p class="text-center text-gray-500 py-8">Loading member records...</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+            <span class="inline-flex w-fit items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+              <i class="fas fa-lock text-slate-400"></i> Account role is managed by your church
+            </span>
           </div>
-        </div>
+          <form id="profile-edit-form" class="grid grid-cols-1 gap-x-5 gap-y-4 p-5 sm:grid-cols-2 sm:p-7 xl:grid-cols-4">
+            <div class="min-w-0">
+              <label for="prof-name" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Full name</label>
+              <input type="text" id="prof-name" required maxlength="120" autocomplete="name" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            </div>
+            <div class="min-w-0">
+              <label for="prof-role" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Account role</label>
+              <input type="text" id="prof-role" disabled readonly class="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-3 text-sm text-slate-500">
+            </div>
+            <div class="min-w-0">
+              <label for="prof-cell" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Home cell group / fellowship</label>
+              <input type="text" id="prof-cell" maxlength="120" placeholder="e.g. Grace Cell" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            </div>
+            <div class="min-w-0">
+              <label for="prof-scripture" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Favourite scripture</label>
+              <input type="text" id="prof-scripture" maxlength="120" placeholder="e.g. Romans 8:28" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            </div>
+            <div class="sm:col-span-2 xl:col-span-4">
+              <label for="prof-bio" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Short bio / Christian journey</label>
+              <textarea id="prof-bio" rows="3" maxlength="1000" placeholder="Share a little about your faith journey, interests or area of ministry…" class="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"></textarea>
+            </div>
+            <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between xl:col-span-4">
+              <p class="text-xs text-slate-500">Only the details you choose to share appear in your member directory profile.</p>
+              <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                <i class="fas fa-save"></i> Save profile
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Pending requests are shown only when there is something to action -->
+        <section id="pending-requests-section" class="hidden scroll-mt-24 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm">
+          <div class="flex flex-col gap-2 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+            <div>
+              <h2 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <i class="fas fa-user-clock text-blue-600"></i> Connection requests
+              </h2>
+              <p class="mt-1 text-sm text-slate-500">People asking to connect with you.</p>
+            </div>
+            <span id="pending-count-badge" class="inline-flex w-fit items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">0 pending</span>
+          </div>
+          <div id="pending-requests-container" class="grid grid-cols-1 gap-3 p-5 lg:grid-cols-2 lg:p-7">
+            <p class="text-sm text-slate-400">Checking for requests…</p>
+          </div>
+        </section>
+
+        <!-- Fellowship directory -->
+        <section id="fellowship-directory-section" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:px-7">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+                  <i class="fas fa-users text-blue-600"></i> Fellowship directory
+                </h2>
+                <p class="mt-1 text-sm text-slate-500">Discover and connect with members in your church and beyond.</p>
+              </div>
+              <span class="text-xs font-medium text-slate-500">Select a member to view their profile.</span>
+            </div>
+
+            <div class="flex flex-col gap-3 border-b border-slate-100 sm:flex-row" role="tablist" aria-label="Directory categories">
+              <button id="tab-fellow" type="button" role="tab" aria-selected="true" aria-controls="directory-container" onclick="switchDirectoryTab('fellow')" class="flex items-center justify-center gap-2 border-b-2 border-blue-600 px-3 py-3 text-sm font-semibold text-blue-700 transition sm:flex-1">
+                <i class="fas fa-church"></i> My church
+                <span id="count-fellow" class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800">0</span>
+              </button>
+              <button id="tab-other" type="button" role="tab" aria-selected="false" aria-controls="directory-container" onclick="switchDirectoryTab('other')" class="flex items-center justify-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-slate-500 transition hover:text-slate-800 sm:flex-1">
+                <i class="fas fa-globe"></i> Other churches
+                <span id="count-other" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">0</span>
+              </button>
+            </div>
+
+            <div class="relative">
+              <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                <i class="fas fa-search"></i>
+              </span>
+              <input type="search" id="directory-search" class="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100" placeholder="Search by name, cell group, scripture or church…" autocomplete="off">
+            </div>
+          </div>
+
+          <div id="directory-container" class="grid grid-cols-1 gap-4 bg-slate-50/70 p-5 sm:grid-cols-2 sm:p-6 2xl:grid-cols-3">
+            <p class="col-span-full py-10 text-center text-sm text-slate-500">Loading fellowship directory…</p>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -205,11 +236,22 @@
 
             loggedInUserProfile = profile || {};
 
-            if (loggedInUserProfile) {
-                if (loggedInUserProfile.role === 'admin' || loggedInUserProfile.role === 'super_admin') {
-                    const adminLink = document.getElementById('admin-nav-link');
-                    if (adminLink) adminLink.classList.remove('hidden');
-                }
+            const profileName = loggedInUserProfile.full_name || user.email?.split('@')[0] || 'BelieversMeet member';
+            const churchName = loggedInUserProfile.churches?.name || (loggedInUserProfile.church_id ? 'Church member' : 'Church not selected');
+            const profileRole = (loggedInUserProfile.role || 'member').replace(/_/g, ' ');
+
+            document.getElementById('profile-summary-name').textContent = profileName;
+            document.getElementById('profile-summary-role').textContent = profileRole.replace(/\b\w/g, letter => letter.toUpperCase());
+            document.getElementById('profile-summary-church').textContent = churchName;
+
+            const avatarFallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(profileName)}&background=eff6ff&color=1d4ed8`;
+            const profileAvatar = document.getElementById('profile-avatar-preview');
+            profileAvatar.src = loggedInUserProfile.avatar_url || avatarFallback;
+            profileAvatar.onerror = () => { profileAvatar.src = avatarFallback; };
+
+            if (loggedInUserProfile.role === 'admin' || loggedInUserProfile.role === 'super_admin') {
+                const adminLink = document.getElementById('admin-nav-link');
+                if (adminLink) adminLink.classList.remove('hidden');
             }
 
             // Populate personal settings form
@@ -226,6 +268,7 @@
             
             document.getElementById('directory-search').addEventListener('input', runDirectoryFilter);
             document.getElementById('profile-edit-form').addEventListener('submit', handleProfileUpdateSubmission);
+            document.getElementById('file-upload').addEventListener('change', previewSelectedAvatar);
         }
 
         async function fetchPendingRequests() {
@@ -262,12 +305,16 @@
         }
 
         function processPendingRequestsList(requests, container, badge) {
-            badge.innerText = requests.length;
+            badge.innerText = `${requests.length} pending`;
 
+            const section = document.getElementById('pending-requests-section');
             if (requests.length === 0) {
-                container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
+                if (section) section.classList.add('hidden');
+                container.innerHTML = '';
                 return;
             }
+
+            if (section) section.classList.remove('hidden');
 
             container.innerHTML = requests.map(req => {
                 const sender = req.profiles || {};
@@ -314,9 +361,10 @@
                 const badge = document.getElementById('pending-count-badge');
                 const currentCount = parseInt(badge.innerText) || 1;
                 const newCount = Math.max(0, currentCount - 1);
-                badge.innerText = newCount;
+                badge.innerText = `${newCount} pending`;
                 if (newCount === 0) {
-                    document.getElementById('pending-requests-container').innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
+                    document.getElementById('pending-requests-container').innerHTML = '';
+                    document.getElementById('pending-requests-section').classList.add('hidden');
                 }
             } catch (err) {
                 alert("Failed to accept request: " + err.message);
@@ -341,46 +389,104 @@
                 const badge = document.getElementById('pending-count-badge');
                 const currentCount = parseInt(badge.innerText) || 1;
                 const newCount = Math.max(0, currentCount - 1);
-                badge.innerText = newCount;
+                badge.innerText = `${newCount} pending`;
                 if (newCount === 0) {
-                    document.getElementById('pending-requests-container').innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
+                    document.getElementById('pending-requests-container').innerHTML = '';
+                    document.getElementById('pending-requests-section').classList.add('hidden');
                 }
             } catch (err) {
                 alert("Failed to decline request: " + err.message);
             }
         }
 
+        let selectedAvatarPreviewUrl = null;
+
+        function previewSelectedAvatar(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                event.target.value = '';
+                showSuccessToast('Please choose an image file.', 'error');
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                event.target.value = '';
+                showSuccessToast('Choose an image smaller than 5 MB.', 'error');
+                return;
+            }
+
+            if (selectedAvatarPreviewUrl) URL.revokeObjectURL(selectedAvatarPreviewUrl);
+            selectedAvatarPreviewUrl = URL.createObjectURL(file);
+            document.getElementById('profile-avatar-preview').src = selectedAvatarPreviewUrl;
+        }
+
         async function uploadAvatar() {
             const fileInput = document.getElementById('file-upload');
-            const file = fileInput.files[0];
-            if (!file) return alert("Please select a file first.");
+            const file = fileInput.files?.[0];
 
-            const fileName = `${loggedInUser.id}_${Date.now()}`;
-            const { data, error } = await window.sbClient.storage
-                .from('avatars') 
-                .upload(fileName, file);
+            if (!loggedInUser) {
+                showSuccessToast('Please sign in again before updating your photo.', 'error');
+                return;
+            }
+            if (!file) {
+                showSuccessToast('Choose a profile photo first.', 'error');
+                return;
+            }
+            if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+                showSuccessToast('Choose an image file smaller than 5 MB.', 'error');
+                return;
+            }
 
-            if (error) return alert("Upload failed: " + error.message);
+            const button = document.querySelector('button[onclick="uploadAvatar()"]');
+            const originalText = button?.innerHTML || '';
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving photo…';
+            }
 
-            const { data: urlData } = window.sbClient.storage.from('avatars').getPublicUrl(fileName);
-            
-            const { error: dbError } = await window.sbClient
-                .from('profiles')
-                .update({ avatar_url: urlData.publicUrl })
-                .eq('id', loggedInUser.id);
+            try {
+                const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const fileName = `${loggedInUser.id}_${Date.now()}.${extension || 'jpg'}`;
+                const { error: uploadError } = await window.sbClient.storage
+                    .from('avatars')
+                    .upload(fileName, file, { contentType: file.type, upsert: false });
 
-            if (dbError) {
-                alert("Error updating profile link: " + dbError.message);
-            } else {
-                showSuccessToast("Photo updated successfully!");
-                setTimeout(() => location.reload(), 1500);
+                if (uploadError) throw uploadError;
+
+                const { data: urlData } = window.sbClient.storage.from('avatars').getPublicUrl(fileName);
+                const publicUrl = urlData?.publicUrl;
+                if (!publicUrl) throw new Error('The photo was uploaded but its public link could not be created.');
+
+                const { error: dbError } = await window.sbClient
+                    .from('profiles')
+                    .update({ avatar_url: publicUrl })
+                    .eq('id', loggedInUser.id);
+
+                if (dbError) throw dbError;
+
+                loggedInUserProfile.avatar_url = publicUrl;
+                document.getElementById('profile-avatar-preview').src = publicUrl;
+                if (selectedAvatarPreviewUrl) URL.revokeObjectURL(selectedAvatarPreviewUrl);
+                selectedAvatarPreviewUrl = null;
+                fileInput.value = '';
+                showSuccessToast('Your profile photo has been updated.');
+            } catch (error) {
+                console.error('Profile photo update failed:', error);
+                showSuccessToast('We could not update your photo. Please try again.', 'error');
+            } finally {
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = originalText;
+                }
             }
         }
 
         async function fetchDirectoryRecords() {
             const { data: records, error } = await window.sbClient
                 .from('profiles')
-                .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id, churches(name)')
+                .select('id, full_name, avatar_url, role, home_cell, favorite_scripture, bio, church_id, churches(name)')
                 .order('full_name', { ascending: true });
 
             if (error) {
@@ -417,13 +523,13 @@
             const btnFellow = document.getElementById('tab-fellow');
             const btnOther = document.getElementById('tab-other');
 
-            if (tabName === 'fellow') {
-                btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2";
-                btnOther.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
-            } else {
-                btnOther.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2";
-                btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
-            }
+            const activeTabClasses = "flex items-center justify-center gap-2 border-b-2 border-blue-600 px-3 py-3 text-sm font-semibold text-blue-700 transition sm:flex-1";
+            const inactiveTabClasses = "flex items-center justify-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-slate-500 transition hover:text-slate-800 sm:flex-1";
+
+            btnFellow.className = tabName === 'fellow' ? activeTabClasses : inactiveTabClasses;
+            btnOther.className = tabName === 'other' ? activeTabClasses : inactiveTabClasses;
+            btnFellow.setAttribute('aria-selected', String(tabName === 'fellow'));
+            btnOther.setAttribute('aria-selected', String(tabName === 'other'));
 
             document.getElementById('directory-search').value = '';
             renderActiveDirectoryView();
@@ -438,47 +544,56 @@
             const targetContainer = document.getElementById('directory-container');
 
             if (dataset.length === 0) {
-                const emptyMsg = currentActiveTab === 'fellow' 
-                    ? "No fellow church members found in your congregation yet." 
-                    : "No members from other churches found at this time.";
-                targetContainer.innerHTML = `<p class="text-center text-gray-500 py-8">${emptyMsg}</p>`;
+                const emptyMsg = currentActiveTab === 'fellow'
+                    ? "No members from your church match this search yet."
+                    : "No members from other churches match this search yet.";
+                targetContainer.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center">
+                        <span class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><i class="fas fa-users text-lg"></i></span>
+                        <p class="text-sm font-semibold text-slate-700">${emptyMsg}</p>
+                        <p class="mt-1 text-xs text-slate-500">Try another search or switch directory categories.</p>
+                    </div>`;
                 return;
             }
 
-            targetContainer.innerHTML = dataset.map(m => {
-                const isAdmin = m.role === 'admin' || m.role === 'super_admin' || m.role === 'finance';
-                const isMe = m.id === loggedInUser.id;
-                const churchName = m.churches?.name || (m.church_id ? 'Assigned Church' : 'Independent / General');
-                
+            targetContainer.innerHTML = dataset.map(member => {
+                const name = member.full_name || 'Believer';
+                const safeName = escapeHTML(name);
+                const avatar = member.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=eff6ff&color=1d4ed8`;
+                const isAdmin = member.role === 'admin' || member.role === 'super_admin' || member.role === 'finance';
+                const isMe = member.id === loggedInUser.id;
+                const churchName = member.churches?.name || (member.church_id ? 'Assigned Church' : 'Independent / General');
+                const memberUrl = `member-profile.html?id=${encodeURIComponent(member.id)}`;
+
+
                 return `
-                    <div class="member-card p-5 border border-gray-200 rounded-xl bg-white hover:border-blue-300 hover:shadow-md transition-all cursor-pointer" onclick="window.location.href='member-profile.html?id=${m.id}'">
-                        <div class="flex items-center justify-between mb-3">
-                            <strong class="text-lg font-bold text-gray-900">${escapeHTML(m.full_name)}</strong>
-                            <div class="flex items-center space-x-2">
-                                ${isMe ? '<span class="px-2.5 py-1 text-xs font-semibold bg-blue-100 text-blue-800 rounded-full">You</span>' : ''}
-                                <span class="px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded-full"><i class="fas fa-church mr-1"></i> ${escapeHTML(churchName)}</span>
-                                <span class="px-2.5 py-1 text-xs font-semibold ${isAdmin ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-800'} rounded-full">${isAdmin ? 'Leadership' : 'Member'}</span>
+                    <article class="member-card flex min-w-0 cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md" onclick="window.location.href='${memberUrl}'">
+                        <div class="flex min-w-0 items-start gap-3">
+                            <img src="${escapeHTML(avatar)}" alt="" loading="lazy" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-cover">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="break-words text-sm font-bold text-slate-900">${safeName}</h3>
+                                    ${isMe ? '<span class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">You</span>' : ''}
+                                </div>
+                                <p class="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                                    <i class="fas fa-church text-blue-500"></i><span class="truncate">${escapeHTML(churchName)}</span>
+                                </p>
                             </div>
                         </div>
-                        
-                        <div class="flex items-center space-x-4 text-sm text-gray-600 mb-3">
-                            ${m.home_cell ? '<span class="flex items-center"><i class="fas fa-home text-blue-600 mr-1.5"></i> Cell: <strong class="ml-1 text-gray-900">' + escapeHTML(m.home_cell) + '</strong></span>' : ''}
+
+                        <div class="mt-4 flex flex-wrap gap-1.5">
+                            <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold ${isAdmin ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700'}">${isAdmin ? 'Leadership' : 'Member'}</span>
+                            ${member.home_cell ? '<span class="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700"><i class="fas fa-home mr-1"></i>' + escapeHTML(member.home_cell) + '</span>' : ''}
                         </div>
 
-                        ${m.bio ? '<p class="text-gray-700 text-sm mb-3 whitespace-pre-wrap">' + escapeHTML(m.bio) + '</p>' : ''}
-                        
-                        ${m.favorite_scripture ? '<div class="mt-3 pl-3 border-l-4 border-blue-600 bg-blue-50 p-3 rounded-r-xl mb-3">' +
-                            '<div class="text-xs font-bold text-blue-900 mb-1 flex items-center gap-1.5"><i class="fas fa-book-open"></i> Favorite Scripture</div>' +
-                            '<div class="text-sm text-gray-700 italic">"' + escapeHTML(m.favorite_scripture) + '"</div>' +
-                        '</div>' : ''}
+                        ${member.bio ? '<p class="mt-3 text-xs leading-5 text-slate-600" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">' + escapeHTML(member.bio) + '</p>' : '<p class="mt-3 text-xs italic text-slate-400">No bio shared yet.</p>'}
 
-                        <div class="flex justify-end pt-2 border-t border-gray-100">
-                            ${!isMe ? `<button onclick="event.stopPropagation(); openDirectoryReportModal('${m.id}', '${escapeHTML(m.full_name).replace(/'/g, "\\'")}')" class="text-red-600 hover:text-red-700 text-xs font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 transition-colors">
-                                <i class="fas fa-flag"></i> Report Violation
-                            </button>` : ''}
+                        ${member.favorite_scripture ? '<div class="mt-3 rounded-lg border-l-2 border-blue-500 bg-blue-50/70 px-3 py-2"><p class="mb-1 text-[10px] font-bold uppercase tracking-wide text-blue-800"><i class="fas fa-book-open mr-1"></i>Favourite scripture</p><p class="text-xs italic leading-5 text-slate-700">"' + escapeHTML(member.favorite_scripture) + '"</p></div>' : ''}
+
+                        <div class="mt-auto flex justify-end border-t border-slate-100 pt-3">
+                            ${!isMe ? `<button type="button" data-member-name="${safeName}" onclick="event.stopPropagation(); openDirectoryReportModal('${member.id}', this.dataset.memberName)" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 hover:text-red-700"><i class="fas fa-flag mr-1"></i>Report</button>` : '<span class="text-[11px] font-medium text-slate-400">Your profile</span>'}
                         </div>
-                    </div>
-                `;
+                    </article>`;
             }).join('');
         }
 
@@ -525,14 +640,14 @@
             }
         }
 
-        function showSuccessToast(message) {
+        function showSuccessToast(message, tone = 'success') {
             const toast = document.getElementById('success-toast');
             const msgEl = document.getElementById('success-toast-msg');
             if (msgEl) msgEl.innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 3000);
+            toast.classList.remove('hidden', 'bg-blue-700', 'bg-red-700');
+            toast.classList.add(tone === 'error' ? 'bg-red-700' : 'bg-blue-700');
+            window.clearTimeout(toast.hideTimer);
+            toast.hideTimer = window.setTimeout(() => toast.classList.add('hidden'), 3200);
         }
 
         function escapeHTML(str) {
@@ -614,13 +729,6 @@
         }
 
         initializeProfileWorkspace();
-        if (typeof setupPageSwitcher === 'function') {
-            setupPageSwitcher('profile-view-switcher', {
-                'settings': 'profile-settings-section',
-                'pending': 'pending-requests-section',
-                'directory': 'fellowship-directory-section'
-            });
-        }
     </script>
   <script src="js/notifications.js"></script>
 </body>
