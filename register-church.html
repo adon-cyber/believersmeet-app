@@ -1043,15 +1043,17 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('success-screen').classList.remove('hidden');
         churchEmailOtpMode = mode === 'signin' ? 'signin' : 'signup';
         $('page-title').textContent = 'Verify Your Email';
-        $('page-subtitle').textContent = 'Verify control of the applicant email before the Church Admin application can be submitted.';
+        $('page-subtitle').textContent = isOrganizationRegistration
+            ? 'Verify control of the applicant email before the Organisation Owner application can be submitted.'
+            : 'Verify control of the applicant email before the Church Admin application can be submitted.';
         const successHeading = $('success-screen')?.querySelector('h3');
         if (successHeading) successHeading.textContent = 'Check Your Email to Continue';
         const message = $('success-screen')?.querySelector('p');
         if (message) {
             message.textContent = email
                 ? (churchEmailOtpMode === 'signin'
-                    ? `We sent a fresh six-digit sign-in code to ${email}. Enter it below to prove you can access this mailbox. BelieversMeet will return you to your saved church application after verification.`
-                    : `We sent a six-digit signup verification code to ${email}. Enter it below to prove you can access this mailbox. BelieversMeet will submit your saved church application only after verification.`)
+                    ? `We sent a fresh six-digit sign-in code to ${email}. Enter it below to prove you can access this mailbox. BelieversMeet will return you to your saved ${isOrganizationRegistration ? 'organisation' : 'church'} application after verification.`
+                    : `We sent a six-digit signup verification code to ${email}. Enter it below to prove you can access this mailbox. BelieversMeet will submit your saved ${isOrganizationRegistration ? 'organisation' : 'church'} application only after verification.`)
                 : 'Enter the email address used for the saved church application and the six-digit code from that message.';
         }
         // These are class selectors inside the success screen, not element IDs.
@@ -1708,7 +1710,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         if (button.dataset.submitting === 'true') return;
         button.dataset.submitting = 'true';
         button.disabled = true;
-        const originalButtonText = registrationMode === 'resubmit' ? 'Resubmit Updated Application' : 'Submit Church Application';
+        const originalButtonText = registrationMode === 'resubmit'
+            ? 'Resubmit Updated Application'
+            : (isOrganizationRegistration ? 'Submit Organisation Application' : 'Submit Church Application');
         button.textContent = 'Submitting securely…';
 
         try {
@@ -1853,26 +1857,32 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 : isOrganizationRegistration
                     ? 'submit_organization_church_application'
                     : 'submit_church_application';
-            const rpcArguments = {
-                p_name: church.name,
-                p_location: church.location,
-                p_address: church.address,
-                p_logo_url: logoUrl,
-                p_admin_position: 'Church Administrator',
-                p_country_code: church.countryCode,
-                p_billing_currency: church.currency,
-                p_admin_phone: $('pastor-phone').value.trim()
-            };
-            if (isOrganizationRegistration) {
-                Object.assign(rpcArguments, {
+            const rpcArguments = isOrganizationRegistration
+                ? {
                     p_organization_name: organization.name,
                     p_organization_type: organization.type,
                     p_registration_number: organization.registrationNumber || null,
                     p_website_url: organization.website || null,
                     p_representative_title: organization.representativeTitle,
-                    p_primary_church_name: church.name
-                });
-            }
+                    p_primary_church_name: church.name,
+                    p_location: church.location,
+                    p_address: church.address,
+                    p_logo_url: logoUrl,
+                    p_admin_position: 'Church Administrator',
+                    p_country_code: church.countryCode,
+                    p_billing_currency: church.currency,
+                    p_admin_phone: $('pastor-phone').value.trim()
+                }
+                : {
+                    p_name: church.name,
+                    p_location: church.location,
+                    p_address: church.address,
+                    p_logo_url: logoUrl,
+                    p_admin_position: 'Church Administrator',
+                    p_country_code: church.countryCode,
+                    p_billing_currency: church.currency,
+                    p_admin_phone: $('pastor-phone').value.trim()
+                };
             const { data: applicationData, error: applicationError } = await client.rpc(rpcName, rpcArguments);
             if (applicationError) {
                 if (/fresh six-digit email verification code|verify your email address/i.test(String(applicationError.message || ''))) {
@@ -1891,7 +1901,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 await uploadChurchApplicationDocument(client, result.church_id, currentUser.id);
             } catch (documentError) {
                 console.error('Church application was submitted, but its supporting document could not be attached:', documentError);
-                documentUploadWarning = 'Your application was submitted, but the supporting document could not be attached. Please add it from the Church Registration Status page.';
+                documentUploadWarning = 'Your application was submitted, but the supporting document could not be attached. Please add it from the Application Status page.';
             }
 
             localStorage.removeItem(DRAFT_KEY);
