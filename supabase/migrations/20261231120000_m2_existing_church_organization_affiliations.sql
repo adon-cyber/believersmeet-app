@@ -46,7 +46,11 @@ CREATE TABLE public.organization_affiliations (
     created_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
     CONSTRAINT organization_affiliations_not_self
-        CHECK (parent_organization_id <> affiliate_organization_id)
+        CHECK (parent_organization_id <> affiliate_organization_id),
+    CONSTRAINT organization_affiliations_source_branch_fkey
+        FOREIGN KEY (affiliate_organization_id, affiliate_church_id)
+        REFERENCES public.church_organization_branches (organization_id, church_id)
+        ON DELETE RESTRICT
 );
 
 CREATE INDEX organization_affiliations_parent_idx
@@ -77,6 +81,10 @@ CREATE TABLE private.organization_affiliation_applications (
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
     CONSTRAINT organization_affiliation_applications_not_self
         CHECK (parent_organization_id <> affiliate_organization_id),
+    CONSTRAINT organization_affiliation_applications_source_branch_fkey
+        FOREIGN KEY (affiliate_organization_id, affiliate_church_id)
+        REFERENCES public.church_organization_branches (organization_id, church_id)
+        ON DELETE RESTRICT,
     CONSTRAINT organization_affiliation_applications_consent_state
         CHECK (
             (source_consent_status = 'pending' AND source_consent_by IS NULL AND source_consent_at IS NULL)
