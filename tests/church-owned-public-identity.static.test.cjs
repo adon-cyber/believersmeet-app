@@ -44,7 +44,7 @@ test('Church registration creates a church-named account and never requests an a
     assert.doesNotMatch(page, /pastor-name|adminName|Church Admin Full Name/);
     assert.match(page, /full_name: church\.name/);
     assert.match(page, /display_name: church\.name/);
-    assert.match(page, /account_identity_type: 'church'/);
+    assert.match(page, /account_identity_type:\s*isOrganizationRegistration\s*\?\s*'organization'\s*:\s*'church'/);
     assert.match(page, /admin-church-name-preview/);
     assert.ok(page.includes("The church name and church logo—not an administrator's personal name or photo—will identify this account"));
 });
