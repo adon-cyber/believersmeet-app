@@ -1400,6 +1400,18 @@ async function loadPendingChurches() {
 
         if (error) throw error;
 
+        // Parent-organisation metadata is separate from the established church
+        // application contract, so older church records remain unchanged.
+        const { data: organizationApplications, error: organizationApplicationsError } = await window.sbClient.rpc(
+            'super_admin_list_organization_registration_applications'
+        );
+        if (organizationApplicationsError) {
+            console.warn('Organisation registration details are not available yet:', organizationApplicationsError);
+        }
+        const organizationApplicationsByChurch = new Map(
+            (organizationApplications || []).map(application => [application.primary_church_id, application])
+        );
+
         // Map RPC fields to standard view format:
         // application_id → church ID
         // church_name → church name
@@ -1411,6 +1423,7 @@ async function loadPendingChurches() {
         // admin_feedback → review feedback
         pendingChurchesData = (churches || []).map(c => ({
             id: c.application_id,
+            organization_application: organizationApplicationsByChurch.get(c.application_id) || null,
             name: c.church_name,
             location: c.church_location,
             address: c.church_address,
@@ -1484,6 +1497,17 @@ function renderPendingChurchesTable(churches) {
         const applicantPhone = church.applicant_phone || 'Phone not provided';
         const applicantState = church.applicant_is_blocked ? 'Blocked'
             : church.applicant_profile_status || 'Status unavailable';
+        const organization = church.organization_application;
+        const organizationTypeLabels = {
+            denomination: 'Denomination',
+            church_network: 'Church network',
+            ministry_network: 'Ministry network',
+            faith_based_organization: 'Faith-based organisation',
+            other: 'Other organisation'
+        };
+        const organizationSummary = organization
+            ? `<div class="mt-2 rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-2 text-[11px] text-blue-900"><strong>Organisation application:</strong> ${escapeHTML(organization.organization_name || 'Unnamed organisation')} · ${escapeHTML(organizationTypeLabels[organization.organization_type] || 'Organisation')}</div>`
+            : '<div class="mt-1 text-[11px] text-slate-400">Independent church registration</div>';
 
         return `
             <tr class="hover:bg-gray-50 transition-colors">
@@ -1495,6 +1519,7 @@ function renderPendingChurchesTable(churches) {
                         <div>
                             <div class="text-sm font-bold text-gray-900">${escapeHTML(church.name)}</div>
                             <div class="text-xs text-gray-500">${escapeHTML(church.location || church.address || 'Location not specified')}</div>
+                            ${organizationSummary}
                             <div class="mt-1 text-[11px] text-gray-400">${escapeHTML(church.country_code || 'Country missing')} · ${escapeHTML(church.billing_currency || 'Currency missing')}</div>
                         </div>
                     </div>
@@ -1548,6 +1573,27 @@ async function openChurchReviewModal(churchId) {
     const applicantUserId = church.applicant_user_id || null;
     const applicantPhone = church.applicant_phone || 'Not provided';
     const applicantState = church.applicant_is_blocked ? 'Blocked' : (church.applicant_profile_status || 'Unknown');
+    const organization = church.organization_application || null;
+    const organizationTypeLabels = {
+        denomination: 'Denomination',
+        church_network: 'Church network',
+        ministry_network: 'Ministry network',
+        faith_based_organization: 'Faith-based organisation',
+        other: 'Other organisation'
+    };
+    const organizationReviewHtml = organization ? `
+        <div class="border-t border-blue-100 pt-3">
+            <h5 class="mb-2 flex items-center gap-1.5 text-sm font-bold text-blue-950"><i class="fas fa-sitemap text-blue-600"></i> Parent Organisation Application</h5>
+            <div class="space-y-1 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-950">
+                <p><strong>Registered name:</strong> ${escapeHTML(organization.organization_name || 'Not provided')}</p>
+                <p><strong>Organisation type:</strong> ${escapeHTML(organizationTypeLabels[organization.organization_type] || 'Not provided')}</p>
+                <p><strong>Registration reference:</strong> ${escapeHTML(organization.registration_number || 'Not provided')}</p>
+                <p><strong>Official website:</strong> ${escapeHTML(organization.website_url || 'Not provided')}</p>
+                <p><strong>Representative position:</strong> ${escapeHTML(organization.representative_title || 'Not provided')}</p>
+                <p><strong>Organisation review state:</strong> ${escapeHTML(String(organization.application_status || 'pending').replace(/_/g, ' ').toUpperCase())}</p>
+            </div>
+        </div>
+    ` : '';
     const documentRows = (church.documents || []).map(document => {
         const type = document.document_type === 'registration_certificate' ? 'Registration certificate'
             : document.document_type === 'authorization_letter' ? 'Authorisation letter' : 'Other evidence';
@@ -1570,7 +1616,7 @@ async function openChurchReviewModal(churchId) {
         <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-200 animate-fadeIn">
             <div class="bg-indigo-700 text-white px-6 py-4 flex justify-between items-center">
                 <h3 class="text-lg font-bold flex items-center gap-2">
-                    <i class="fas fa-church text-yellow-300"></i> Church Application Review
+                    <i class="fas fa-church text-yellow-300"></i> ${organization ? 'Organisation & Primary Branch Review' : 'Church Application Review'}
                 </h3>
                 <button onclick="document.getElementById('church-review-modal').remove()" class="text-indigo-200 hover:text-white text-xl font-bold">&times;</button>
             </div>
@@ -1604,6 +1650,8 @@ async function openChurchReviewModal(churchId) {
                     </div>
                 </div>
 
+                ${organizationReviewHtml}
+
                 <div class="border-t border-gray-100 pt-3">
                     <h5 class="text-sm font-bold text-gray-900 mb-2 flex items-center gap-1.5"><i class="fas fa-user-shield text-purple-600"></i> Applicant Leader Information</h5>
                     <div class="bg-purple-50/50 p-4 rounded-xl text-sm space-y-1">
@@ -1629,7 +1677,7 @@ async function openChurchReviewModal(churchId) {
             <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-end space-x-3">
                 <button onclick="document.getElementById('church-review-modal').remove()" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl text-sm font-medium transition">Close</button>
                 <button onclick="rejectChurchApplication('${church.id}'); document.getElementById('church-review-modal').remove();" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition">Reject Application</button>
-                <button onclick="approveChurchApplication('${church.id}'); document.getElementById('church-review-modal').remove();" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold transition shadow">Approve & Activate Church</button>
+                <button onclick="approveChurchApplication('${church.id}'); document.getElementById('church-review-modal').remove();" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold transition shadow">${organization ? 'Approve Organisation & Primary Branch' : 'Approve & Activate Church'}</button>
             </div>
         </div>
     `;
@@ -1668,7 +1716,11 @@ async function openChurchApplicationDocument(documentId) {
 }
 
 async function approveChurchApplication(churchId) {
-    if (!confirm("Are you sure you want to approve this church? This will activate the church workspace, authorize the leader, and release the church join code.")) return;
+    const church = pendingChurchesData.find(item => item.id === churchId);
+    const confirmation = church?.organization_application
+        ? "Approve this parent organisation and its primary church branch? This will activate the organisation workspace, assign the initial Organisation Owner and primary-branch Church Admin, and release the primary church join code."
+        : "Are you sure you want to approve this church? This will activate the church workspace, authorize the leader, and release the church join code.";
+    if (!confirm(confirmation)) return;
 
     try {
         const { error } = await window.sbClient.rpc('approve_church_application', {
