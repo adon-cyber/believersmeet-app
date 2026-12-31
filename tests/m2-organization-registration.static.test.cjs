@@ -25,6 +25,7 @@ test('organisation registration collects parent identity separately from its pri
     'organization-type',
     'organization-registration-number',
     'organization-website',
+    'organization-representative-name',
     'organization-representative-title',
     'church-name',
     'church-location',
@@ -51,6 +52,7 @@ test('organisation registration validates parent details and calls the dedicated
   assert.match(registration, /submit_organization_church_application/);
   assert.match(registration, /p_organization_name: organization\.name/);
   assert.match(registration, /p_organization_type: organization\.type/);
+  assert.match(registration, /p_representative_full_name: organization\.representativeName/);
   assert.match(registration, /p_primary_church_name: church\.name/);
   assert.match(registration, /account_identity_type: isOrganizationRegistration \? 'organization' : 'church'/);
   assert.match(registration, /isOrganizationRegistration && mode === 'resubmit'/);
@@ -81,6 +83,8 @@ test('database migration stores applications privately and restricts public entr
   assert.match(migration, /auth\.uid\(\)/);
   assert.match(migration, /public\.submit_church_application\(/);
   assert.match(migration, /public\.is_super_admin\(\)/);
+  assert.match(migration, /representative_full_name text NOT NULL/);
+  assert.match(migration, /p_representative_full_name text/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.submit_organization_church_application/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_organization_registration_application/);
   assert.match(migration, /application_status = v_status/);
