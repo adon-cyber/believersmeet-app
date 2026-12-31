@@ -204,6 +204,37 @@ document.addEventListener('keydown', function (event) {
                     </div>
                 </div>
 
+                <section id="profile-privacy-settings" class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/60 p-6 shadow-sm">
+                    <div class="mb-4 flex items-start gap-3">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-700"><i class="fas fa-shield-halved"></i></span>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900">Profile Privacy</h2>
+                            <p class="mt-1 text-xs leading-5 text-slate-600">Choose who can open your full Fellowship Connect profile. Your choice is enforced by the member directory, not just this page.</p>
+                        </div>
+                    </div>
+                    <form id="profile-privacy-form" class="space-y-4">
+                        <div>
+                            <label for="profile-visibility-select" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Who can view your profile?</label>
+                            <select id="profile-visibility-select" required class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                                <option value="everyone">Everyone in my eligible Fellowship directory</option>
+                                <option value="connected_only">Connected members only</option>
+                            </select>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-white p-3">
+                            <p class="text-xs leading-5 text-slate-600">
+                                <strong class="text-slate-800">Connected members</strong> includes members of your own approved church and people from other churches whose connection request you have accepted.
+                            </p>
+                            <p class="mt-2 text-xs leading-5 text-slate-500">
+                                When you choose Connected members only, unconnected members cannot find or open your full profile. Existing connections keep access. A pending request from a private member is shown without their profile details so you can still accept or decline it.
+                            </p>
+                        </div>
+                        <div id="profile-privacy-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                        <button id="profile-privacy-save" type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
+                            <i class="fas fa-shield-halved"></i> Save Privacy Settings
+                        </button>
+                    </form>
+                </section>
+
                 <section id="chat-identity-settings" class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50/60 p-6 shadow-sm">
                     <div class="mb-4 flex items-start gap-3">
                         <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><i class="fas fa-comments"></i></span>
@@ -534,7 +565,7 @@ document.addEventListener('keydown', function (event) {
             // Fetch logged in user profile
             const { data: profile, error: profError } = await window.sbClient
                 .from('profiles')
-                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
+                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, profile_visibility, churches:church_id(name, logo_url)')
                 .eq('id', user.id)
                 .maybeSingle();
 
@@ -600,10 +631,86 @@ document.addEventListener('keydown', function (event) {
                 document.getElementById('prof-bio').value = loggedInUserProfile.bio || '';
             }
 
+            const privacySection = document.getElementById('profile-privacy-settings');
+            const privacySelect = document.getElementById('profile-visibility-select');
+            if (loggedInUserProfile.role === 'church_admin') {
+                privacySection?.classList.add('hidden');
+            } else if (privacySelect) {
+                privacySelect.value = loggedInUserProfile.profile_visibility === 'connected_only'
+                    ? 'connected_only'
+                    : 'everyone';
+            }
+
             await fetchDirectoryRecords();
             await fetchPendingRequests();
-            
+
             document.getElementById('profile-edit-form').addEventListener('submit', handleProfileUpdateSubmission);
+            document.getElementById('profile-privacy-form')?.addEventListener('submit', handleProfileVisibilitySubmission);
+        }
+
+        function setProfilePrivacyStatus(message, tone = 'success') {
+            const status = document.getElementById('profile-privacy-status');
+            if (!status) return;
+            status.textContent = message;
+            status.className = tone === 'error'
+                ? 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800'
+                : 'rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800';
+        }
+
+        async function handleProfileVisibilitySubmission(event) {
+            event.preventDefault();
+            if (!loggedInUser?.id || !window.sbClient || loggedInUserProfile?.role === 'church_admin') return;
+
+            const select = document.getElementById('profile-visibility-select');
+            const button = document.getElementById('profile-privacy-save');
+            const visibility = select?.value;
+            if (!['everyone', 'connected_only'].includes(visibility)) {
+                setProfilePrivacyStatus('Choose one of the available privacy options.', 'error');
+                return;
+            }
+
+            const originalHtml = button?.innerHTML || '<i class="fas fa-shield-halved"></i> Save Privacy Settings';
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving privacy…';
+            }
+
+            try {
+                // Authenticated users have UPDATE permission for this column only.
+                // The existing profiles_update_own_avatar RLS policy still limits
+                // the row to auth.uid() = profiles.id.
+                const { data, error } = await window.sbClient
+                    .from('profiles')
+                    .update({ profile_visibility: visibility })
+                    .eq('id', loggedInUser.id)
+                    .select('id, profile_visibility')
+                    .maybeSingle();
+
+                if (error) throw error;
+                if (!data || data.id !== loggedInUser.id || data.profile_visibility !== visibility) {
+                    throw new Error('The privacy setting was not confirmed. Please try again.');
+                }
+
+                loggedInUserProfile.profile_visibility = visibility;
+                setProfilePrivacyStatus(
+                    visibility === 'connected_only'
+                        ? 'Your profile is now visible only to connected members.'
+                        : 'Your profile is visible in eligible Fellowship directories.',
+                    'success'
+                );
+                showSuccessToast('Your profile privacy settings have been saved.');
+            } catch (error) {
+                console.error('Profile privacy update failed:', error);
+                setProfilePrivacyStatus(
+                    error?.message || 'We could not save your privacy settings. Please try again.',
+                    'error'
+                );
+            } finally {
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = originalHtml;
+                }
+            }
         }
 
         async function fetchPendingRequests() {
@@ -862,7 +969,7 @@ document.addEventListener('keydown', function (event) {
                 // Re-read our own row through the existing self-only SELECT policy.
                 const { data: refreshedProfile, error: refreshError } = await window.sbClient
                     .from('profiles')
-                    .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
+                    .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, profile_visibility, churches:church_id(name, logo_url)')
                     .eq('id', loggedInUser.id)
                     .maybeSingle();
 
