@@ -391,9 +391,9 @@ SELECT pg_catalog.set_config(
 SELECT pg_temp.assert_true(
     NOT EXISTS (
         SELECT 1
-          FROM private.organization_branch_provisioning_authorizations AS authorization
-         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
-           AND authorization.transaction_id = pg_catalog.txid_current()
+          FROM private.organization_branch_provisioning_authorizations AS branch_auth
+         WHERE branch_auth.backend_pid = pg_catalog.pg_backend_pid()
+           AND branch_auth.transaction_id = pg_catalog.txid_current()
     )
     AND (SELECT count(*) = 1
        FROM public.list_my_organization_branch_registration_applications(
@@ -487,9 +487,9 @@ SELECT pg_temp.assert_true(
 SELECT pg_temp.assert_true(
     NOT EXISTS (
         SELECT 1
-          FROM private.organization_branch_provisioning_authorizations AS authorization
-         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
-           AND authorization.transaction_id = pg_catalog.txid_current()
+          FROM private.organization_branch_provisioning_authorizations AS branch_auth
+         WHERE branch_auth.backend_pid = pg_catalog.pg_backend_pid()
+           AND branch_auth.transaction_id = pg_catalog.txid_current()
     )
     AND (SELECT count(*) = 1
        FROM public.list_my_organization_branch_registration_applications(

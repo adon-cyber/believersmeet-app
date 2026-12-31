@@ -70,7 +70,7 @@ ALTER TABLE private.organization_branch_registration_applications ENABLE ROW LEV
 REVOKE ALL ON TABLE private.organization_branch_registration_applications
     FROM PUBLIC, anon, authenticated, service_role;
 
--- One-time, private authorization handoff from the Super Admin review RPC to
+-- One-time, private branch_auth handoff from the Super Admin review RPC to
 -- the existing M2 church-insert trigger. Unlike a custom GUC, this cannot be
 -- forged by an API caller using set_config. The row is consumed by the trigger
 -- in the same backend transaction and rolled back if provisioning fails.
@@ -89,7 +89,7 @@ CREATE TABLE private.organization_branch_provisioning_authorizations (
 REVOKE ALL ON TABLE private.organization_branch_provisioning_authorizations
     FROM PUBLIC, anon, authenticated, service_role;
 
--- This private trigger adapter consumes a one-transaction authorization row
+-- This private trigger adapter consumes a one-transaction branch_auth row
 -- created only by the Super Admin approval RPC. Normal church registration
 -- retains the original M2 provisioning path unchanged.
 CREATE OR REPLACE FUNCTION private.m2_provision_church_organization_branch()
@@ -107,20 +107,20 @@ DECLARE
     v_branch_code text;
     v_branch_application_status text;
 BEGIN
-    SELECT authorization.application_id,
-           authorization.organization_id
+    SELECT branch_auth.application_id,
+           branch_auth.organization_id
       INTO v_branch_application_id,
            v_authorized_organization_id
-      FROM private.organization_branch_provisioning_authorizations AS authorization
-     WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
-       AND authorization.transaction_id = pg_catalog.txid_current()
+      FROM private.organization_branch_provisioning_authorizations AS branch_auth
+     WHERE branch_auth.backend_pid = pg_catalog.pg_backend_pid()
+       AND branch_auth.transaction_id = pg_catalog.txid_current()
      FOR UPDATE;
 
     IF FOUND THEN
-        DELETE FROM private.organization_branch_provisioning_authorizations AS authorization
-         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
-           AND authorization.transaction_id = pg_catalog.txid_current()
-        RETURNING authorization.application_id INTO v_branch_application_id;
+        DELETE FROM private.organization_branch_provisioning_authorizations AS branch_auth
+         WHERE branch_auth.backend_pid = pg_catalog.pg_backend_pid()
+           AND branch_auth.transaction_id = pg_catalog.txid_current()
+        RETURNING branch_auth.application_id INTO v_branch_application_id;
 
         SELECT application.organization_id,
                application.branch_code,
@@ -1007,11 +1007,11 @@ BEGIN
 
     IF EXISTS (
         SELECT 1
-          FROM private.organization_branch_provisioning_authorizations AS authorization
-         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
-           AND authorization.transaction_id = pg_catalog.txid_current()
+          FROM private.organization_branch_provisioning_authorizations AS branch_auth
+         WHERE branch_auth.backend_pid = pg_catalog.pg_backend_pid()
+           AND branch_auth.transaction_id = pg_catalog.txid_current()
     ) THEN
-        RAISE EXCEPTION 'The branch provisioning authorization was not consumed by the M2 church trigger.'
+        RAISE EXCEPTION 'The branch provisioning branch_auth was not consumed by the M2 church trigger.'
             USING ERRCODE = '23514';
     END IF;
 
