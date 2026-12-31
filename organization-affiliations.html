@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Church Network Affiliations | BelieversMeet</title>
+    <meta name="description" content="Request and review consent-based church network affiliations in BelieversMeet.">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <style>
+        body { background:#f5f7fb; }
+        .bm-aff-card { border:1px solid #e2e8f0; border-radius:1.1rem; background:#fff; box-shadow:0 8px 28px rgba(15,23,42,.045); }
+        .bm-aff-label { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+        .bm-aff-field { width:100%; min-height:2.8rem; margin-top:.35rem; border:1px solid #cbd5e1; border-radius:.75rem; background:#fff; padding:.65rem .8rem; color:#0f172a; font-size:.875rem; }
+        .bm-aff-field:focus { outline:2px solid transparent; border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.14); }
+        .bm-aff-field:disabled { background:#f1f5f9; color:#64748b; }
+        .bm-aff-action { border:1px solid #cbd5e1; border-radius:.7rem; padding:.55rem .8rem; color:#334155; font-size:.78rem; font-weight:800; background:#fff; }
+        .bm-aff-action.primary { border-color:#1d4ed8; color:#fff; background:#1d4ed8; }
+        .bm-aff-action.danger { border-color:#fecaca; color:#b91c1c; background:#fff; }
+        .bm-aff-action:disabled { opacity:.5; cursor:not-allowed; }
+        .bm-aff-status { display:inline-flex; align-items:center; border-radius:999px; padding:.25rem .6rem; background:#eff6ff; color:#1d4ed8; font-size:.7rem; font-weight:800; }
+        .bm-aff-status.good { background:#ecfdf5; color:#047857; }
+        .bm-aff-status.warn { background:#fff7ed; color:#c2410c; }
+        .bm-aff-result { display:block; width:100%; border:1px solid #e2e8f0; border-radius:.8rem; padding:.8rem; text-align:left; background:#fff; }
+        .bm-aff-result:hover { border-color:#93c5fd; background:#eff6ff; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261231-organization-affiliations"></script>
+
+    <main class="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">
+        <header class="mb-7">
+            <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Church network relationships</p>
+            <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Network Affiliations</h1>
+            <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Connect an existing church organisation with a denomination, network or ministry partner through documented consent and platform review.</p>
+        </header>
+
+        <section id="aff-loading" class="bm-aff-card mb-6 p-5" aria-live="polite">
+            <div class="flex items-center gap-3 text-sm font-semibold text-slate-600"><i class="fa-solid fa-circle-notch fa-spin text-blue-700"></i> Confirming your Organisation Owner access…</div>
+        </section>
+        <section id="aff-error" class="mb-6 hidden rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="alert">
+            <h2 class="font-extrabold">Network affiliations are unavailable</h2>
+            <p id="aff-error-message" class="mt-1 leading-6"></p>
+        </section>
+        <div id="aff-feedback" class="mb-6 hidden rounded-xl border px-4 py-3 text-sm font-semibold" role="status" aria-live="polite"></div>
+
+        <section id="aff-workspace" class="hidden space-y-6">
+            <section class="bm-aff-card p-5 sm:p-6">
+                <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p class="bm-aff-label">Your organisation</p>
+                        <h2 class="mt-1 text-lg font-extrabold text-slate-950">Choose the church organisation requesting affiliation</h2>
+                    </div>
+                    <div class="w-full sm:max-w-md">
+                        <label class="bm-aff-label" for="aff-source-organization">Organisation</label>
+                        <select id="aff-source-organization" class="bm-aff-field"></select>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+                    <div class="flex items-start gap-3">
+                        <i class="fa-solid fa-shield-halved mt-1 text-blue-700" aria-hidden="true"></i>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-blue-950">Directory-only affiliation — not a transfer</h3>
+                            <p class="mt-1 text-xs leading-5 text-blue-900">An approved affiliation links the two organisations in the network directory only. Your church remains in its current organisation. Members, profiles, branch roles, subscriptions, billing accounts, invoices, donations, journals, payments and financial history stay where they are. This request does not grant the network control over your church or access to its private records.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="aff-request-form" class="mt-5 grid gap-4">
+                    <div>
+                        <label class="bm-aff-label" for="aff-target-search">Find the denomination, church network or ministry partner</label>
+                        <input id="aff-target-search" class="bm-aff-field" type="search" minlength="2" maxlength="120" autocomplete="off" placeholder="Search by organisation name…" required>
+                        <div id="aff-target-results" class="mt-2 hidden max-h-64 space-y-2 overflow-y-auto" aria-live="polite"></div>
+                        <div id="aff-target-selected" class="mt-2 hidden rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-950"></div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="bm-aff-label" for="aff-type">Relationship type</label>
+                            <select id="aff-type" class="bm-aff-field" required>
+                                <option value="denominational_member">Denominational member</option>
+                                <option value="church_network_member">Church network member</option>
+                                <option value="ministry_partner">Ministry partner</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="bm-aff-label" for="aff-reason">Reason for affiliation</label>
+                            <textarea id="aff-reason" class="bm-aff-field" rows="3" minlength="10" maxlength="1500" required placeholder="Describe the ministry relationship and why the organisations are seeking affiliation."></textarea>
+                        </div>
+                    </div>
+                    <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-700">
+                        <input id="aff-directory-consent" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-700" required>
+                        <span><strong class="text-slate-900">I give source-organisation consent.</strong> I am an active Organisation Owner and confirm that this request is for directory-only affiliation. I understand that it does not transfer our church, members, roles, subscriptions, billing or financial records, and it does not grant the proposed network access to those records.</span>
+                    </label>
+                    <div class="flex flex-wrap justify-end">
+                        <button id="aff-submit" type="submit" class="bm-aff-action primary" disabled><i class="fa-solid fa-paper-plane mr-1"></i> Submit for network consent</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="bm-aff-card p-5 sm:p-6">
+                <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p class="bm-aff-label">Consent and platform review</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-950">Affiliation requests and relationships</h2>
+                        <p class="mt-1 text-xs leading-5 text-slate-500">Source Owner consent → proposed network Owner consent → Super Admin decision. Either organisation's Owner can end an active affiliation.</p>
+                    </div>
+                    <button id="aff-refresh" type="button" class="bm-aff-action"><i class="fa-solid fa-rotate mr-1"></i> Refresh</button>
+                </div>
+                <div id="aff-application-list" class="space-y-3">
+                    <p class="text-sm text-slate-500">Choose an organisation to load its affiliation history.</p>
+                </div>
+            </section>
+        </section>
+    </main>
+    <script src="js/organization-affiliations.js?v=20261231-affiliation-flow"></script>
+</body>
+</html>
