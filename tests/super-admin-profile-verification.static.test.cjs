@@ -53,7 +53,7 @@ test('Super Admin user directory shows eligibility and requires method plus reas
 test('Visitor assignment screen explains why an empty eligible-worker list cannot be assigned', () => {
     const page = read('visitors.html');
     const js = read('js/visitors.js');
-    assert.match(page, /20261218-worker-verification-v1/);
+    assert.match(page, /js\/visitors\.js\?v=20261230-branch-admin-v1/);
     assert.match(js, /No eligible follow-up workers are available/);
     assert.match(js, /Pastors, Deacons and Ushers can be assigned directly by the Church Admin/);
     assert.match(js, /Other roles must complete normal profile verification/);

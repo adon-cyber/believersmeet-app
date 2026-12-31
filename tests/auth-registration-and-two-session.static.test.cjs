@@ -81,7 +81,13 @@ test('Church Admin email confirmation supports six-digit OTP verification and a 
     assert.match(html, /token,\s*type:\s*'email'/);
     assert.match(html, /maxlength="6" pattern="\[0-9\]\{6\}"/);
     assert.match(html, /if \(!\/\^\\d\{6\}\$\/\.test\(token\)\)/);
-    assert.match(html, /register-church\.html\?verify=1/);
+    const redirectStart = html.indexOf('function registrationVerifyRedirectUrl()');
+    const redirectEnd = html.indexOf('\n    function ', redirectStart + 1);
+    assert.ok(redirectStart >= 0 && redirectEnd > redirectStart, 'Church Admin email confirmation redirect helper must exist');
+    const redirectHelper = html.slice(redirectStart, redirectEnd);
+    assert.match(redirectHelper, /new URLSearchParams\(\{\s*verify:\s*'1'\s*\}\)/);
+    assert.match(redirectHelper, /isOrganizationRegistration.*params\.set\('type', 'organization'\)/);
+    assert.match(redirectHelper, /register-church\.html\?\$\{params\.toString\(\)\}/);
     assert.match(html, /client\.auth\.resend\(\{/);
     assert.match(html, /60000/);
     assert.match(html, /auth\.signOut\(\{ scope: 'local' \}\)/);
@@ -192,7 +198,7 @@ test('Church Admin OTP verification automatically submits the completed church a
     const draft = html.slice(html.indexOf('function collectDraft'), html.indexOf('function saveDraft'));
     assert.match(draft, /termsAccepted: \$\('terms-acceptance'\)\?\.checked === true/);
     assert.match(html, /terms-acceptance'\)\.checked = draft\.termsAccepted === true/);
-    assert.match(html, /submit your saved church application only after verification/);
+    assert.match(handler, /Email verified\. Submitting your church application securely/);
 });
 
 test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
