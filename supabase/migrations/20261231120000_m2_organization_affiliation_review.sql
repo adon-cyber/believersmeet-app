@@ -95,6 +95,10 @@ CREATE TABLE private.organization_affiliations (
     end_reason text,
     CONSTRAINT organization_affiliations_distinct_orgs
         CHECK (source_organization_id <> target_organization_id),
+    CONSTRAINT organization_affiliations_source_branch_fkey
+        FOREIGN KEY (source_organization_id, source_primary_church_id)
+        REFERENCES public.church_organization_branches (organization_id, church_id)
+        ON DELETE RESTRICT,
     CONSTRAINT organization_affiliations_end_state
         CHECK (
             (affiliation_status = 'ended' AND ended_at IS NOT NULL AND ended_by IS NOT NULL AND end_reason IS NOT NULL)
