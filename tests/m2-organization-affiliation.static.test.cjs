@@ -47,6 +47,8 @@ test('target Owner must consent separately and Super Admin rechecks both Owners 
 test('directory affiliation does not re-parent a church or transfer private data or financial ownership', () => {
   assert.match(migration, /visibility_scope text NOT NULL DEFAULT 'directory_only'/);
   assert.match(migration, /source_primary_church_id/);
+  assert.match(migration, /organization_affiliations_source_branch_fkey/);
+  assert.match(migration, /FOREIGN KEY \\(source_organization_id, source_primary_church_id\\)/);
   assert.match(migration, /member_or_financial_records_transferred', false/);
   assert.match(migration, /The source primary church remains under its original organisation/);
   assert.doesNotMatch(migration, /INSERT INTO public\.church_organization_branches/);
