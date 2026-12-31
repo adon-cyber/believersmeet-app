@@ -5,8 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const migration = read('supabase/migrations/20261230210000_p31_organization_governance_read_model.sql');
-const roleMigration = read('supabase/migrations/20261230220000_p31_organization_role_lifecycle.sql');
+const migration = read('supabase/migrations/20261230150000_p31_organization_governance_read_model.sql');
+const roleMigration = read('supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql');
 const branchRoleMigration = read('supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql');
 const auditMigration = read('supabase/migrations/20261230180000_p31_governance_audit_read_model.sql');
 const invitationMigration = read('supabase/migrations/20261230190000_p31_organization_member_invitations.sql');
