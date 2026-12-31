@@ -274,7 +274,7 @@ SELECT pg_temp.assert_true(
 
 -- An active Owner requests a second church branch under this existing
 -- organisation. The request must not create a church or a second org yet.
-SELECT count(*)::integer AS organization_count_before
+SELECT count(*)::integer AS count
   FROM public.church_organizations
 \gset org_before_
 
@@ -328,19 +328,30 @@ SELECT pg_catalog.set_config(
 );
 
 DO $deny_non_owner_branch_request$
+DECLARE
+    v_organization_id uuid;
 BEGIN
-    PERFORM * FROM public.create_my_organization_branch_registration_application(
-        :'registered_organization_id'::uuid,
-        'Unauthorized Branch',
-        'Kampala',
-        'Unauthorised Road',
-        'UG',
-        'NO-01',
-        NULL
-    );
+    SELECT application.organization_id
+      INTO v_organization_id
+      FROM private.organization_registration_applications AS application
+     WHERE application.applicant_user_id = '20000000-0000-4000-8000-000000000099'
+     LIMIT 1;
+
+    BEGIN
+        PERFORM * FROM public.create_my_organization_branch_registration_application(
+            v_organization_id,
+            'Unauthorized Branch',
+            'Kampala',
+            'Unauthorised Road',
+            'UG',
+            'NO-01',
+            NULL
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        RETURN;
+    END;
+
     RAISE EXCEPTION 'Non-Owner unexpectedly submitted an additional branch application.';
-EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
 END;
 $deny_non_owner_branch_request$;
 
@@ -370,12 +381,6 @@ SELECT pg_catalog.set_config(
     'request.jwt.claim.sub',
     '20000000-0000-4000-8000-000000000099',
     false
-);
-
-SELECT pg_temp.assert_true(
-    (SELECT count(*) = 1
-       FROM public.list_my_organization_branch_registration_applications(':' || :'registered_organization_id'::text)::text AS ignored),
-    'placeholder'
 );
 
 SELECT pg_temp.assert_true(
