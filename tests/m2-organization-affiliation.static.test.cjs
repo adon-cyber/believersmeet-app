@@ -69,7 +69,7 @@ test('Organization Governance shows relationship boundaries and provides both Ow
   assert.match(governance, /list_my_incoming_organization_affiliation_requests/);
   assert.match(governance, /respond_to_my_organization_affiliation_request/);
   assert.match(governance, /Consent to affiliation/);
-  assert.match(governance, /separate subscriptions, invoices/);
+  assert.match(governance, /own members, branch data, subscription, invoices/);
 });
 
 test('Super Admin has a dedicated affiliation review queue and final decision action', () => {
