@@ -101,6 +101,15 @@ main > div {
     padding-bottom: .75rem; font-size: .72rem; letter-spacing: .15em;
 }
 #step-2-container { color: #e2e8f0; }
+.bm-organization-registration-fields label { color: #d7e1ef !important; }
+.bm-organization-registration-fields input,
+.bm-organization-registration-fields select {
+    min-height: 42px; color: #f8fafc !important;
+    background: rgba(15,27,48,.94) !important;
+    border: 1px solid rgba(110,133,169,.34) !important;
+    border-radius: 10px !important;
+}
+.bm-organization-registration-fields input::placeholder { color: #74849d !important; }
 #auth-credentials-section > div:first-child {
     color: #a8b7cc !important; border-color: rgba(100,125,165,.22) !important;
 }
@@ -270,10 +279,45 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 
                 <!-- STEP 1: Church Info -->
                 <div id="step-1-container" class="space-y-4">
-                    <div class="border-b border-gray-200 pb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">Step 1: Church Information</div>
+                    <div class="border-b border-gray-200 pb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                        <p id="registration-step-heading">Step 1: Church Information</p>
+                        <div id="organization-registration-fields" class="bm-organization-registration-fields hidden mt-4 rounded-xl border border-blue-400/30 bg-blue-500/10 p-4 text-left normal-case tracking-normal">
+                            <h3 class="text-sm font-extrabold text-blue-100">Parent Organisation Details</h3>
+                            <p class="mt-1 text-xs leading-5 text-blue-100/80">Enter the name of the denomination, church network or ministry organisation. The church details below will create its first, primary branch.</p>
+                            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                                <div class="sm:col-span-2">
+                                    <label for="organization-name" class="mb-1 block text-xs font-semibold text-slate-200">Registered Organisation Name</label>
+                                    <input id="organization-name" type="text" maxlength="160" autocomplete="organization" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="e.g. Grace Fellowship Network">
+                                </div>
+                                <div>
+                                    <label for="organization-type" class="mb-1 block text-xs font-semibold text-slate-200">Organisation Type</label>
+                                    <select id="organization-type" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white">
+                                        <option value="">Choose organisation type</option>
+                                        <option value="denomination">Denomination</option>
+                                        <option value="church_network">Church network</option>
+                                        <option value="ministry_network">Ministry network</option>
+                                        <option value="faith_based_organization">Faith-based organisation</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="organization-registration-number" class="mb-1 block text-xs font-semibold text-slate-200">Registration / Incorporation Number <span class="font-normal text-slate-400">(optional)</span></label>
+                                    <input id="organization-registration-number" type="text" maxlength="100" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="Official registration reference">
+                                </div>
+                                <div>
+                                    <label for="organization-website" class="mb-1 block text-xs font-semibold text-slate-200">Official Website <span class="font-normal text-slate-400">(optional)</span></label>
+                                    <input id="organization-website" type="url" maxlength="255" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="https://example.org">
+                                </div>
+                                <div>
+                                    <label for="organization-representative-title" class="mb-1 block text-xs font-semibold text-slate-200">Your Position in the Organisation</label>
+                                    <input id="organization-representative-title" type="text" maxlength="100" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="e.g. General Secretary">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     
                     <div>
-                        <label for="church-name" class="block text-sm font-medium text-gray-700 mb-1">Church Name</label>
+                        <label id="church-name-label" for="church-name" class="block text-sm font-medium text-gray-700 mb-1">Church Name</label>
                         <input type="text" id="church-name" required class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Jinja Worship Center">
                     </div>
 
@@ -328,7 +372,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
                 <!-- STEP 2: The applicant account becomes Church Admin after Super Admin approval. -->
                 <div id="step-2-container" class="space-y-4 hidden">
-                    <div class="border-b border-gray-200 pb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">Step 2: Church Admin Account</div>
+                    <div id="registration-step-2-heading" class="border-b border-gray-200 pb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">Step 2: Church Admin Account</div>
                     <div class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm leading-6 text-indigo-950">
                         <strong>Automatic role assignment:</strong> The account submitting this church application will become the church's first <strong>Church Admin</strong> only after a Super Admin approves the church. No pastor, deacon or administrator role is selected during registration. The Church Admin can appoint Pastors and Deacons after approval.
                     </div>
@@ -398,7 +442,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
                     <div class="space-y-3 rounded-xl border border-slate-700 bg-slate-900/50 p-4">
                         <div>
-                            <h4 class="text-sm font-semibold text-slate-200">Church Supporting Documents <span class="font-normal text-slate-400">(optional)</span></h4>
+                            <h4 id="supporting-document-heading" class="text-sm font-semibold text-slate-200">Church Supporting Documents <span class="font-normal text-slate-400">(optional)</span></h4>
                             <p class="mt-1 text-xs leading-5 text-slate-400">Attach a registration certificate, authorisation letter or other evidence that helps the Super Admin verify the church. You can also upload requested documents later from the application status page.</p>
                         </div>
                         <div>
@@ -534,7 +578,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 (() => {
     'use strict';
 
-    const DRAFT_KEY = 'bm_church_registration_draft_v1';
+    const registrationType = new URLSearchParams(window.location.search).get('type') === 'organization'
+        ? 'organization' : 'church';
+    const isOrganizationRegistration = registrationType === 'organization';
+    const DRAFT_KEY = isOrganizationRegistration
+        ? 'bm_organization_registration_draft_v1'
+        : 'bm_church_registration_draft_v1';
     const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
     const MAX_LOGO_BYTES = 2 * 1024 * 1024;
     const MAX_APPLICATION_DOCUMENT_BYTES = 5 * 1024 * 1024;
@@ -556,6 +605,40 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
     const $ = (id) => document.getElementById(id);
     const urlParams = new URLSearchParams(window.location.search);
+
+    function registrationVerifyRedirectUrl() {
+        const params = new URLSearchParams({ verify: '1' });
+        if (isOrganizationRegistration) params.set('type', 'organization');
+        return `${window.location.origin}/register-church.html?${params.toString()}`;
+    }
+
+    function configureRegistrationExperience() {
+        if (!isOrganizationRegistration) return;
+        document.title = 'Register an Organisation | BelieversMeet';
+        $('page-title').textContent = 'Register Your Organisation';
+        $('page-subtitle').textContent = 'Step 1 of 2: Enter your parent organisation and its first, primary church branch.';
+        $('registration-step-heading').textContent = 'Step 1: Organisation and Primary Branch Information';
+        $('organization-registration-fields').classList.remove('hidden');
+        $('organization-name').required = true;
+        $('organization-type').required = true;
+        $('organization-representative-title').required = true;
+        $('church-name-label').textContent = 'Primary Church / Branch Name';
+        $('church-name').placeholder = 'e.g. Grace Fellowship Main Church';
+        $('registration-step-2-heading').textContent = 'Step 2: Organisation Representative Account';
+        $('next-to-step-2').textContent = 'Next: Organisation Representative Account →';
+        $('submit-btn').textContent = 'Submit Organisation Application';
+        $('supporting-document-heading').innerHTML = 'Organisation / Primary Church Supporting Documents <span class="font-normal text-slate-400">(optional)</span>';
+        const roleNotice = $('step-2-container').querySelector('.rounded-xl.border.border-indigo-200');
+        if (roleNotice) {
+            roleNotice.innerHTML = '<strong>Automatic role assignment:</strong> The account submitting this application will become the initial <strong>Organisation Owner</strong> and primary-branch <strong>Church Admin</strong> only after Super Admin approval. No role is self-selected during registration.';
+        }
+        const identityLabel = $('step-2-container').querySelector('.bm-registration-church-identity p');
+        if (identityLabel) identityLabel.textContent = 'Your primary branch public identity';
+        const documentIntro = $('supporting-document-heading')?.parentElement?.querySelector('p');
+        if (documentIntro) documentIntro.textContent = 'Attach an organisation registration certificate, authorisation letter or other evidence confirming your authority to represent the network. You can also upload requested documents later from the application status page.';
+        const termsText = $('terms-acceptance')?.parentElement?.querySelector('span');
+        if (termsText) termsText.innerHTML = 'I have authority to submit this application on behalf of the organisation and its proposed primary church branch. I have read and agree to the <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-300 underline">BelieversMeet Terms of Use</a>. Read the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-300 underline">Privacy Notice</a> to understand how applicant information is handled.';
+    }
 
     async function waitForSupabase(timeoutMs = 12000) {
         const started = Date.now();
@@ -644,6 +727,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             verificationPending: Boolean(verificationPending),
             verificationMode: verificationPending ? churchEmailOtpMode : null,
             adminEmail: ($('pastor-email').value || currentUser?.email || '').trim().toLowerCase(),
+            registrationType,
+            organizationName: $('organization-name')?.value?.trim() || '',
+            organizationType: $('organization-type')?.value || '',
+            organizationRegistrationNumber: $('organization-registration-number')?.value?.trim() || '',
+            organizationWebsite: $('organization-website')?.value?.trim() || '',
+            organizationRepresentativeTitle: $('organization-representative-title')?.value?.trim() || '',
             churchName: $('church-name').value.trim(),
             churchLocation: $('church-location').value.trim(),
             churchAddress: $('church-address').value.trim(),
@@ -673,6 +762,11 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
     function restoreDraft(draft) {
         if (!draft) return;
+        $('organization-name').value = draft.organizationName || '';
+        $('organization-type').value = draft.organizationType || '';
+        $('organization-registration-number').value = draft.organizationRegistrationNumber || '';
+        $('organization-website').value = draft.organizationWebsite || '';
+        $('organization-representative-title').value = draft.organizationRepresentativeTitle || '';
         $('church-name').value = draft.churchName || '';
         $('church-location').value = draft.churchLocation || '';
         $('church-address').value = draft.churchAddress || '';
@@ -713,8 +807,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         step1.classList.toggle('hidden', step !== 1);
         step2.classList.toggle('hidden', step !== 2);
         $('page-subtitle').textContent = step === 1
-            ? 'Step 1 of 2: Review your church information.'
-            : 'Step 2 of 2: Set up the church-owned account identity and secure login details.';
+            ? (isOrganizationRegistration
+                ? 'Step 1 of 2: Review your parent organisation and primary church branch.'
+                : 'Step 1 of 2: Review your church information.')
+            : (isOrganizationRegistration
+                ? 'Step 2 of 2: Set up the authorised organisation representative account.'
+                : 'Step 2 of 2: Set up the church-owned account identity and secure login details.');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -843,6 +941,28 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         }
     }
 
+    function validateOrganizationDetails() {
+        if (!isOrganizationRegistration) return null;
+        const name = $('organization-name').value.trim();
+        const type = $('organization-type').value.trim();
+        const registrationNumber = $('organization-registration-number').value.trim();
+        const website = $('organization-website').value.trim();
+        const representativeTitle = $('organization-representative-title').value.trim();
+        const allowedTypes = new Set(['denomination', 'church_network', 'ministry_network', 'faith_based_organization', 'other']);
+
+        if (name.length < 2 || name.length > 160) throw new Error('Enter the registered organisation name (2–160 characters).');
+        if (!allowedTypes.has(type)) throw new Error('Choose the organisation type.');
+        if (registrationNumber.length > 100) throw new Error('The organisation registration number must not exceed 100 characters.');
+        if (representativeTitle.length < 2 || representativeTitle.length > 100) throw new Error('Enter your position in the organisation (2–100 characters).');
+        if (website) {
+            let parsed;
+            try { parsed = new URL(website); } catch (_) { throw new Error('Enter a valid HTTPS organisation website URL.'); }
+            if (parsed.protocol !== 'https:' || website.length > 255) throw new Error('The organisation website must be a valid HTTPS URL no longer than 255 characters.');
+        }
+
+        return { name, type, registrationNumber, website, representativeTitle };
+    }
+
     function validateAdministrator() {
         // The registration applicant does not select a role. The database approval
         // workflow promotes this account to church_admin after Super Admin approval.
@@ -899,7 +1019,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         if (options.challengeAlreadyIssued !== true) {
             await issueChurchRegistrationOtpChallenge(client, normalizedEmail);
         }
-        const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
+        const redirectUrl = registrationVerifyRedirectUrl();
         const { error } = await client.auth.signInWithOtp({
             email: normalizedEmail,
             options: {
@@ -1133,7 +1253,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     try {
                         const client = await waitForSupabase();
                         await issueChurchRegistrationOtpChallenge(client, verifyEmail);
-                        const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
+                        const redirectUrl = registrationVerifyRedirectUrl();
                         if (churchEmailOtpMode === 'signin') {
                             const { error } = await client.auth.signInWithOtp({
                                 email: verifyEmail,
@@ -1204,7 +1324,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('resend-verification-btn')?.classList.add('hidden');
         $('resend-verification-status')?.classList.add('hidden');
         $('page-title').textContent = wasResubmission ? 'Application Resubmitted' : 'Application Submitted';
-        $('page-subtitle').textContent = 'Your church application is now in the review queue.';
+        $('page-subtitle').textContent = isOrganizationRegistration
+            ? 'Your organisation application is now in the review queue.'
+            : 'Your church application is now in the review queue.';
 
         // The $ helper is intentionally ID-only. Resolve nested success-screen
         // elements from their parent instead of passing CSS selectors to getElementById.
@@ -1212,21 +1334,25 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         if (successHeading) {
             successHeading.textContent = wasResubmission
                 ? 'Your Updated Application Is Pending Review'
-                : 'Church Registration Pending Review';
+                : (isOrganizationRegistration ? 'Organisation Registration Pending Review' : 'Church Registration Pending Review');
         }
 
         const message = successScreen.querySelector('div > p');
         if (message) {
             message.textContent = (wasResubmission
                 ? 'Your revised church application has been submitted successfully. The BelieversMeet review team will review the updated details.'
-                : 'Your church application has been successfully submitted and is awaiting Super Admin review. You will be able to access church administration after approval.')
+                : (isOrganizationRegistration
+                    ? 'Your organisation application and its first church as the primary branch have been submitted for Super Admin review. After approval, the applicant becomes the initial Organisation Owner and primary-branch Church Admin.'
+                    : 'Your church application has been successfully submitted and is awaiting Super Admin review. The applicant will receive Church Admin access after approval.'))
                 + (documentUploadWarning ? ` ${documentUploadWarning}` : ' You can also add supporting evidence later from the application status page.');
         }
 
         // Join codes are only released by the status RPC after Super Admin approval.
         $('display-join-code').textContent = 'Released after approval';
         $('member-signup-prompt').classList.add('hidden');
-        $('check-status-link').href = 'church-status.html';
+        $('check-status-link').href = isOrganizationRegistration
+            ? 'church-status.html?type=organization'
+            : 'church-status.html';
         $('check-status-link').classList.remove('hidden');
         successScreen.querySelector('.bg-amber-50')?.classList.remove('hidden');
         successScreen.querySelector('.bg-indigo-50')?.classList.remove('hidden');
@@ -1325,6 +1451,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     }
 
     async function initializeRegistration() {
+        configureRegistrationExperience();
         let clearedOrphanedSession = false;
         try {
             const client = await waitForSupabase();
@@ -1563,6 +1690,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 const client = await waitForSupabase();
                 await ensurePricingCatalogueReady(client);
                 validateChurchDetails();
+                validateOrganizationDetails();
                 saveDraft(false);
                 setStep(2);
             } catch (stepError) {
@@ -1587,6 +1715,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             const client = await waitForSupabase();
             await ensurePricingCatalogueReady(client);
             const church = validateChurchDetails();
+            const organization = validateOrganizationDetails();
             validateAdministrator();
             saveDraft(false);
 
@@ -1609,7 +1738,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 }
                 // The challenge must exist before Supabase issues its signup OTP.
                 await issueChurchRegistrationOtpChallenge(client, email);
-                const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
+                const redirectUrl = registrationVerifyRedirectUrl();
                 const { data, error } = await client.auth.signUp({
                     email,
                     password: $('pastor-password').value,
@@ -1617,7 +1746,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                         data: {
                             full_name: church.name,
                             display_name: church.name,
-                            account_identity_type: 'church'
+                            account_identity_type: isOrganizationRegistration ? 'organization' : 'church'
                         },
                         emailRedirectTo: redirectUrl
                     }
@@ -1690,6 +1819,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     throw new Error('This account is already linked to a church application. Open Church Registration Status for the next step.');
                 }
             }
+            if (isOrganizationRegistration && mode === 'resubmit') {
+                throw new Error('Organisation applications that need changes must be updated through the Super Admin review process. Please open Organisation Application Status or contact the review team.');
+            }
             if (mode === 'resubmit' && (!profile.church_id || !existingChurchId)) {
                 throw new Error('The existing church application could not be verified. Refresh the page from the application status link and try again.');
             }
@@ -1716,8 +1848,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (!logoUrl) throw new Error('The logo uploaded but its public URL could not be created. Please contact support before submitting.');
             }
 
-            const rpcName = mode === 'resubmit' ? 'resubmit_church_application' : 'submit_church_application';
-            const { data: applicationData, error: applicationError } = await client.rpc(rpcName, {
+            const rpcName = mode === 'resubmit'
+                ? 'resubmit_church_application'
+                : isOrganizationRegistration
+                    ? 'submit_organization_church_application'
+                    : 'submit_church_application';
+            const rpcArguments = {
                 p_name: church.name,
                 p_location: church.location,
                 p_address: church.address,
@@ -1726,7 +1862,18 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 p_country_code: church.countryCode,
                 p_billing_currency: church.currency,
                 p_admin_phone: $('pastor-phone').value.trim()
-            });
+            };
+            if (isOrganizationRegistration) {
+                Object.assign(rpcArguments, {
+                    p_organization_name: organization.name,
+                    p_organization_type: organization.type,
+                    p_registration_number: organization.registrationNumber || null,
+                    p_website_url: organization.website || null,
+                    p_representative_title: organization.representativeTitle,
+                    p_primary_church_name: church.name
+                });
+            }
+            const { data: applicationData, error: applicationError } = await client.rpc(rpcName, rpcArguments);
             if (applicationError) {
                 if (/fresh six-digit email verification code|verify your email address/i.test(String(applicationError.message || ''))) {
                     churchEmailOtpVerifiedAt = 0;
