@@ -1228,8 +1228,12 @@
                 </select>
             </div>
             <div>
-                <label class="bm-form-label">Date & Time</label>
-                <input type="datetime-local" id="event-date" required class="bm-form-control">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div><label for="event-date" class="bm-form-label">Event Date (EAT)</label><input type="date" id="event-date" required class="bm-form-control"></div>
+                <div><label for="event-start-time" class="bm-form-label">Start Time (EAT)</label><input type="time" id="event-start-time" required class="bm-form-control"></div>
+                <div><label for="event-end-time" class="bm-form-label">End Time (EAT)</label><input type="time" id="event-end-time" required class="bm-form-control"></div>
+                <p class="sm:col-span-3 text-xs text-slate-600">All event times use Kampala time (East Africa Time). Free coupons remain valid throughout the event date and expire at midnight after that date.</p>
+            </div>
             </div>
             <div>
                 <label class="bm-form-label">Location</label>
@@ -2081,13 +2085,89 @@
     window.addEventListener('focus', refreshVisibleEvents);
 }
 
+function getKampalaDateParts(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date).map(part => [part.type, Number(part.value)]));
+    return parts.year && parts.month && parts.day ? parts : null;
+}
+
+function getKampalaEventExpiry(value) {
+    const parts = getKampalaDateParts(value);
+    if (!parts) return null;
+    const nextDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 1));
+    const utcAnchor = Date.UTC(nextDay.getUTCFullYear(), nextDay.getUTCMonth(), nextDay.getUTCDate(), 0, 0, 0);
+    const localClock = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Kampala', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date(utcAnchor)).map(part => [part.type, Number(part.value)]));
+    return new Date(utcAnchor - ((localClock.hour * 60 + localClock.minute) * 60000));
+}
+
+function formatKampalaEventDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date to be announced';
+    return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Kampala', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+    }).format(date);
+}
+
+function formatEventClockTime(value) {
+    const match = String(value || '').match(/^(\d{2}):(\d{2})/);
+    if (!match) return '';
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) return '';
+    return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).format(new Date(Date.UTC(2000, 0, 1, hour, minute)));
+}
+
+function formatEventTimeRange(eventRecord) {
+    const start = formatEventClockTime(eventRecord?.event_start_time);
+    const end = formatEventClockTime(eventRecord?.event_end_time);
+    return start && end ? start + ' – ' + end + ' EAT' : '';
+}
+
+function formatEventDateTime(eventRecord) {
+    const date = formatKampalaEventDate(eventRecord?.event_date);
+    const time = formatEventTimeRange(eventRecord);
+    return time ? date + ' · ' + time : date;
+}
+
+function toKampalaEventDateTimestamp(value) {
+    const dateValue = String(value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return '';
+    const date = new Date(dateValue + 'T00:00:00+03:00');
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+function toKampalaDateInput(value) {
+    const parts = getKampalaDateParts(value);
+    if (!parts) return '';
+    return String(parts.year).padStart(4, '0') + '-'
+        + String(parts.month).padStart(2, '0') + '-'
+        + String(parts.day).padStart(2, '0');
+}
+
+function isValidKampalaEventSchedule(dateValue, startTime, endTime) {
+    return Boolean(
+        /^\d{4}-\d{2}-\d{2}$/.test(String(dateValue || ''))
+        && /^\d{2}:\d{2}$/.test(String(startTime || ''))
+        && /^\d{2}:\d{2}$/.test(String(endTime || ''))
+        && startTime < endTime
+        && toKampalaEventDateTimestamp(dateValue)
+    );
+}
+
 async function loadEvents() {
     const container = document.getElementById('events-container');
     const archiveContainer = document.getElementById('events-archive-container');
 
     try {
         const { data: events, error } =
-            await window.sbClient.rpc('get_visible_events');
+            await window.sbClient.rpc('get_visible_events_with_schedule');
 
         if (error) throw error;
 
@@ -2160,18 +2240,12 @@ async function loadEvents() {
         const past = [];
 
         enriched.forEach(evt => {
-            const start = new Date(evt.event_date);
-            const registrationDeadline = new Date(Date.UTC(
-                start.getUTCFullYear(),
-                start.getUTCMonth(),
-                start.getUTCDate() + 1,
-                0, 0, 0, 0
-            ));
+            const registrationDeadline = getKampalaEventExpiry(evt.event_date);
 
             const item = {
                 ...evt,
-                registration_deadline: registrationDeadline.toISOString(),
-                is_ended: now >= registrationDeadline
+                registration_deadline: registrationDeadline ? registrationDeadline.toISOString() : null,
+                is_ended: registrationDeadline ? now >= registrationDeadline : false
             };
 
             if (item.is_ended) past.push(item);
@@ -2230,7 +2304,7 @@ async function loadAdminEventsDropdown() {
         (events || []).map(evt => {
             const pricingType = evt.pricing_type || 'legacy_unpriced';
             const pricingLabel = getEventPricingLabel(evt);
-            const dateLabel = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date TBD';
+            const dateLabel = evt.event_date ? formatKampalaEventDate(evt.event_date) : 'Date TBD';
             return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
         }).join('');
 
@@ -2858,10 +2932,7 @@ async function handleAdminRegister(event) {
 
         container.innerHTML = eventsToRender.map(evt => {
             const imageUrl = getEventImageUrl(evt);
-            const eventDate = evt.event_date ? new Date(evt.event_date) : null;
-            const dateLabel = eventDate && !Number.isNaN(eventDate.getTime())
-                ? eventDate.toLocaleString()
-                : 'Date to be announced';
+            const dateLabel = evt.event_date ? formatEventDateTime(evt) : 'Date to be announced';
             const attendeeCount = Array.isArray(evt.event_registrations)
                 ? evt.event_registrations.length
                 : 0;
@@ -2944,7 +3015,7 @@ async function handleAdminRegister(event) {
 
         container.innerHTML = pastList.map(evt => {
             const imageUrl = getEventImageUrl(evt);
-            const eventDate = new Date(evt.event_date);
+            const dateLabel = evt.event_date ? formatEventDateTime(evt) : 'Date to be announced';
             const pricingLabel = getEventPricingLabel(evt);
 
             return `
@@ -2956,7 +3027,7 @@ async function handleAdminRegister(event) {
                             <span class="text-xs text-slate-400">${escapeHtml(evt.category || 'Fellowship')}</span>
                         </div>
                         <h3 class="text-lg font-bold text-white">${escapeHtml(evt.title)}</h3>
-                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${eventDate.toLocaleString()}</p>
+                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${escapeHtml(dateLabel)}</p>
                         <p class="text-sm font-semibold text-slate-200"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${evt.description ? `<p class="text-slate-300 text-xs line-clamp-2">${escapeHtml(evt.description)}</p>` : ''}
                         
@@ -3265,18 +3336,13 @@ async function handleAdminRegister(event) {
     };
 
 function readEventDraftFormPayload() {
-    const title = document.getElementById('event-title')?.value?.trim() || '';
     const eventDateInput = document.getElementById('event-date')?.value || '';
-    let eventDate = '';
-    if (eventDateInput) {
-        const parsedDate = new Date(eventDateInput);
-        eventDate = Number.isNaN(parsedDate.getTime()) ? eventDateInput : parsedDate.toISOString();
-    }
-
     return {
-        title,
+        title: document.getElementById('event-title')?.value?.trim() || '',
         category: document.getElementById('event-category')?.value || '',
-        event_date: eventDate,
+        event_date: toKampalaEventDateTimestamp(eventDateInput),
+        event_start_time: document.getElementById('event-start-time')?.value || '',
+        event_end_time: document.getElementById('event-end-time')?.value || '',
         location: document.getElementById('event-location')?.value?.trim() || '',
         description: document.getElementById('event-description')?.value?.trim() || '',
         coupon_color: document.getElementById('couponColor')?.value || '#2563eb',
@@ -3441,7 +3507,9 @@ async function editEventDraft(draftId) {
 
     document.getElementById('event-title').value = payload.title || '';
     document.getElementById('event-category').value = payload.category || 'Fellowship';
-    document.getElementById('event-date').value = toDateTimeLocalInput(payload.event_date);
+    document.getElementById('event-date').value = toKampalaDateInput(payload.event_date);
+    document.getElementById('event-start-time').value = payload.event_start_time || '';
+    document.getElementById('event-end-time').value = payload.event_end_time || '';
     document.getElementById('event-location').value = payload.location || '';
     document.getElementById('event-description').value = payload.description || '';
     document.getElementById('couponColor').value = safeCouponColor(payload.coupon_color);
@@ -3504,12 +3572,15 @@ async function saveEventDraft() {
     try {
         const payload = readEventDraftFormPayload();
         uploadedFilePath = await uploadEventDraftBanner(payload);
+        if (!isValidKampalaEventSchedule(document.getElementById('event-date')?.value, payload.event_start_time, payload.event_end_time)) {
+            throw new Error('Enter an event date and valid Kampala start/end times. The end time must be later on the same day.');
+        }
         const { data: savedDraftId, error } = eventManagementApiMode === 'legacy_primary_branch'
-            ? await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+            ? await window.sbClient.rpc('save_event_draft_with_schedule_secure', {
                 p_draft_id: currentEventDraftId,
                 p_payload: payload
             })
-            : await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
+            : await window.sbClient.rpc('save_event_draft_with_schedule_for_branch_secure', {
                 p_church_id: branchId,
                 p_draft_id: currentEventDraftId,
                 p_payload: payload
@@ -3585,26 +3656,27 @@ async function handleCreateEvent(e) {
         const ticketPrice = validateEventPricing(pricingType, payload.ticket_price, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
-        if (!title || !eventDateInput || !location || !description) {
-            throw new Error('Complete the event title, date/time, location and description before publishing.');
+        if (!title || !location || !description || !isValidKampalaEventSchedule(
+            eventDateInput, payload.event_start_time, payload.event_end_time
+        )) {
+            throw new Error('Complete the event details and enter a valid Kampala date, start time and later end time.');
         }
 
-        const eventDate = new Date(eventDateInput);
+        const eventDate = new Date(payload.event_date);
         if (Number.isNaN(eventDate.getTime())) {
-            throw new Error('Enter a valid event date and time.');
+            throw new Error('Enter a valid Kampala event date.');
         }
-        payload.event_date = eventDate.toISOString();
 
         uploadedFilePath = await uploadEventDraftBanner(payload);
 
         let publishedEventId = null;
         if (currentEventDraftId) {
             const saveResult = eventManagementApiMode === 'legacy_primary_branch'
-                ? await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+                ? await window.sbClient.rpc('save_event_draft_with_schedule_secure', {
                     p_draft_id: currentEventDraftId,
                     p_payload: payload
                 })
-                : await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
+                : await window.sbClient.rpc('save_event_draft_with_schedule_for_branch_secure', {
                     p_church_id: branchId,
                     p_draft_id: currentEventDraftId,
                     p_payload: payload
@@ -3621,10 +3693,10 @@ async function handleCreateEvent(e) {
             }
 
             const { data, error } = eventManagementApiMode === 'legacy_primary_branch'
-                ? await window.sbClient.rpc('publish_event_draft_with_capacity_secure', {
+                ? await window.sbClient.rpc('publish_event_draft_with_schedule_secure', {
                     p_draft_id: currentEventDraftId
                 })
-                : await window.sbClient.rpc('publish_event_draft_with_capacity_for_branch_secure', {
+                : await window.sbClient.rpc('publish_event_draft_with_schedule_for_branch_secure', {
                     p_church_id: branchId,
                     p_draft_id: currentEventDraftId
                 });
@@ -3639,7 +3711,7 @@ async function handleCreateEvent(e) {
             const createEventArgs = {
                 p_title: title,
                 p_category: category,
-                p_event_date: eventDate.toISOString(),
+                p_event_date: payload.event_date,
                 p_location: location,
                 p_description: description,
                 p_coupon_color: payload.coupon_color,
@@ -3647,11 +3719,13 @@ async function handleCreateEvent(e) {
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode,
-                p_capacity: capacity
+                p_capacity: capacity,
+                p_event_start_time: payload.event_start_time,
+                p_event_end_time: payload.event_end_time
             };
             const { data, error } = eventManagementApiMode === 'legacy_primary_branch'
-                ? await window.sbClient.rpc('create_event_with_capacity_secure', createEventArgs)
-                : await window.sbClient.rpc('create_event_with_capacity_for_branch_secure', {
+                ? await window.sbClient.rpc('create_event_with_schedule_secure', createEventArgs)
+                : await window.sbClient.rpc('create_event_with_schedule_for_branch_secure', {
                     p_church_id: branchId,
                     ...createEventArgs
                 });
@@ -4183,7 +4257,7 @@ async function handleCreateEvent(e) {
             const registration = registrationsByOrder.get(order.id) || null;
             const trackingId = trackingIdByOrder.get(order.id) || '';
             const eventTitle = event.title || 'Church event';
-            const eventDate = event.event_date ? new Date(event.event_date).toLocaleString() : 'Date to be announced';
+            const eventDate = event.event_date ? formatEventDateTime(event) : 'Date to be announced';
             const venue = event.location || 'Venue to be confirmed';
             const amount = formatEventCurrency(Number(order.amount), order.currency_code || 'UGX');
             const paymentReference = String(order.merchant_reference || '').trim();
@@ -4401,7 +4475,7 @@ function buildVerifiedAdmissionPassMarkup(options = {}) {
     }
     const evt = event || {};
     const eventTitle = evt.title || 'Church Event';
-    const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+    const eventDate = evt.event_date ? formatEventDateTime(evt) : 'Date to be announced';
     const venue = evt.location || 'Venue to be confirmed';
     const churchName = String(evt.church_name || evt.churches?.name || 'Church organiser').trim();
     const churchLogoUrl = safeCouponLogoUrl(evt.church_logo_url || evt.churches?.logo_url);
@@ -4575,7 +4649,7 @@ async function renderCouponCards(regList) {
         }
 
         const eventTitle = evt.title || 'Church Event';
-        const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+        const eventDate = evt.event_date ? formatEventDateTime(evt) : 'Date to be announced';
         const venue = evt.location || 'Venue to be confirmed';
         return '<article id="couponCard-' + index + '" class="bm-ticket-coupon is-registration-confirmation">' +
             '<header class="bm-ticket-header"><div class="bm-ticket-brand-copy"><strong>' +
@@ -4811,7 +4885,7 @@ async function renderCouponCards(regList) {
         if (!window.sbClient || !viewOption || !section || !select) return;
 
         try {
-            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events');
+            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events_with_schedule');
             if (error) throw error;
             eventPaymentWorkspaceEvents = Array.isArray(data) ? data : [];
             window.eventPaymentWorkspaceEvents = eventPaymentWorkspaceEvents;
@@ -4824,7 +4898,7 @@ async function renderCouponCards(regList) {
 
             viewOption.classList.remove('hidden');
             select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
-                const date = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date not set';
+                const date = evt.event_date ? formatEventDateTime(evt) : 'Date not set';
                 return '<option value="' + escapeHtml(evt.event_id) + '">' +
                     escapeHtml(evt.event_title) + ' (' + escapeHtml(date) + ')</option>';
             }).join('');
