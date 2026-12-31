@@ -69,6 +69,24 @@
                     </div>
                 </div>
 
+                <section id="organization-application-panel" class="hidden rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3">
+                    <div>
+                        <p class="text-xs font-extrabold uppercase tracking-wide text-blue-800">Parent organisation application</p>
+                        <h3 id="organization-application-name" class="mt-1 text-lg font-bold text-blue-950">--</h3>
+                        <p id="organization-application-type" class="mt-1 text-xs text-blue-800">--</p>
+                    </div>
+                    <div class="grid gap-2 text-xs text-blue-950 sm:grid-cols-2">
+                        <p><strong>Registration reference:</strong> <span id="organization-application-number">Not provided</span></p>
+                        <p><strong>Representative position:</strong> <span id="organization-application-representative">--</span></p>
+                        <p class="sm:col-span-2"><strong>Official website:</strong> <span id="organization-application-website">Not provided</span></p>
+                    </div>
+                    <div class="border-t border-blue-200 pt-3">
+                        <p class="text-xs font-semibold text-blue-900">Organisation review status</p>
+                        <p id="organization-application-status" class="mt-1 text-sm font-bold text-blue-950">Pending review</p>
+                        <p id="organization-application-feedback" class="mt-1 text-xs leading-5 text-blue-800"></p>
+                    </div>
+                </section>
+
                 <div class="space-y-3 bg-white p-4 rounded-xl border border-slate-200 text-sm">
                     <div class="flex justify-between items-center pb-2 border-b border-slate-200">
                         <span class="text-gray-500 font-medium">Application Status:</span>
@@ -225,6 +243,54 @@
                 `w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold flex-shrink-0 ${style.icon}`;
 
             icon.textContent = style.symbol;
+        }
+
+        function displayOrganizationRegistrationStatus(application) {
+            const panel = document.getElementById('organization-application-panel');
+            if (!application) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            const typeLabels = {
+                denomination: 'Denomination',
+                church_network: 'Church network',
+                ministry_network: 'Ministry network',
+                faith_based_organization: 'Faith-based organisation',
+                other: 'Other organisation'
+            };
+            const statusLabels = {
+                pending: 'Pending Super Admin review',
+                changes_requested: 'Changes requested by the review team',
+                approved: 'Approved — organisation and primary branch active',
+                rejected: 'Not approved'
+            };
+            const status = String(application.application_status || 'pending').toLowerCase().replace(/ /g, '_');
+            document.getElementById('organization-application-name').textContent = application.organization_name || 'Organisation application';
+            document.getElementById('organization-application-type').textContent = typeLabels[application.organization_type] || 'Organisation';
+            document.getElementById('organization-application-number').textContent = application.registration_number || 'Not provided';
+            document.getElementById('organization-application-representative').textContent = application.representative_title || 'Not provided';
+            const website = document.getElementById('organization-application-website');
+            website.textContent = application.website_url || 'Not provided';
+            if (application.website_url) {
+                const safeUrl = String(application.website_url);
+                if (safeUrl.startsWith('https://')) {
+                    website.innerHTML = '<a class="underline font-semibold" target="_blank" rel="noopener noreferrer" href="' +
+                        safeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' +
+                        safeUrl.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</a>';
+                }
+            }
+            document.getElementById('organization-application-status').textContent = statusLabels[status] || 'Under review';
+            document.getElementById('organization-application-feedback').textContent = application.review_feedback || '';
+            panel.classList.remove('hidden');
+
+            if (status === 'rejected' || status === 'changes_requested') {
+                const actionContainer = document.getElementById('status-action-container');
+                const note = document.createElement('p');
+                note.className = 'rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900';
+                note.textContent = 'This is a parent-organisation application. Do not submit another church registration to replace it. Contact the BelieversMeet review team to update the existing organisation application.';
+                actionContainer.replaceChildren(note);
+            }
         }
 
         function displayApplicationStatus(application) {
@@ -542,6 +608,17 @@
                 activeChurchApplication = application;
                 activeChurchApplicantId = userData.user.id;
                 displayApplicationStatus(application);
+                try {
+                    const { data: organizationData, error: organizationError } = await client.rpc(
+                        'get_my_organization_registration_application'
+                    );
+                    if (organizationError) throw organizationError;
+                    const organizationApplication = Array.isArray(organizationData) ? organizationData[0] : organizationData;
+                    displayOrganizationRegistrationStatus(organizationApplication || null);
+                } catch (organizationStatusError) {
+                    console.warn('Organisation application details are not available in this environment:', organizationStatusError);
+                    displayOrganizationRegistrationStatus(null);
+                }
                 await loadApplicationDocuments(
                     client,
                     application.church_id,
