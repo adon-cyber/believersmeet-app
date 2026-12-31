@@ -86,7 +86,7 @@ SELECT pg_temp.assert_true(
 );
 
 CREATE TEMP TABLE m2_affiliation_org_snapshot AS
-SELECT id, primary_church_id, billing_currency, status
+SELECT *
   FROM public.church_organizations
  WHERE id IN (
        :'affiliation_source_id'::uuid,
@@ -94,7 +94,7 @@ SELECT id, primary_church_id, billing_currency, status
  );
 
 CREATE TEMP TABLE m2_affiliation_billing_snapshot AS
-SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_currency
+SELECT *
   FROM public.organization_billing_accounts
  WHERE organization_id IN (
        :'affiliation_source_id'::uuid,
@@ -102,7 +102,7 @@ SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_curr
  );
 
 CREATE TEMP TABLE m2_affiliation_branch_snapshot AS
-SELECT organization_id, church_id, branch_code, branch_status
+SELECT *
   FROM public.church_organization_branches
  WHERE organization_id IN (
        :'affiliation_source_id'::uuid,
@@ -110,7 +110,7 @@ SELECT organization_id, church_id, branch_code, branch_status
  );
 
 CREATE TEMP TABLE m2_affiliation_org_member_snapshot AS
-SELECT organization_id, user_id, membership_status, membership_source, joined_at
+SELECT *
   FROM public.organization_memberships
  WHERE organization_id IN (
        :'affiliation_source_id'::uuid,
@@ -118,8 +118,7 @@ SELECT organization_id, user_id, membership_status, membership_source, joined_at
  );
 
 CREATE TEMP TABLE m2_affiliation_branch_member_snapshot AS
-SELECT organization_id, church_id, user_id, membership_status, membership_source,
-       is_approved, is_billable_member, joined_at
+SELECT *
   FROM public.branch_memberships
  WHERE organization_id IN (
        :'affiliation_source_id'::uuid,
@@ -127,7 +126,7 @@ SELECT organization_id, church_id, user_id, membership_status, membership_source
  );
 
 CREATE TEMP TABLE m2_affiliation_subscription_snapshot AS
-SELECT id, organization_id, church_id, currency, status
+SELECT *
   FROM public.church_subscriptions
  WHERE organization_id IN (
        :'affiliation_source_id'::uuid,
@@ -384,29 +383,25 @@ SELECT pg_temp.assert_true(
           WHERE organization_id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
     )
     AND NOT EXISTS (
-        (SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_currency
-           FROM public.organization_billing_accounts
+        (SELECT * FROM public.organization_billing_accounts
           WHERE organization_id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid)
          EXCEPT
          SELECT * FROM m2_affiliation_billing_snapshot)
         UNION ALL
         (SELECT * FROM m2_affiliation_billing_snapshot
          EXCEPT
-         SELECT organization_id, bill_to_church_id, billing_contact_user_id, billing_currency
-           FROM public.organization_billing_accounts
+         SELECT * FROM public.organization_billing_accounts
           WHERE organization_id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
     )
     AND NOT EXISTS (
-        (SELECT id, primary_church_id, billing_currency, status
-           FROM public.church_organizations
+        (SELECT * FROM public.church_organizations
           WHERE id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid)
          EXCEPT
          SELECT * FROM m2_affiliation_org_snapshot)
         UNION ALL
         (SELECT * FROM m2_affiliation_org_snapshot
          EXCEPT
-         SELECT id, primary_church_id, billing_currency, status
-           FROM public.church_organizations
+         SELECT * FROM public.church_organizations
           WHERE id IN (:'affiliation_source_id'::uuid, :'registered_organization_id'::uuid))
     )
     AND NOT EXISTS (
