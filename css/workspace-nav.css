@@ -358,3 +358,30 @@ body.bm-workspace-shell #bm-chat-main #left-sidebar { width: 34%; max-width: 360
     body.bm-workspace-shell *::before,
     body.bm-workspace-shell *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+
+/* Platform-wide Community Standards notice */
+.bm-community-standards-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 10px clamp(16px, 2vw, 30px);
+    color: #1e3a8a;
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+    font-size: .78rem;
+    line-height: 1.5;
+}
+.bm-community-standards-banner strong { font-weight: 800; }
+.bm-community-standards-banner a {
+    flex: 0 0 auto;
+    color: #1d4ed8;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.bm-community-standards-banner a:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 3px; }
+@media (max-width: 767px) {
+    .bm-community-standards-banner { align-items: flex-start; flex-direction: column; gap: 5px; }
+}
