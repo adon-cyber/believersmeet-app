@@ -375,6 +375,44 @@ BEGIN
         NULL;
     END;
 
+    -- A second authorised administrator on the same branch can edit and
+    -- publish a shared branch draft created by the first administrator.
+    v_draft_id := public.save_event_draft_with_schedule_for_branch_secure(
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid,NULL,
+        pg_catalog.jsonb_build_object(
+            'title','Shared branch draft','category','Fellowship',
+            'event_date','2027-01-03T21:00:00.000Z',
+            'location','Main Hall','description','Shared branch draft contract',
+            'coupon_color','#2563eb','pricing_type','free','ticket_price','0',
+            'currency_code','UGX','capacity','100',
+            'event_start_time','09:00','event_end_time','10:00'
+        )
+    );
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','cccccccc-cccc-cccc-cccc-cccccccccccc',false);
+
+    v_draft_id := public.save_event_draft_with_schedule_for_branch_secure(
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid,v_draft_id,
+        pg_catalog.jsonb_build_object(
+            'title','Shared branch draft updated','category','Fellowship',
+            'event_date','2027-01-03T21:00:00.000Z',
+            'location','Main Hall','description','Updated by another branch administrator',
+            'coupon_color','#2563eb','pricing_type','free','ticket_price','0',
+            'currency_code','UGX','capacity','125',
+            'event_start_time','13:00','event_end_time','14:45'
+        )
+    );
+    v_published_id := public.publish_event_draft_with_schedule_for_branch_secure(
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid,v_draft_id
+    );
+    SELECT event_start_time,event_end_time,capacity
+      INTO v_start,v_end,v_count
+      FROM public.events WHERE id=v_published_id;
+    IF v_start <> time '13:00' OR v_end <> time '14:45' OR v_count <> 125 THEN
+        RAISE EXCEPTION 'Another authorised branch administrator could not update and publish a shared branch draft.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',false);
+
     -- Registration closes at the EAT next-midnight boundary for free entries.
     INSERT INTO public.events(
         id,title,category,event_date,location,description,pricing_type,ticket_price,currency_code,church_id
