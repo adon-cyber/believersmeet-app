@@ -32,3 +32,14 @@ entrypoint = "./functions/church-registration-otp-challenge/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/church-visitor-intake/index.ts"
+
+# Authentication email: password recovery verification code.
+[auth.email.template.recovery]
+subject = "Your BelieversMeet password reset code"
+content_path = "./supabase/templates/recovery.html"
+
+# Security notification after a successful password change.
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your BelieversMeet password was changed"
+content_path = "./supabase/templates/password_changed_notification.html"
