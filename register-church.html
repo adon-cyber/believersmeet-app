@@ -309,6 +309,10 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                                     <input id="organization-website" type="url" maxlength="255" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="https://example.org">
                                 </div>
                                 <div>
+                                    <label for="organization-representative-name" class="mb-1 block text-xs font-semibold text-slate-200">Authorised Representative Full Name</label>
+                                    <input id="organization-representative-name" type="text" maxlength="150" autocomplete="name" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="Full legal name">
+                                </div>
+                                <div>
                                     <label for="organization-representative-title" class="mb-1 block text-xs font-semibold text-slate-200">Your Position in the Organisation</label>
                                     <input id="organization-representative-title" type="text" maxlength="100" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm text-white placeholder-slate-400" placeholder="e.g. General Secretary">
                                 </div>
@@ -621,6 +625,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('organization-registration-fields').classList.remove('hidden');
         $('organization-name').required = true;
         $('organization-type').required = true;
+        $('organization-representative-name').required = true;
         $('organization-representative-title').required = true;
         $('church-name-label').textContent = 'Primary Church / Branch Name';
         $('church-name').placeholder = 'e.g. Grace Fellowship Main Church';
@@ -732,6 +737,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             organizationType: $('organization-type')?.value || '',
             organizationRegistrationNumber: $('organization-registration-number')?.value?.trim() || '',
             organizationWebsite: $('organization-website')?.value?.trim() || '',
+            organizationRepresentativeName: $('organization-representative-name')?.value?.trim() || '',
             organizationRepresentativeTitle: $('organization-representative-title')?.value?.trim() || '',
             churchName: $('church-name').value.trim(),
             churchLocation: $('church-location').value.trim(),
@@ -766,6 +772,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('organization-type').value = draft.organizationType || '';
         $('organization-registration-number').value = draft.organizationRegistrationNumber || '';
         $('organization-website').value = draft.organizationWebsite || '';
+        $('organization-representative-name').value = draft.organizationRepresentativeName || '';
         $('organization-representative-title').value = draft.organizationRepresentativeTitle || '';
         $('church-name').value = draft.churchName || '';
         $('church-location').value = draft.churchLocation || '';
@@ -947,12 +954,14 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         const type = $('organization-type').value.trim();
         const registrationNumber = $('organization-registration-number').value.trim();
         const website = $('organization-website').value.trim();
+        const representativeName = $('organization-representative-name').value.trim();
         const representativeTitle = $('organization-representative-title').value.trim();
         const allowedTypes = new Set(['denomination', 'church_network', 'ministry_network', 'faith_based_organization', 'other']);
 
         if (name.length < 2 || name.length > 160) throw new Error('Enter the registered organisation name (2–160 characters).');
         if (!allowedTypes.has(type)) throw new Error('Choose the organisation type.');
         if (registrationNumber.length > 100) throw new Error('The organisation registration number must not exceed 100 characters.');
+        if (representativeName.length < 2 || representativeName.length > 150) throw new Error('Enter the authorised representative full name (2–150 characters).');
         if (representativeTitle.length < 2 || representativeTitle.length > 100) throw new Error('Enter your position in the organisation (2–100 characters).');
         if (website) {
             let parsed;
@@ -960,7 +969,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             if (parsed.protocol !== 'https:' || website.length > 255) throw new Error('The organisation website must be a valid HTTPS URL no longer than 255 characters.');
         }
 
-        return { name, type, registrationNumber, website, representativeTitle };
+        return { name, type, registrationNumber, website, representativeName, representativeTitle };
     }
 
     function validateAdministrator() {
@@ -1864,6 +1873,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     p_registration_number: organization.registrationNumber || null,
                     p_website_url: organization.website || null,
                     p_representative_title: organization.representativeTitle,
+                    p_representative_full_name: organization.representativeName,
                     p_primary_church_name: church.name,
                     p_location: church.location,
                     p_address: church.address,
