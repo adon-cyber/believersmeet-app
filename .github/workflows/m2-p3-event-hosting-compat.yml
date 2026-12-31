@@ -1,0 +1,32 @@
+name: M2 P3 Event Hosting Compatibility
+
+on:
+  push:
+    branches:
+      - work/m2-p3-event-hosting-compat-20270101
+  pull_request:
+    branches:
+      - work/m2-p3-password-recovery-otp-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  event-hosting-compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate legacy hosting fallback and Events regressions
+        run: >
+          node --test
+          tests/events-legacy-primary-branch-compat.static.test.cjs
+          tests/event-capacity-v1.static.test.cjs
+          tests/event-drafts.static.test.cjs
+          tests/event-ticket-checkin.static.test.cjs
+          tests/events-my-tickets.static.test.cjs
+          tests/event-ticket-reference-search.static.test.cjs
