@@ -103,7 +103,7 @@ test('verified pass includes actual event, attendee, venue, date, church brandin
     'churchName',
     'churchLogoUrl',
     'UNIQUE ADMISSION REFERENCE',
-    'data-event-ticket-barcode',
+    'data-event-ticket-qr',
     'verified !== true'
   ]) {
     assert.ok(builder.includes(field), 'pass builder should use ' + field);
