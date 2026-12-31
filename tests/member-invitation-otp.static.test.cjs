@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const joinPage = read('join-church.html');
 const signupEdge = read('supabase/functions/member-signup/index.ts');
-const invitationMigration = read('supabase/migrations/20261230130000_p31_organization_member_invitations.sql');
+const invitationMigration = read('supabase/migrations/20261230190000_p31_organization_member_invitations.sql');
 const successPage = read('member-invitation-accepted.html');
 const governancePage = read('organization-governance.html');
 
