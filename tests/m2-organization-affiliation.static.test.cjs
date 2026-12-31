@@ -100,7 +100,7 @@ test('PostgreSQL 17 fixture exercises two independent Owners, renewed consent, f
   assert.match(runtime, /St Mark Independent Church/);
   assert.match(runtime, /pending_target_consent/);
   assert.match(runtime, /pending_platform_review/);
-  assert.match(runtime, /changes_requested/);
+  assert.match(migration, /changes_requested/);
   assert.match(runtime, /resubmit_my_organization_affiliation_application/);
   assert.match(runtime, /super_admin_review_organization_affiliation_application/);
   assert.match(runtime, /directory_only/);
