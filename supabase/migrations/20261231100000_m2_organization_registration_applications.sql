@@ -47,6 +47,8 @@ CREATE TABLE private.organization_registration_applications (
         CHECK (pg_catalog.char_length(pg_catalog.btrim(registered_name)) BETWEEN 2 AND 160),
     registration_number text,
     website_url text,
+    representative_full_name text NOT NULL
+        CHECK (pg_catalog.char_length(pg_catalog.btrim(representative_full_name)) BETWEEN 2 AND 150),
     representative_title text NOT NULL
         CHECK (pg_catalog.char_length(pg_catalog.btrim(representative_title)) BETWEEN 2 AND 100),
     application_status text NOT NULL DEFAULT 'pending'
@@ -79,6 +81,7 @@ CREATE OR REPLACE FUNCTION public.submit_organization_church_application(
     p_registration_number text,
     p_website_url text,
     p_representative_title text,
+    p_representative_full_name text,
     p_primary_church_name text,
     p_location text,
     p_address text,
@@ -105,6 +108,7 @@ DECLARE
     v_registration_number text := NULLIF(pg_catalog.btrim(COALESCE(p_registration_number, '')), '');
     v_website_url text := NULLIF(pg_catalog.btrim(COALESCE(p_website_url, '')), '');
     v_representative_title text := NULLIF(pg_catalog.btrim(COALESCE(p_representative_title, '')), '');
+    v_representative_full_name text := NULLIF(pg_catalog.btrim(COALESCE(p_representative_full_name, '')), '');
     v_church_id uuid;
     v_join_code text;
     v_organization_id uuid;
@@ -137,6 +141,12 @@ BEGIN
     IF v_website_url IS NOT NULL
        AND (pg_catalog.char_length(v_website_url) > 255 OR v_website_url !~* '^https://') THEN
         RAISE EXCEPTION 'The organisation website must be a valid HTTPS URL no longer than 255 characters.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF v_representative_full_name IS NULL
+       OR pg_catalog.char_length(v_representative_full_name) > 150 THEN
+        RAISE EXCEPTION 'Enter the authorised representative full name (2 to 150 characters).'
             USING ERRCODE = '22023';
     END IF;
 
@@ -199,6 +209,7 @@ BEGIN
         registered_name,
         registration_number,
         website_url,
+        representative_full_name,
         representative_title
     )
     VALUES (
@@ -209,6 +220,7 @@ BEGIN
         v_organization_name,
         v_registration_number,
         v_website_url,
+        v_representative_full_name,
         v_representative_title
     )
     RETURNING id INTO v_application_id;
@@ -268,6 +280,7 @@ RETURNS TABLE (
     organization_type text,
     registration_number text,
     website_url text,
+    representative_full_name text,
     representative_title text,
     application_status text,
     review_feedback text,
@@ -292,6 +305,7 @@ BEGIN
            application.organization_type,
            application.registration_number,
            application.website_url,
+           application.representative_full_name,
            application.representative_title,
            application.application_status,
            application.review_feedback,
@@ -313,6 +327,7 @@ RETURNS TABLE (
     organization_type text,
     registration_number text,
     website_url text,
+    representative_full_name text,
     representative_title text,
     application_status text,
     submitted_at timestamptz,
@@ -336,6 +351,7 @@ BEGIN
            application.organization_type,
            application.registration_number,
            application.website_url,
+           application.representative_full_name,
            application.representative_title,
            application.application_status,
            application.submitted_at,
@@ -348,22 +364,22 @@ END;
 $function$;
 
 ALTER FUNCTION private.sync_organization_registration_application_status() OWNER TO postgres;
-ALTER FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text) OWNER TO postgres;
+ALTER FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text,text) OWNER TO postgres;
 ALTER FUNCTION public.get_my_organization_registration_application() OWNER TO postgres;
 ALTER FUNCTION public.super_admin_list_organization_registration_applications() OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION private.sync_organization_registration_application_status() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_organization_registration_application() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.super_admin_list_organization_registration_applications() FROM PUBLIC, anon, authenticated, service_role;
 
-GRANT EXECUTE ON FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_registration_application() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.super_admin_list_organization_registration_applications() TO authenticated;
 
 COMMENT ON TABLE private.organization_registration_applications IS
     'Private parent-organisation applications. The first submitted church is the organisation primary branch and is reviewed through the existing Super Admin church approval process.';
-COMMENT ON FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text) IS
+COMMENT ON FUNCTION public.submit_organization_church_application(text,text,text,text,text,text,text,text,text,text,text,text,text,text) IS
     'OTP-protected organisation registration wrapper: submits the primary church through the existing secure church application RPC, then records the parent organisation details atomically.';
 COMMENT ON FUNCTION public.super_admin_list_organization_registration_applications() IS
     'Super Admin-only organisation application details for the existing church application review queue.';
