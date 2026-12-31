@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - work/p3-release-validation-20261230
-  push:
-    branches:
-      - work/m2-organization-registration-20261231
 
 permissions:
   contents: read
