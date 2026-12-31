@@ -3773,6 +3773,11 @@ async function handleCreateEvent(e) {
             throw new Error('Enter a valid Kampala event date.');
         }
 
+        await window.BMCommunityModeration.review('event', {
+            title,
+            description
+        });
+
         uploadedFilePath = await uploadEventDraftBanner(payload);
 
         let publishedEventId = null;
