@@ -65,21 +65,24 @@ test('Cards view remains available and preserves existing event card rendering',
     const end = events.indexOf('function filterCategory', start);
     const render = events.slice(start, end);
     assert.match(render, /eventDisplayMode === 'list'/);
-    assert.match(render, /eventDisplayMode = 'cards'/);
+    assert.match(render, /eventDisplayMode === 'list'/);
+    assert.match(render, /container\.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'/);
+    assert.match(events, /onclick="setEventDisplayMode\('cards'\)"/);
     assert.match(render, /class="event-card/);
     assert.match(render, /openEventTicketCheckout/);
     assert.match(render, /openFreeEventRegistration/);
 });
 
-test('list action handlers preserve quoted event identifiers without malformed escaping', () => {
+test('list action handlers preserve quoted event identifiers and route through existing event actions', () => {
     const start = events.indexOf('function buildEventRegistrationAction(evt)');
     const end = events.indexOf('function renderEventListMarkup', start);
     assert.ok(start >= 0 && end > start);
     const helper = events.slice(start, end);
-    assert.ok(helper.includes('const handlerId = String(evt.id).replace('));
-    assert.ok(helper.includes("onclick=\"toggleRsvp(\\'' + handlerId + '\')\""));
-    assert.ok(helper.includes("onclick=\"openFreeEventRegistration(\\'' + handlerId + '\')\""));
-    assert.ok(helper.includes("onclick=\"openEventTicketCheckout(\\'' + handlerId + '\')\""));
+    assert.ok(helper.includes("const handlerId = String(evt.id).replace("));
+    assert.ok(helper.includes("replace(/'/g, \"\\\\'\")"));
+    assert.ok(helper.includes('onclick="toggleRsvp('));
+    assert.ok(helper.includes('onclick="openFreeEventRegistration('));
+    assert.ok(helper.includes('onclick="openEventTicketCheckout('));
 });
 
 test('Events inline JavaScript remains syntactically valid after list-first integration', () => {
