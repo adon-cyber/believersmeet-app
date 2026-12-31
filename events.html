@@ -2939,18 +2939,18 @@ async function handleAdminRegister(event) {
         const safeId = String(evt.id).replace(/[^a-zA-Z0-9_-]/g, '');
         const handlerId = String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         if (registered && pricingType === 'free') {
-            return '<button id="rsvp-btn-' + safeId + '" type="button" onclick="toggleRsvp(\\'' + handlerId + '\\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">Opt Out</button>';
+            return '<button id="rsvp-btn-' + safeId + '" type="button" onclick="toggleRsvp(\'' + handlerId + '\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">Opt Out</button>';
         }
         if (registered) {
             return '<span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800 border border-emerald-200">Registration recorded</span>';
         }
         if (evt.is_capacity_full) return '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">Sold Out</button>';
         if (pricingType === 'free') {
-            return '<button id="rsvp-btn-' + safeId + '" type="button" onclick="openFreeEventRegistration(\\'' + handlerId + '\\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-700 text-white">Register</button>';
+            return '<button id="rsvp-btn-' + safeId + '" type="button" onclick="openFreeEventRegistration(\'' + handlerId + '\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-700 text-white">Register</button>';
         }
         if (pricingType === 'paid') {
             return EVENT_TICKET_CHECKOUT_UI_ENABLED
-                ? '<button type="button" onclick="openEventTicketCheckout(\\'' + handlerId + '\\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-700 text-white">Buy Ticket</button>'
+                ? '<button type="button" onclick="openEventTicketCheckout(\'' + handlerId + '\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-700 text-white">Buy Ticket</button>'
                 : '<button type="button" disabled title="Paid-ticket checkout is not enabled yet." class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout not enabled</button>';
         }
         return '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
@@ -3017,11 +3017,14 @@ async function handleAdminRegister(event) {
         });
 
         if (eventsToRender.length === 0) {
-            const message = currentCategory === 'All'
-                ? 'No upcoming events at the moment.'
-                : `No upcoming ${escapeHtml(currentCategory)} events at the moment.`;
+            const message = searchValue
+                ? 'No upcoming events match your search and filters.'
+                : currentCategory === 'All'
+                    ? 'No upcoming events at the moment.'
+                    : `No upcoming ${escapeHtml(currentCategory)} events at the moment.`;
+            container.className = 'space-y-3';
             container.innerHTML = `
-                <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center">
+                <div class="bg-white p-8 rounded-xl border border-gray-200 text-center">
                     <p class="text-gray-500">${message}</p>
                 </div>`;
             return;
