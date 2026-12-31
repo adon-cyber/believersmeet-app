@@ -633,6 +633,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('next-to-step-2').textContent = 'Next: Organisation Representative Account →';
         $('submit-btn').textContent = 'Submit Organisation Application';
         $('supporting-document-heading').innerHTML = 'Organisation / Primary Church Supporting Documents <span class="font-normal text-slate-400">(optional)</span>';
+        const registrationCertificateOption = $('church-application-document-type')?.querySelector('option[value="registration_certificate"]');
+        if (registrationCertificateOption) registrationCertificateOption.textContent = 'Organisation registration certificate';
         const roleNotice = $('step-2-container').querySelector('.rounded-xl.border.border-indigo-200');
         if (roleNotice) {
             roleNotice.innerHTML = '<strong>Automatic role assignment:</strong> The account submitting this application will become the initial <strong>Organisation Owner</strong> and primary-branch <strong>Church Admin</strong> only after Super Admin approval. No role is self-selected during registration.';
