@@ -15,6 +15,9 @@ test('affiliation is a separate organisation relationship and does not rewrite b
   assert.match(migration, /CREATE TABLE public\.organization_affiliations/);
   assert.match(migration, /affiliate_organization_id uuid NOT NULL UNIQUE/);
   assert.match(migration, /CREATE TABLE private\.organization_affiliation_applications/);
+  assert.match(migration, /FOREIGN KEY \(affiliate_organization_id, affiliate_church_id\)/);
+  assert.match(migration, /organization_affiliations_source_branch_fkey/);
+  assert.match(migration, /organization_affiliation_applications_source_branch_fkey/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /REVOKE ALL ON TABLE public\.organization_affiliations/);
   assert.match(migration, /REVOKE ALL ON TABLE private\.organization_affiliation_applications/);
