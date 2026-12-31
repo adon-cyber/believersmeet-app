@@ -214,4 +214,57 @@ SELECT pg_temp.assert_true(
     'existing Super Admin church review decisions synchronize to the parent organisation application'
 );
 
+-- The existing Super Admin approval RPC promotes its verified primary
+-- applicant to Church Admin before setting the church status to approved.
+UPDATE public.profiles
+   SET role = 'church_admin',
+       is_approved = true
+ WHERE id = '20000000-0000-4000-8000-000000000099';
+
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000001',
+    false
+);
+
+UPDATE public.churches
+   SET status = 'approved',
+       admin_feedback = NULL
+ WHERE id = :'registered_church_id'::uuid;
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM private.organization_registration_applications AS application
+      WHERE application.id = :'registered_organization_application_id'::uuid
+        AND application.application_status = 'approved'
+        AND application.reviewed_at IS NOT NULL
+        AND application.reviewed_by = '20000000-0000-4000-8000-000000000001'::uuid),
+    'Super Admin primary-church approval transitions the parent organisation application to approved'
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.organization_role_assignments AS assignment
+      WHERE assignment.organization_id = :'registered_organization_id'::uuid
+        AND assignment.user_id = '20000000-0000-4000-8000-000000000099'::uuid
+        AND assignment.role_code = 'owner'
+        AND assignment.assignment_status = 'active'
+        AND assignment.revoked_at IS NULL),
+    'approval of the primary church creates exactly one active Organisation Owner'
+);
+
+SELECT pg_catalog.set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-4000-8000-000000000099',
+    false
+);
+
+SELECT pg_temp.assert_true(
+    (SELECT count(*) = 1
+       FROM public.get_my_organization_registration_application()
+      WHERE application_status = 'approved'
+        AND organization_name = 'Grace Fellowship Network'),
+    'the applicant status page reflects the final organisation approval'
+);
+
 SELECT 'M2 parent organisation registration PostgreSQL 17 acceptance passed.' AS result;
