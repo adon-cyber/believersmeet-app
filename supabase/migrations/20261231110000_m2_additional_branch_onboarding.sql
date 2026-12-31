@@ -978,6 +978,7 @@ BEGIN
     );
 
     INSERT INTO public.churches (
+        id,
         name,
         location,
         address,
@@ -991,6 +992,7 @@ BEGIN
         billing_currency
     )
     VALUES (
+        pg_catalog.gen_random_uuid(),
         v_branch_name,
         v_location,
         v_address,
