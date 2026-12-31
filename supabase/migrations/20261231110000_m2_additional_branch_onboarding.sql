@@ -484,6 +484,7 @@ RETURNS TABLE (
     address text,
     country_code text,
     billing_currency text,
+    logo_url text,
     application_status text,
     branch_church_id uuid,
     join_code text,
@@ -533,6 +534,7 @@ BEGIN
            application.address,
            application.country_code,
            application.billing_currency,
+           application.logo_url,
            application.application_status,
            application.branch_church_id,
            CASE
