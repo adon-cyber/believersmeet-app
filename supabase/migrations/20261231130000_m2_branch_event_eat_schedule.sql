@@ -178,8 +178,7 @@ BEGIN
            ),
            updated_at = pg_catalog.clock_timestamp()
      WHERE draft.id = v_draft_id
-       AND draft.church_id IS NOT DISTINCT FROM p_church_id
-       AND draft.created_by = auth.uid();
+       AND draft.church_id IS NOT DISTINCT FROM p_church_id;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'The event draft could not be updated with its validated Kampala schedule.'
@@ -213,19 +212,46 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 DECLARE
+    v_actor_id uuid := auth.uid();
+    v_profile_id uuid;
     v_draft_church_id uuid;
+    v_existing_created_by uuid;
     v_payload jsonb;
     v_start_time time without time zone;
     v_end_time time without time zone;
     v_event_id uuid;
 BEGIN
-    IF p_draft_id IS NULL THEN
-        RAISE EXCEPTION 'A valid event draft is required.'
-            USING ERRCODE = '22023';
+    IF v_actor_id IS NULL OR p_draft_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a valid event draft are required.'
+            USING ERRCODE = '42501';
     END IF;
 
-    SELECT draft.church_id, draft.payload
-      INTO v_draft_church_id, v_payload
+    -- Check branch-level management authority before reading the protected
+    -- draft payload. This mirrors the underlying M2 branch publish contract.
+    SELECT profile.id
+      INTO v_profile_id
+      FROM public.profiles AS profile
+     WHERE profile.id = v_actor_id
+       AND profile.status = 'active'
+       AND COALESCE(profile.is_blocked, false) = false;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'An active, unblocked profile is required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_church_id IS NOT NULL THEN
+        IF NOT public.can_create_event(p_church_id, NULL, v_actor_id, v_profile_id) THEN
+            RAISE EXCEPTION 'You are not authorised to publish an event for this branch.'
+                USING ERRCODE = '42501';
+        END IF;
+    ELSIF NOT public.is_super_admin() THEN
+        RAISE EXCEPTION 'Only a Super Admin can publish a platform-wide event.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT draft.church_id, draft.created_by, draft.payload
+      INTO v_draft_church_id, v_existing_created_by, v_payload
       FROM private.event_drafts AS draft
      WHERE draft.id = p_draft_id
      FOR UPDATE;
@@ -235,7 +261,11 @@ BEGIN
             USING ERRCODE = 'P0002';
     END IF;
 
-    IF v_draft_church_id IS DISTINCT FROM p_church_id THEN
+    IF v_draft_church_id IS DISTINCT FROM p_church_id
+       OR (
+            v_draft_church_id IS NULL
+            AND v_existing_created_by IS DISTINCT FROM v_actor_id
+       ) THEN
         RAISE EXCEPTION 'The selected branch does not match this event draft.'
             USING ERRCODE = '42501';
     END IF;
