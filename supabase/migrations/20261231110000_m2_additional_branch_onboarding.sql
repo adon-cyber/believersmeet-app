@@ -70,9 +70,28 @@ ALTER TABLE private.organization_branch_registration_applications ENABLE ROW LEV
 REVOKE ALL ON TABLE private.organization_branch_registration_applications
     FROM PUBLIC, anon, authenticated, service_role;
 
--- This private trigger adapter recognises a one-transaction application ID
--- set only by the Super Admin approval RPC. Normal church registration retains
--- the original M2 provisioning path unchanged.
+-- One-time, private authorization handoff from the Super Admin review RPC to
+-- the existing M2 church-insert trigger. Unlike a custom GUC, this cannot be
+-- forged by an API caller using set_config. The row is consumed by the trigger
+-- in the same backend transaction and rolled back if provisioning fails.
+CREATE TABLE private.organization_branch_provisioning_authorizations (
+    backend_pid integer NOT NULL,
+    transaction_id bigint NOT NULL,
+    application_id uuid NOT NULL UNIQUE
+        REFERENCES private.organization_branch_registration_applications(id) ON DELETE CASCADE,
+    organization_id uuid NOT NULL
+        REFERENCES public.church_organizations(id) ON DELETE RESTRICT,
+    authorized_by uuid NOT NULL
+        REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
+    PRIMARY KEY (backend_pid, transaction_id)
+);
+REVOKE ALL ON TABLE private.organization_branch_provisioning_authorizations
+    FROM PUBLIC, anon, authenticated, service_role;
+
+-- This private trigger adapter consumes a one-transaction authorization row
+-- created only by the Super Admin approval RPC. Normal church registration
+-- retains the original M2 provisioning path unchanged.
 CREATE OR REPLACE FUNCTION private.m2_provision_church_organization_branch()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -84,15 +103,25 @@ DECLARE
     v_mapped_organization_id uuid;
     v_profile_church_id uuid;
     v_branch_application_id uuid;
+    v_authorized_organization_id uuid;
     v_branch_code text;
     v_branch_application_status text;
 BEGIN
-    v_branch_application_id := NULLIF(
-        pg_catalog.current_setting('believersmeet.organization_branch_application_id', true),
-        ''
-    )::uuid;
+    SELECT authorization.application_id,
+           authorization.organization_id
+      INTO v_branch_application_id,
+           v_authorized_organization_id
+      FROM private.organization_branch_provisioning_authorizations AS authorization
+     WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
+       AND authorization.transaction_id = pg_catalog.txid_current()
+     FOR UPDATE;
 
-    IF v_branch_application_id IS NOT NULL THEN
+    IF FOUND THEN
+        DELETE FROM private.organization_branch_provisioning_authorizations AS authorization
+         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
+           AND authorization.transaction_id = pg_catalog.txid_current()
+        RETURNING authorization.application_id INTO v_branch_application_id;
+
         SELECT application.organization_id,
                application.branch_code,
                application.application_status
@@ -101,6 +130,7 @@ BEGIN
                v_branch_application_status
           FROM private.organization_branch_registration_applications AS application
          WHERE application.id = v_branch_application_id
+           AND application.organization_id = v_authorized_organization_id
          FOR UPDATE;
 
         IF NOT FOUND
@@ -932,10 +962,19 @@ BEGIN
            updated_at = pg_catalog.statement_timestamp()
      WHERE id = p_application_id;
 
-    PERFORM pg_catalog.set_config(
-        'believersmeet.organization_branch_application_id',
-        p_application_id::text,
-        true
+    INSERT INTO private.organization_branch_provisioning_authorizations (
+        backend_pid,
+        transaction_id,
+        application_id,
+        organization_id,
+        authorized_by
+    )
+    VALUES (
+        pg_catalog.pg_backend_pid(),
+        pg_catalog.txid_current(),
+        p_application_id,
+        v_organization_id,
+        v_actor_id
     );
 
     INSERT INTO public.churches (
@@ -966,11 +1005,15 @@ BEGIN
     )
     RETURNING id INTO v_church_id;
 
-    PERFORM pg_catalog.set_config(
-        'believersmeet.organization_branch_application_id',
-        '',
-        true
-    );
+    IF EXISTS (
+        SELECT 1
+          FROM private.organization_branch_provisioning_authorizations AS authorization
+         WHERE authorization.backend_pid = pg_catalog.pg_backend_pid()
+           AND authorization.transaction_id = pg_catalog.txid_current()
+    ) THEN
+        RAISE EXCEPTION 'The branch provisioning authorization was not consumed by the M2 church trigger.'
+            USING ERRCODE = '23514';
+    END IF;
 
     UPDATE private.organization_branch_registration_applications
        SET application_status = 'approved',
