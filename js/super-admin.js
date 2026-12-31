@@ -1453,6 +1453,8 @@ async function loadPendingChurches() {
 
         renderPendingChurchesTable(pendingChurchesData);
 
+        await loadPendingOrganizationBranchApplications();
+
         // Also fetch stats using RPC
         const { data: statsData, error: statsError } = await window.sbClient.rpc('get_super_admin_church_stats');
         const stats = Array.isArray(statsData) ? statsData[0] : statsData;
@@ -1470,6 +1472,123 @@ async function loadPendingChurches() {
             tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-500 font-semibold">Error loading church registrations: ${escapeHTML(err.message)}</td></tr>`;
         }
         if (statBadge) statBadge.innerText = '—';
+    }
+}
+
+let pendingOrganizationBranchApplications = [];
+
+async function loadPendingOrganizationBranchApplications() {
+    const tbody = document.getElementById('super-admin-organization-branches-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-center text-gray-500">Loading organisation branch applications…</td></tr>';
+
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_organization_branch_registration_applications');
+        if (error) throw error;
+        pendingOrganizationBranchApplications = Array.isArray(data) ? data : [];
+        renderPendingOrganizationBranchApplications(pendingOrganizationBranchApplications);
+    } catch (error) {
+        console.error('Organisation branch applications could not be loaded:', error);
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-center text-amber-700">Organisation branch applications are unavailable. Refresh the list or check the M2 branch-onboarding migration.</td></tr>';
+    }
+}
+
+function renderPendingOrganizationBranchApplications(applications) {
+    const tbody = document.getElementById('super-admin-organization-branches-tbody');
+    if (!tbody) return;
+    if (!applications?.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">No organisation branch applications are awaiting review.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = applications.map(application => {
+        const submittedAt = application.submitted_at ? new Date(application.submitted_at) : null;
+        const dateLabel = submittedAt && !Number.isNaN(submittedAt.getTime())
+            ? submittedAt.toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Date unavailable';
+        const status = String(application.application_status || 'pending').toLowerCase();
+        const statusClass = status === 'changes_requested'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-blue-100 text-blue-800';
+        const applicant = application.applicant_name || 'Organisation Owner';
+        const email = application.applicant_email || 'Email unavailable';
+        return `
+            <tr class="hover:bg-slate-50">
+                <td class="px-6 py-4 min-w-[180px]">
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(application.organization_name || 'Organisation')}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(application.organization_id || '')}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[220px]">
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(application.branch_name || 'New branch')}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(application.location || '')} · ${escapeHTML(application.country_code || '')}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(application.address || '')}</div>
+                    <div class="mt-1 text-[11px] text-slate-400">${escapeHTML(application.billing_currency || '')}${application.branch_code ? ' · ' + escapeHTML(application.branch_code) : ''}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[160px]">
+                    <div class="text-sm font-semibold text-slate-800">${escapeHTML(applicant)}</div>
+                    <div class="mt-1 text-xs text-slate-500">${escapeHTML(email)}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500">${dateLabel}</td>
+                <td class="px-6 py-4 min-w-[240px]">
+                    <span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${statusClass}">${escapeHTML(status.replace(/_/g, ' ').toUpperCase())}</span>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button type="button" onclick="reviewOrganizationBranchApplication('${escapeHTML(application.application_id)}','approve')" class="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700">Approve branch</button>
+                        <button type="button" onclick="reviewOrganizationBranchApplication('${escapeHTML(application.application_id)}','request_changes')" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Request changes</button>
+                        <button type="button" onclick="reviewOrganizationBranchApplication('${escapeHTML(application.application_id)}','reject')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Reject</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function reviewOrganizationBranchApplication(applicationId, decision) {
+    const application = pendingOrganizationBranchApplications.find(item => item.application_id === applicationId);
+    if (!application) {
+        showNotification('The selected branch application could not be found. Refresh the list and try again.', 'error');
+        return;
+    }
+
+    let feedback = null;
+    if (decision === 'approve') {
+        const summary = `Approve "${application.branch_name}" as an additional branch of "${application.organization_name}"? This creates the branch inside that existing organisation, preserves its current billing account and issues a new member join code. It does not create a second Organization Owner.`;
+        if (!window.confirm(summary)) return;
+    } else {
+        const promptText = decision === 'reject'
+            ? 'Enter the reason for rejecting this branch application (10–1000 characters):'
+            : 'Enter the changes required before this branch can be approved (10–1000 characters):';
+        feedback = window.prompt(promptText);
+        if (feedback === null) return;
+        feedback = feedback.trim();
+        if (feedback.length < 10 || feedback.length > 1000) {
+            showNotification('Review feedback must contain 10 to 1000 characters.', 'error');
+            return;
+        }
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_review_organization_branch_registration_application',
+            {
+                p_application_id: applicationId,
+                p_decision: decision,
+                p_feedback: feedback
+            }
+        );
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        if (decision === 'approve' && result?.join_code) {
+            showNotification(`Branch approved. New member join code: ${result.join_code}`, 'success');
+        } else if (decision === 'request_changes') {
+            showNotification('Changes requested. The organisation Owner can review the feedback in Organization Governance.', 'success');
+        } else {
+            showNotification('The branch application was rejected and the decision was recorded.', 'success');
+        }
+        await loadPendingOrganizationBranchApplications();
+        await loadAllUsersAndChurches();
+    } catch (error) {
+        console.error('Organisation branch application review failed:', error);
+        showNotification(error?.message || 'The branch application review could not be saved.', 'error');
     }
 }
 
