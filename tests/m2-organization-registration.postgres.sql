@@ -5,9 +5,11 @@
 \ir p3-release-migration-chain.postgres.sql
 
 ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS admin_feedback text;
--- The full application schema stores both legacy join-code fields. The compact
--- M2/P3 fixture adds them so branch approval can exercise the actual code-release
--- behavior used by the Owner-facing application-status RPC.
+-- Supply the church identity/location fields used by the real registration
+-- and branch-provisioning RPCs in this compact disposable M2/P3 fixture.
+ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS location text;
+ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS address text;
+ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS logo_url text;
 ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS join_code text;
 ALTER TABLE public.churches ADD COLUMN IF NOT EXISTS code text;
 
