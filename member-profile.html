@@ -28,7 +28,7 @@
 
     <!-- Navigation Header -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+<script src="js/workspace-nav.js?v=20261228-integrated-v6"></script>
 
     <!-- Main Container -->
     <main class="max-w-2xl mx-auto px-4 py-8 sm:py-12 flex-grow w-full">
@@ -36,11 +36,7 @@
             <p class="text-gray-500 py-8">Loading member profile details...</p>
         </div>
 
-        <div class="text-center mt-6">
-            <button id="block-profile-btn" class="hidden text-sm font-semibold text-red-600 border border-red-200 bg-white px-5 py-2.5 rounded-xl hover:bg-red-50 transition shadow-sm">
-                🚫 Block Member
-            </button>
-        </div>
+<div id="member-safety-feedback" class="hidden mt-4 rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
     </main>
 
     <!-- Footer -->
@@ -57,8 +53,8 @@
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
-                <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
-                <a href="tel:+256751522766">Call us</a>
+                <a href="https://wa.me/256777778843" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
+                <a href="tel:+256774288710">Call us</a>
             </nav>
         </div>
         <div class="bm-site-footer__bottom">
@@ -92,66 +88,129 @@
         async function loadMemberProfile() {
             const container = document.getElementById('profile-container');
             if (!targetUserId) {
-                container.innerHTML = `<h3 class="text-lg font-bold text-red-600">Profile ID not specified in URL</h3>`;
-                return;
-            }
-
-            const { data, error } = await window.sbClient.from('profiles').select('*, churches!profiles_church_id_fkey(name, id)').eq('id', targetUserId).maybeSingle();
-            if (error || !data) {
-                container.innerHTML = `<p class="text-red-500 py-8">Member profile not available or could not be found.</p>`;
+                container.innerHTML = '<p class="py-8 text-sm text-red-600">Profile not found. Please return to Fellowship Connect and choose a member.</p>';
                 return;
             }
 
             const { data: { user: currentUser } } = await window.sbClient.auth.getUser();
             const isOwner = currentUser?.id === targetUserId;
-            const avatar = data.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.full_name || 'User')}`;
+            let data = null;
 
-            container.innerHTML = `
-                <div class="flex flex-col items-center space-y-3">
-                    <img src="${avatar}" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover shadow-md border-4 border-white">
-                    <div class="flex items-center justify-center space-x-2">
-                        <h1 class="text-xl sm:text-2xl font-bold text-gray-900">${escapeHTML(data.full_name || 'Anonymous Member')}</h1>
-                        <span id="member-presence-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
-                            <span class="w-2 h-2 mr-1.5 bg-gray-400 rounded-full inline-block"></span> Offline
-                        </span>
-                    </div>
-                </div>
-
-                <div class="space-y-2 text-sm text-gray-600 pt-2 border-t border-gray-100">
-                    <p class="member-church"><strong>Church:</strong> <span id="memberChurch" class="font-medium text-gray-800">${escapeHTML(data.churches?.name || 'Not specified')}</span></p>
-                    ${data.home_cell ? `<p><strong>Home Cell Group:</strong> <span class="font-medium text-gray-800">${escapeHTML(data.home_cell)}</span></p>` : ''}
-                    ${data.favorite_scripture ? `<p class="italic text-blue-700">"${escapeHTML(data.favorite_scripture)}"</p>` : ''}
-                </div>
-
-                <div class="text-sm text-gray-700 pt-2 pb-2 leading-relaxed whitespace-pre-wrap">${escapeHTML(data.bio || 'This member hasn\'t written a bio yet.')}</div>
-
-                <div class="flex flex-wrap justify-center gap-3 pt-4 border-t border-gray-100">
-                    <button id="connect-btn" onclick="handleConnectClick()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2">
-                        <i class="fas fa-user-plus"></i> Connect
-                    </button>
-                    <button onclick="handleChatClick()" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2">
-                        <i class="fas fa-comment-alt"></i> Chat
-                    </button>
-                </div>
-
-                ${isOwner ? `<div class="pt-2"><a href="profile.html" class="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl text-sm transition">Edit Profile</a></div>` : ''}
-            `;
-
-            const blockBtn = document.getElementById('block-profile-btn');
-            if (blockBtn && currentUser && !isOwner) {
-                blockBtn.classList.remove('hidden');
+            if (isOwner) {
+                // A member may view their own profile using the normal owner RLS policy.
+                const { data: ownProfile, error: ownError } = await window.sbClient
+                    .from('profiles')
+                    .select('id, full_name, avatar_url, church_id, home_cell, favorite_scripture, bio, is_verified')
+                    .eq('id', targetUserId)
+                    .maybeSingle();
+                if (ownError) throw ownError;
+                if (ownProfile?.church_id) {
+                    const { data: ownChurch, error: churchError } = await window.sbClient
+                        .from('church_directory')
+                        .select('id, name, logo_url')
+                        .eq('id', ownProfile.church_id)
+                        .maybeSingle();
+                    if (churchError) console.warn('Could not load own church identity:', churchError.message);
+                    data = {
+                        ...ownProfile,
+                        church_name: ownChurch?.name || 'Your church',
+                        church_logo_url: ownChurch?.logo_url || '',
+                        connection_status: 'none'
+                    };
+                } else {
+                    data = { ...ownProfile, church_name: 'Not specified', church_logo_url: '', connection_status: 'none' };
+                }
+            } else {
+                // Other members are returned only through the safe approved-directory projection.
+                const { data: details, error } = await window.sbClient.rpc(
+                    'get_fellowship_profile_details',
+                    { p_user_id: targetUserId }
+                );
+                if (error) throw error;
+                data = Array.isArray(details) ? details[0] : null;
             }
 
-            await checkConnectionStatus(currentUser?.id, targetUserId);
+            if (!data) {
+                container.innerHTML = '<p class="py-8 text-sm text-slate-500">This profile is not currently available in your member directory.</p>';
+                return;
+            }
+
+            const avatar = getSafeMemberImage(data.avatar_url) ||
+                `https://ui-avatars.com/api/?name=${encodeURIComponent(data.full_name || 'Believer')}&background=eff6ff&color=1d4ed8`;
+            const churchLogo = getSafeMemberImage(data.church_logo_url);
+            const canMessage = !isOwner && data.connection_status === 'accepted';
+
+            container.innerHTML = `
+                <div class="flex flex-col items-center gap-3">
+                    <img src="${escapeHTML(avatar)}" alt="Profile photo for ${escapeHTML(data.full_name || 'Believer')}" class="h-28 w-28 rounded-2xl border-4 border-blue-50 object-cover shadow-sm sm:h-32 sm:w-32">
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <h1 class="text-xl font-extrabold text-slate-900 sm:text-2xl">${escapeHTML(data.full_name || 'Believer')}</h1>
+                        ${data.is_verified === true ? '<span class="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800"><i class="fas fa-check-circle"></i> Verified</span>' : ''}
+                    </div>
+                    <span id="member-presence-badge" class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"><span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-slate-400"></span> Offline</span>
+                </div>
+
+                <section class="mt-5 space-y-4 border-t border-slate-100 pt-5 text-left">
+                    <div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                        ${churchLogo ? `<img src="${escapeHTML(churchLogo)}" alt="" class="h-10 w-10 rounded-lg border border-slate-200 bg-white object-contain p-1">` : '<span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700"><i class="fas fa-church"></i></span>'}
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Church</p>
+                            <p class="truncate text-sm font-semibold text-slate-900">${escapeHTML(data.church_name || 'Approved church')}</p>
+                        </div>
+                    </div>
+                    ${data.home_cell ? `<div class="flex items-start gap-3"><span class="mt-0.5 text-blue-600"><i class="fas fa-people-group"></i></span><div><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Home cell / fellowship</p><p class="text-sm font-medium text-slate-800">${escapeHTML(data.home_cell)}</p></div></div>` : ''}
+                    ${data.favorite_scripture ? `<div class="rounded-xl border-l-4 border-blue-600 bg-blue-50 p-4"><p class="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-800"><i class="fas fa-book-open mr-1"></i> Favourite scripture</p><p class="text-sm italic leading-6 text-slate-800">“${escapeHTML(data.favorite_scripture)}”</p></div>` : ''}
+                    <div><p class="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">About</p><p class="whitespace-pre-wrap text-sm leading-7 text-slate-700">${escapeHTML(data.bio || 'This member has not shared a biography yet.')}</p></div>
+                </section>
+
+                <div class="mt-6 flex flex-wrap justify-center gap-3 border-t border-slate-100 pt-5">
+                    <button id="connect-btn" type="button" onclick="handleConnectClick()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2">
+                        <i class="fas fa-user-plus"></i> Connect
+                    </button>
+                    <button id="message-member-btn" type="button" onclick="handleChatClick()" class="${canMessage ? 'inline-flex' : 'hidden'} items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow transition hover:bg-indigo-700">
+                        <i class="fas fa-comment-dots"></i> Message
+                    </button>
+                    ${isOwner ? '<a href="profile.html" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-200">Edit my profile</a>' : `
+                        <button id="block-profile-btn" type="button" onclick="blockProfileMember()" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50">
+                            <i class="fas fa-ban"></i> Block member
+                        </button>
+                        <button id="report-profile-btn" type="button" onclick="openMemberReportModal()" class="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-5 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100">
+                            <i class="fas fa-flag"></i> Report member
+                        </button>`}
+                </div>
+                ${!isOwner && !canMessage ? '<p id="member-chat-gate-note" class="mt-3 text-center text-xs text-slate-500">Private chat becomes available when a cross-church connection is accepted. Members of your church are connected automatically.</p>' : ''}
+            `;
+
+            setConnectButtonState(data.connection_status || 'none', data.connection_requester_id || '', isOwner);
+        }
+
+        function getSafeMemberImage(value) {
+            if (typeof value !== 'string' || !value.trim()) return '';
+            try {
+                const parsed = new URL(value, window.location.origin);
+                return ['https:', 'http:'].includes(parsed.protocol) ? parsed.href : '';
+            } catch (_) {
+                return '';
+            }
         }
 
         let currentConnectionState = 'none';
+        let connectionRequesterId = '';
 
-        function setConnectButtonState(state) {
+        function setConnectButtonState(state, requesterId = '', isOwner = false) {
             currentConnectionState = state;
-
+            connectionRequesterId = requesterId;
             const btn = document.getElementById('connect-btn');
+            const messageBtn = document.getElementById('message-member-btn');
+            const note = document.getElementById('member-chat-gate-note');
+
             if (!btn) return;
+            if (isOwner) {
+                btn.classList.add('hidden');
+                if (messageBtn) messageBtn.classList.add('hidden');
+                if (note) note.classList.add('hidden');
+                return;
+            }
 
             const states = {
                 none: {
@@ -160,70 +219,38 @@
                     className: 'px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2'
                 },
                 pending: {
-                    html: '<i class="fas fa-clock"></i> Request Pending',
+                    html: requesterId === loggedInUser?.id
+                        ? '<i class="fas fa-clock"></i> Request sent'
+                        : '<i class="fas fa-user-clock"></i> Request received',
                     disabled: true,
-                    className: 'px-6 py-2.5 bg-gray-400 text-white font-bold rounded-xl text-sm cursor-not-allowed flex items-center gap-2'
+                    className: 'px-6 py-2.5 bg-slate-400 text-white font-bold rounded-xl text-sm cursor-not-allowed flex items-center gap-2'
                 },
                 accepted: {
                     html: '<i class="fas fa-check"></i> Connected',
                     disabled: true,
-                    className: 'px-6 py-2.5 bg-gray-400 text-white font-bold rounded-xl text-sm cursor-not-allowed flex items-center gap-2'
+                    className: 'px-6 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-sm cursor-not-allowed flex items-center gap-2'
                 },
                 rejected_sent: {
-                    html: '<i class="fas fa-redo"></i> Resend Request',
+                    html: '<i class="fas fa-redo"></i> Resend request',
                     disabled: false,
-                    className: 'px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2'
+                    className: 'px-6 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2'
                 },
                 rejected_received: {
-                    html: '<i class="fas fa-ban"></i> Request Declined',
+                    html: '<i class="fas fa-ban"></i> Request declined',
                     disabled: true,
-                    className: 'px-6 py-2.5 bg-gray-400 text-white font-bold rounded-xl text-sm cursor-not-allowed flex items-center gap-2'
+                    className: 'px-6 py-2.5 bg-slate-400 text-white font-bold rounded-xl text-sm cursor-not-allowed flex items-center gap-2'
                 }
             };
 
             const config = states[state] || states.none;
+            btn.className = config.className;
             btn.innerHTML = config.html;
             btn.disabled = config.disabled;
-            btn.className = config.className;
-        }
+            btn.classList.remove('hidden');
 
-        async function checkConnectionStatus(currentUserId, viewedUserId) {
-            const btn = document.getElementById('connect-btn');
-
-            if (!currentUserId || !viewedUserId || currentUserId === viewedUserId) {
-                if (btn && currentUserId === viewedUserId) {
-                    btn.style.display = 'none';
-                }
-                return;
-            }
-
-            try {
-                const { data, error } = await window.sbClient
-                    .from('connections')
-                    .select('id,requester_id,recipient_id,status')
-                    .or(`and(requester_id.eq.${currentUserId},recipient_id.eq.${viewedUserId}),and(requester_id.eq.${viewedUserId},recipient_id.eq.${currentUserId})`)
-                    .maybeSingle();
-
-                if (error) throw error;
-
-                if (!data) {
-                    setConnectButtonState('none');
-                } else if (data.status === 'accepted') {
-                    setConnectButtonState('accepted');
-                } else if (data.status === 'pending') {
-                    setConnectButtonState('pending');
-                } else if (data.status === 'rejected') {
-                    setConnectButtonState(
-                        data.requester_id === currentUserId
-                            ? 'rejected_sent'
-                            : 'rejected_received'
-                    );
-                } else {
-                    setConnectButtonState('none');
-                }
-            } catch (e) {
-                console.error('Error checking connection status:', e);
-            }
+            const canMessage = state === 'accepted';
+            if (messageBtn) messageBtn.classList.toggle('hidden', !canMessage);
+            if (note) note.classList.toggle('hidden', canMessage);
         }
 
         async function handleConnectClick() {
@@ -257,9 +284,9 @@
                 }
 
                 if (requestResult.status === 'pending') {
-                    setConnectButtonState('pending');
+                    setConnectButtonState('pending', requestResult.connection_requester_id || loggedInUser.id);
                 } else if (requestResult.status === 'rejected') {
-                    setConnectButtonState('rejected_received');
+                    setConnectButtonState('rejected_received', requestResult.connection_requester_id || targetUserId);
                 } else {
                     throw new Error('Unexpected connection status: ' + requestResult.status);
                 }
@@ -274,27 +301,196 @@
                 );
             }
         }
-        function handleChatClick() {
-            if (!targetUserId) {
-                alert("Target user not specified.");
-                return;
+        async function handleChatClick() {
+            if (!targetUserId || !loggedInUser) return;
+            const messageButton = document.getElementById('message-member-btn');
+            if (messageButton) {
+                messageButton.disabled = true;
+                messageButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking connection...';
             }
-            window.location.href = 'chat.html?user=' + targetUserId;
+
+            try {
+                // Re-check against the same secure contact projection used by chat.html.
+                const { data: contacts, error } = await window.sbClient.rpc(
+                    'get_chat_contact',
+                    { p_user_id: targetUserId }
+                );
+                if (error) throw error;
+                const contact = Array.isArray(contacts) ? contacts[0] : null;
+                if (!contact || contact.connection_status !== 'accepted') {
+                    setConnectButtonState(currentConnectionState, connectionRequesterId);
+                    alert('Private chat is available after your connection is accepted.');
+                    return;
+                }
+
+                window.location.href = 'chat.html?user=' + encodeURIComponent(targetUserId);
+            } catch (error) {
+                console.error('Unable to verify chat access:', error);
+                setConnectButtonState(currentConnectionState, connectionRequesterId);
+                alert('We could not verify this connection. Please try again.');
+            } finally {
+                if (messageButton && window.location.pathname.endsWith('member-profile.html')) {
+                    messageButton.disabled = false;
+                    messageButton.innerHTML = '<i class="fas fa-comment-dots"></i> Message';
+                }
+            }
         }
 
-        async function blockUser(idOfTargetToBlock) {
-            const { data: { user } } = await window.sbClient.auth.getUser();
-            if (!user) return alert("Authentication error.");
+        function showMemberSafetyFeedback(message, tone = 'success') {
+            const box = document.getElementById('member-safety-feedback');
+            if (!box) return;
+            box.textContent = message;
+            box.className = tone === 'error'
+                ? 'mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800'
+                : 'mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800';
+        }
 
-            const { error } = await window.sbClient
-                .from('blocks')
-                .insert([{ blocker_id: user.id, blocked_id: idOfTargetToBlock }]);
+        async function blockProfileMember() {
+            if (!targetUserId || !loggedInUser) {
+                showMemberSafetyFeedback('Please sign in again before blocking a member.', 'error');
+                return;
+            }
+            const targetName = document.querySelector('#profile-container h1')?.textContent?.trim() || 'this member';
+            const confirmed = window.confirm(
+                `Block ${targetName}? They will no longer be able to find your profile, send you connection requests or message you. You will not be notified if they attempt to contact you.`
+            );
+            if (!confirmed) return;
 
-            if (error) {
-                alert("Could not block user: " + error.message);
-            } else {
-                alert("User has been blocked successfully.");
-                window.location.replace('feed.html');
+            const button = document.getElementById('block-profile-btn');
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Blocking…';
+            }
+
+            try {
+                const { error } = await window.sbClient.rpc('block_fellowship_member', {
+                    p_target_user_id: targetUserId
+                });
+                if (error) throw error;
+                window.location.replace('fellowship-connect.html');
+            } catch (error) {
+                console.error('Member block failed:', error);
+                showMemberSafetyFeedback(error?.message || 'We could not block this member. Please try again.', 'error');
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-ban"></i> Block member';
+                }
+            }
+        }
+
+        function closeMemberReportModal() {
+            document.getElementById('member-report-modal')?.remove();
+        }
+
+        function openMemberReportModal() {
+            if (!targetUserId || !loggedInUser) {
+                showMemberSafetyFeedback('Please sign in again before submitting a report.', 'error');
+                return;
+            }
+            if (document.getElementById('member-report-modal')) return;
+
+            const targetName = document.querySelector('#profile-container h1')?.textContent?.trim() || 'this member';
+            const modal = document.createElement('div');
+            modal.id = 'member-report-modal';
+            modal.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4';
+            modal.innerHTML = `
+                <section class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="member-report-title">
+                    <div class="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-widest text-amber-700">Community safety</p>
+                            <h2 id="member-report-title" class="mt-1 text-xl font-extrabold text-slate-900">Report member</h2>
+                            <p class="mt-1 text-sm text-slate-600">Report concerning behaviour from <strong>${escapeHTML(targetName)}</strong>.</p>
+                        </div>
+                        <button type="button" onclick="closeMemberReportModal()" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close report form"><i class="fas fa-times"></i></button>
+                    </div>
+                    <form id="member-report-form" class="space-y-4">
+                        <div>
+                            <label for="member-report-reason" class="mb-1.5 block text-sm font-semibold text-slate-700">Why are you reporting this member?</label>
+                            <select id="member-report-reason" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-100">
+                                <option value="">Choose a reason</option>
+                                <option value="Harassment or bullying">Harassment or bullying</option>
+                                <option value="Threats or intimidation">Threats or intimidation</option>
+                                <option value="Impersonation or fake profile">Impersonation or fake profile</option>
+                                <option value="Scam or financial solicitation">Scam or financial solicitation</option>
+                                <option value="Inappropriate content">Inappropriate content</option>
+                                <option value="Spam or unwanted contact">Spam or unwanted contact</option>
+                                <option value="Other safety concern">Other safety concern</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="member-report-details" class="mb-1.5 block text-sm font-semibold text-slate-700">Additional information (optional)</label>
+                            <textarea id="member-report-details" rows="4" maxlength="3000" placeholder="Describe what happened. Please do not include passwords, payment-card information or verification codes." class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-100"></textarea>
+                            <p class="mt-1 text-xs text-slate-500">Your report is private and is sent to the BelieversMeet Super Admin moderation queue.</p>
+                        </div>
+                        <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
+                            Need additional assistance? <a href="mailto:adoniakasango@gmail.com?subject=BelieversMeet%20member%20safety%20support" class="font-bold underline">Contact BelieversMeet Support</a>. A report does not automatically block the member.
+                        </div>
+                        <div id="member-report-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                        <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                            <button type="button" onclick="closeMemberReportModal()" class="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                            <button id="member-report-submit" type="submit" class="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700 disabled:cursor-wait disabled:opacity-60"><i class="fas fa-paper-plane mr-2"></i>Submit report</button>
+                        </div>
+                    </form>
+                </section>`;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', event => {
+                if (event.target === modal) closeMemberReportModal();
+            });
+            modal.querySelector('#member-report-form').addEventListener('submit', submitMemberReport);
+            modal.querySelector('#member-report-reason')?.focus();
+        }
+
+        async function submitMemberReport(event) {
+            event.preventDefault();
+            if (!loggedInUser || !targetUserId) return;
+            const form = event.currentTarget;
+            const reason = document.getElementById('member-report-reason')?.value;
+            const details = document.getElementById('member-report-details')?.value?.trim() || null;
+            const status = document.getElementById('member-report-status');
+            const button = document.getElementById('member-report-submit');
+
+            if (!reason) {
+                if (status) {
+                    status.textContent = 'Choose a report reason before submitting.';
+                    status.className = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800';
+                }
+                return;
+            }
+
+            if (details && details.length > 3000) {
+                if (status) {
+                    status.textContent = 'Please keep the additional information within 3,000 characters.';
+                    status.className = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800';
+                }
+                return;
+            }
+
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending report…';
+            }
+
+            try {
+                const { data, error } = await window.sbClient.rpc('report_fellowship_member', {
+                    p_target_user_id: targetUserId,
+                    p_reason: reason,
+                    p_details: details
+                });
+                if (error) throw error;
+                if (!data) throw new Error('The report was not confirmed by the server.');
+                closeMemberReportModal();
+                showMemberSafetyFeedback('Your report has been submitted privately to the BelieversMeet Super Admin team for review.', 'success');
+            } catch (error) {
+                console.error('Member report failed:', error);
+                if (status) {
+                    status.textContent = error?.message || 'We could not submit your report. Please try again.';
+                    status.className = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800';
+                }
+            } finally {
+                if (button && button.isConnected) {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit report';
+                }
             }
         }
 
@@ -316,13 +512,6 @@
             await window.sbClient.auth.signOut();
             window.location.replace('login.html');
         }
-
-        document.getElementById('block-profile-btn').addEventListener('click', () => {
-            if (!targetUserId) return;
-            if (confirm("Block this user? Their profile and interactions will be hidden.")) {
-                blockUser(targetUserId);
-            }
-        });
 
         (async () => {
             let retries = 0;

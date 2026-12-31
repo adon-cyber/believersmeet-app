@@ -239,6 +239,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
+    <script src="js/community-moderation.js"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -564,6 +565,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
                 <a href="terms-of-use.html">Terms of Use</a>
+                <a href="community-standards.html">Community Standards</a>
                 <a href="privacy-notice.html">Privacy Notice</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
                 <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
@@ -1840,6 +1842,13 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             if (mode === 'resubmit' && (!profile.church_id || !existingChurchId)) {
                 throw new Error('The existing church application could not be verified. Refresh the page from the application status link and try again.');
             }
+
+            // Review the church-owned public identity before uploading optional assets
+            // or invoking the guarded application RPC.
+            await window.BMCommunityModeration.review('church_application', {
+                name: church.name,
+                description: null
+            });
 
             // A selected logo is part of the submission: never report success if its upload failed.
             let logoUrl = church.logoUrl || null;

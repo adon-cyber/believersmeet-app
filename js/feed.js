@@ -796,8 +796,16 @@ async function handleOutboundPostSubmit(e) {
     const bibleLinkEl = document.getElementById('bible-link-input');
     const categoryEl = document.getElementById('post-category-input');
 
+    const postContent = rawTextEl ? rawTextEl.value : '';
+    try {
+        await window.BMCommunityModeration.review('feed_post', { content: postContent });
+    } catch (reviewError) {
+        alert(reviewError.message || 'This post could not pass Community Standards review.');
+        return;
+    }
+
     const { error } = await window.sbClient.from('posts').insert([{ 
-        content: rawTextEl ? rawTextEl.value : '',
+        content: postContent,
         user_id: loggedInUser.id,
         bible_link: bibleLinkEl ? bibleLinkEl.value : '',
         category: categoryEl ? categoryEl.value : 'Encouragement',
@@ -818,7 +826,13 @@ async function handleInlineCommentSubmit(e, postId) {
     const commentInputField = document.getElementById(`comment-input-${postId}`);
     if (!commentInputField) return;
     const content = commentInputField.value;
-    
+    try {
+        await window.BMCommunityModeration.review('feed_comment', { content });
+    } catch (reviewError) {
+        alert(reviewError.message || 'This comment could not pass Community Standards review.');
+        return;
+    }
+
     const { error } = await window.sbClient.from('comments').insert([{ post_id: postId, user_id: loggedInUser.id, content }]);
     if (!error) {
         commentInputField.value = '';
@@ -1398,6 +1412,8 @@ async function handleAdminLeadershipUpload(e) {
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Adding Leader...';
         }
+
+        await window.BMCommunityModeration.review('church_leader', { name, role, bio });
 
         const fileExt = file.name.split('.').pop();
         const randStr = Math.random().toString(36).substring(2, 8);
@@ -2077,6 +2093,16 @@ async function submitCommunityNeed(event) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Publish Need';
             }
+            return;
+        }
+
+        try {
+            await window.BMCommunityModeration.review('community_need', {
+                title: titleValue,
+                description: descriptionValue
+            });
+        } catch (reviewError) {
+            alert(reviewError.message || 'This community post could not pass Community Standards review.');
             return;
         }
 

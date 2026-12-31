@@ -393,6 +393,10 @@ async function handleSendBroadcast(event) {
     }
 
     try {
+        await window.BMCommunityModeration.review('announcement', {
+            title,
+            content
+        });
         let error = null;
         if (announcementId) {
             ({ error } = await window.sbClient.rpc('super_admin_update_platform_announcement', {
