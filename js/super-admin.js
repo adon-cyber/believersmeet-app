@@ -103,6 +103,7 @@ async function initSuperAdmin() {
     // If verified as super_admin, load all users and churches
     await loadAllUsersAndChurches();
     await loadPendingChurches();
+    await loadPendingOrganizationAffiliations();
     await loadViolationReports();
     populateChurchDropdowns();
     await populateEventPesapalChurchDropdown();
@@ -1540,6 +1541,127 @@ function renderPendingOrganizationBranchApplications(applications) {
             </tr>
         `;
     }).join('');
+}
+
+let pendingOrganizationAffiliationApplications = [];
+
+async function loadPendingOrganizationAffiliations() {
+    const tbody = document.getElementById('super-admin-organization-affiliations-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-center text-gray-500">Loading organisation affiliation applications…</td></tr>';
+
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_organization_affiliation_applications');
+        if (error) throw error;
+        pendingOrganizationAffiliationApplications = Array.isArray(data) ? data : [];
+        renderPendingOrganizationAffiliations(pendingOrganizationAffiliationApplications);
+    } catch (error) {
+        console.error('Organisation affiliation applications could not be loaded:', error);
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-center text-amber-700">Affiliation applications are unavailable. Confirm the M2 organisation-affiliation review migration is present.</td></tr>';
+    }
+}
+
+function renderPendingOrganizationAffiliations(applications) {
+    const tbody = document.getElementById('super-admin-organization-affiliations-tbody');
+    if (!tbody) return;
+    if (!applications?.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">No affiliation applications are awaiting Super Admin review.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = applications.map(application => {
+        const submitted = application.submitted_at ? new Date(application.submitted_at) : null;
+        const submittedLabel = submitted && !Number.isNaN(submitted.getTime())
+            ? submitted.toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Date unavailable';
+        const sourceConsent = application.source_consent_at
+            ? new Date(application.source_consent_at).toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Missing';
+        const targetConsent = application.target_consent_at
+            ? new Date(application.target_consent_at).toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Missing';
+        return `
+            <tr class="hover:bg-slate-50">
+                <td class="px-6 py-4 min-w-[210px]">
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(application.source_organization_name || 'Source organisation')}</div>
+                    <div class="mt-1 text-xs text-slate-600">${escapeHTML(application.source_primary_church_name || '')}</div>
+                    <div class="mt-1 text-xs text-slate-500">Requested by ${escapeHTML(application.requested_by_name || 'Organisation Owner')}</div>
+                    <div class="text-xs text-slate-500">${escapeHTML(application.requested_by_email || '')}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[180px]">
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(application.target_organization_name || 'Proposed network')}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[220px]">
+                    <span class="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-800">${escapeHTML(String(application.affiliation_type || '').replace(/_/g, ' ').toUpperCase())}</span>
+                    <p class="mt-2 max-w-sm whitespace-pre-wrap text-xs leading-5 text-slate-600">${escapeHTML(application.reason || '')}</p>
+                    <p class="mt-2 text-[11px] text-slate-500">Submitted ${escapeHTML(submittedLabel)}</p>
+                </td>
+                <td class="px-6 py-4 min-w-[200px]">
+                    <div class="text-xs font-semibold text-emerald-800">Source Owner: confirmed</div>
+                    <div class="text-[11px] text-slate-500">${escapeHTML(sourceConsent)}</div>
+                    <div class="mt-2 text-xs font-semibold text-emerald-800">Network Owner: ${escapeHTML(application.target_consent_name || 'confirmed')}</div>
+                    <div class="text-[11px] text-slate-500">${escapeHTML(targetConsent)}</div>
+                </td>
+                <td class="px-6 py-4 min-w-[225px]">
+                    <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">PENDING PLATFORM REVIEW</span>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button type="button" onclick="reviewOrganizationAffiliationApplication('${escapeHTML(application.application_id)}','approve')" class="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700">Approve directory link</button>
+                        <button type="button" onclick="reviewOrganizationAffiliationApplication('${escapeHTML(application.application_id)}','request_changes')" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Request changes</button>
+                        <button type="button" onclick="reviewOrganizationAffiliationApplication('${escapeHTML(application.application_id)}','reject')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Reject</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function reviewOrganizationAffiliationApplication(applicationId, decision) {
+    const application = pendingOrganizationAffiliationApplications.find(item => item.application_id === applicationId);
+    if (!application) {
+        showNotification('The selected affiliation application could not be found. Refresh the list and try again.', 'error');
+        return;
+    }
+
+    let feedback = null;
+    if (decision === 'approve') {
+        const summary = `Approve the directory-only affiliation between "${application.source_organization_name}" and "${application.target_organization_name}"? Both Owners have consented. This does not move the church, members, roles, subscriptions, billing or financial records.`;
+        if (!window.confirm(summary)) return;
+    } else {
+        const promptText = decision === 'reject'
+            ? 'Enter the reason for rejecting this affiliation (10–1000 characters):'
+            : 'Enter the changes required before this affiliation can be reviewed again (10–1000 characters):';
+        feedback = window.prompt(promptText);
+        if (feedback === null) return;
+        feedback = feedback.trim();
+        if (feedback.length < 10 || feedback.length > 1000) {
+            showNotification('Review feedback must contain 10 to 1000 characters.', 'error');
+            return;
+        }
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_review_organization_affiliation_application',
+            {
+                p_application_id: applicationId,
+                p_decision: decision,
+                p_feedback: feedback
+            }
+        );
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        if (decision === 'approve' && result?.affiliation_id) {
+            showNotification('Directory-only affiliation approved. No church, membership or financial records were transferred.', 'success');
+        } else if (decision === 'request_changes') {
+            showNotification('Changes requested. The source Owner may revise and resubmit; the network Owner must consent again.', 'success');
+        } else {
+            showNotification('The affiliation was rejected and the decision was recorded.', 'success');
+        }
+        await loadPendingOrganizationAffiliations();
+    } catch (error) {
+        console.error('Organisation affiliation review failed:', error);
+        showNotification(error?.message || 'The affiliation review could not be saved.', 'error');
+    }
 }
 
 async function reviewOrganizationBranchApplication(applicationId, decision) {
