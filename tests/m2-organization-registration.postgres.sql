@@ -655,11 +655,19 @@ SELECT pg_catalog.set_config(
 );
 
 DO $deny_non_owner_affiliation_request$
+DECLARE
+    v_parent_organization_id uuid;
 BEGIN
+    SELECT organization.id
+      INTO v_parent_organization_id
+      FROM public.church_organizations AS organization
+     WHERE organization.name = 'Grace Fellowship Network'
+     LIMIT 1;
+
     BEGIN
         PERFORM *
           FROM public.create_my_organization_affiliation_application(
-              :'registered_organization_id'::uuid,
+              v_parent_organization_id,
               'HOPECHURCH2026'
           );
     EXCEPTION WHEN insufficient_privilege THEN
