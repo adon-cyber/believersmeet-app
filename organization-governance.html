@@ -116,9 +116,53 @@
                     <div>
                         <p class="bm-gov-label">Organization structure</p>
                         <h2 class="mt-1 text-xl font-extrabold text-slate-950">Branches</h2>
+                        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Add a new church location to this organisation. Every new branch is checked by BelieversMeet before activation; existing independent churches use a separate affiliation and transfer review.</p>
                     </div>
-                    <span id="gov-branch-count" class="bm-gov-badge"></span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="gov-branch-count" class="bm-gov-badge"></span>
+                        <button id="gov-branch-register-open" type="button" class="bm-gov-action primary" hidden>
+                            <i class="fa-solid fa-code-branch mr-1" aria-hidden="true"></i> Register a branch
+                        </button>
+                    </div>
                 </div>
+                <div id="gov-branch-registration-panel" class="mb-5 hidden rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+                    <div class="mb-4">
+                        <h3 class="text-sm font-extrabold text-slate-950">New Branch Registration</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-600">Submit the new church's identity and physical location. The organisation's existing billing currency and billing account are retained. A join code is issued only after Super Admin approval.</p>
+                    </div>
+                    <form id="gov-branch-registration-form" class="grid gap-3 sm:grid-cols-2">
+                        <div class="sm:col-span-2">
+                            <label class="bm-gov-label" for="gov-branch-name">Church / Branch Name</label>
+                            <input id="gov-branch-name" class="bm-gov-input" type="text" maxlength="150" required placeholder="e.g. Grace Fellowship – Entebbe Branch">
+                        </div>
+                        <div>
+                            <label class="bm-gov-label" for="gov-branch-location">City / Location</label>
+                            <input id="gov-branch-location" class="bm-gov-input" type="text" maxlength="160" required placeholder="Entebbe, Uganda">
+                        </div>
+                        <div>
+                            <label class="bm-gov-label" for="gov-branch-country">Country Code</label>
+                            <input id="gov-branch-country" class="bm-gov-input" type="text" minlength="2" maxlength="2" pattern="[A-Za-z]{2}" required placeholder="UG">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="bm-gov-label" for="gov-branch-address">Physical / Street Address</label>
+                            <input id="gov-branch-address" class="bm-gov-input" type="text" maxlength="300" required placeholder="Plot, street or physical location">
+                        </div>
+                        <div>
+                            <label class="bm-gov-label" for="gov-branch-code">Branch Code <span class="font-normal text-slate-400">(optional)</span></label>
+                            <input id="gov-branch-code" class="bm-gov-input" type="text" maxlength="32" placeholder="e.g. ENT-01">
+                        </div>
+                        <div>
+                            <label class="bm-gov-label" for="gov-branch-logo">Logo URL <span class="font-normal text-slate-400">(optional, HTTPS)</span></label>
+                            <input id="gov-branch-logo" class="bm-gov-input" type="url" maxlength="2000" placeholder="https://example.org/logo.png">
+                        </div>
+                        <div class="sm:col-span-2 flex flex-wrap items-center justify-end gap-2">
+                            <button id="gov-branch-registration-cancel" type="button" class="bm-gov-button">Cancel</button>
+                            <button id="gov-branch-registration-submit" type="submit" class="bm-gov-action primary">Submit for Review</button>
+                        </div>
+                    </form>
+                    <div id="gov-branch-registration-feedback" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
+                </div>
+                <div id="gov-branch-applications" class="mb-5 space-y-2"></div>
                 <div id="gov-branches" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
             </section>
 
