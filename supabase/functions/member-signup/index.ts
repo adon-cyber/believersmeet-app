@@ -141,6 +141,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const joinCode =
       typeof body.joinCode === "string" ? body.joinCode.trim() : "";
 
+    const invitationToken =
+      typeof body.invitationToken === "string"
+        ? body.invitationToken.trim().toLowerCase()
+        : "";
+
+    const hasInvitation = invitationToken.length > 0;
+    const invitationTokenIsValid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(invitationToken);
+
     const referralSource =
       typeof body.referralSource === "string" ? body.referralSource.trim() : "";
 
@@ -182,7 +191,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    if (joinCode.length < 3 || joinCode.length > 64) {
+    if (hasInvitation && (!invitationTokenIsValid || joinCode.length > 0)) {
+      return jsonResponse(origin, { error: "This invitation link is not valid." }, 400);
+    }
+
+    if (!hasInvitation && (joinCode.length < 3 || joinCode.length > 64)) {
       return jsonResponse(origin, { error: "Enter a valid church code." }, 400);
     }
 
@@ -200,8 +213,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    // The church join code is the membership proof. Keep server-side IP rate limiting
-    // and database validation before Supabase Auth creates the unconfirmed account.
+    // Church join codes and invitation links are mutually exclusive membership proofs.
+    // Both use the same IP rate limit before Supabase Auth creates an unconfirmed account.
 
     // This client is server-side only and uses the service-role credential.
     const adminClient = createClient(
@@ -218,12 +231,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
     // Fingerprint the IP without storing its raw value; used only for rate limiting.
     const ipHash = await createIpFingerprint(clientIp);
 
-    // Apply rate limiting and validate the approved church code.
+    // Always apply the established server-side IP rate limit. Invitation signups
+    // pass an empty join code so the existing rate-limit counter is reused without
+    // treating an invitation token as a church join code.
     const { data: checkRows, error: checkError } = await adminClient.rpc(
       "check_member_signup_request",
       {
         p_ip_hash: ipHash,
-        p_join_code: joinCode,
+        p_join_code: hasInvitation ? "" : joinCode,
       },
     );
 
@@ -246,7 +261,30 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    if (!check.church_code_valid) {
+    if (hasInvitation) {
+      const { data: invitationIsValid, error: invitationCheckError } =
+        await adminClient.rpc("check_organization_member_invitation_signup", {
+          p_invitation_token: invitationToken,
+          p_email: email,
+        });
+
+      if (invitationCheckError) {
+        console.error("Invitation eligibility check failed:", invitationCheckError.code);
+        return jsonResponse(
+          origin,
+          { error: "Invitation signup is temporarily unavailable. Please try again." },
+          503,
+        );
+      }
+
+      if (invitationIsValid !== true) {
+        return jsonResponse(
+          origin,
+          { error: "This invitation is invalid, expired, revoked or does not match this email address." },
+          400,
+        );
+      }
+    } else if (!check.church_code_valid) {
       return jsonResponse(
         origin,
         { error: "Invalid church code or church is not approved." },
@@ -261,6 +299,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse(origin, {
       success: true,
       emailVerificationRequired: true,
+      invitationAcceptedViaEmailOtp: hasInvitation,
     }, 200);
   } catch (error) {
     console.error("Member signup failed:", error);
