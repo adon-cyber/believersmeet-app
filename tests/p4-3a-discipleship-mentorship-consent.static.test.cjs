@@ -38,7 +38,9 @@ test('mentorship must pass proposal, mentor acceptance and learner consent in or
   const consent = functionSection('public.grant_my_discipleship_mentorship_consent');
   const learnerRead = functionSection('public.list_my_discipleship_mentored_learners');
   assert.match(propose, /private\.discipleship_user_can_manage_branch/);
-  assert.match(propose, /private\.discipleship_user_is_eligible_branch_member/);
+  assert.match(propose, /p_publication_id uuid/);
+  assert.match(propose, /enrolment\.publication_id = p_publication_id/);
+  assert.match(propose, /publication_id, learner_user_id/);
   assert.match(accept, /v_assignment\.mentor_user_id <> v_actor_id/);
   assert.match(accept, /v_assignment\.assignment_status <> 'proposed'/);
   assert.match(consent, /v_assignment\.learner_user_id <> v_actor_id/);
@@ -65,6 +67,7 @@ test('mentors see only current consented active learners and only scoped summari
   assert.match(helper, /NOT EXISTS[\s\S]*revoked/);
   assert.match(helper, /private\.discipleship_user_is_eligible_branch_member/);
   assert.match(readModel, /'course_title'/);
+  assert.match(readModel, /enrolment\.publication_id = assignment\.publication_id/);
   assert.match(readModel, /'lesson_progress'/);
   assert.match(readModel, /'total_lessons'/);
   assert.match(readModel, /'completed_lessons'/);
@@ -91,7 +94,9 @@ test('learner/mentor can end own assignment and branch manager has separate term
 test('all public mentorship RPCs are SECURITY DEFINER with empty search_path and authenticated-only grants', () => {
   const functions = [
     ['public.list_my_discipleship_mentor_candidates', 'uuid'],
-    ['public.propose_my_discipleship_mentorship', 'uuid,uuid,uuid,text'],
+    ['public.list_my_discipleship_mentor_course_options', 'uuid'],
+    ['public.list_my_discipleship_mentor_learner_candidates', 'uuid'],
+    ['public.propose_my_discipleship_mentorship', 'uuid,uuid,uuid,uuid,text'],
     ['public.accept_my_discipleship_mentorship', 'uuid'],
     ['public.decline_my_discipleship_mentorship', 'uuid'],
     ['public.grant_my_discipleship_mentorship_consent', 'uuid,text[]'],
@@ -164,6 +169,8 @@ test('mentorship UI is linked from the member Academy and authorized admin works
   assert.doesNotMatch(script, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
   assert.match(page, /A proposed mentor must accept, then you decide exactly which learning summaries to share/);
   assert.match(page, /private reflections|pastoral-care or counselling/i);
+  assert.match(script, /list_my_discipleship_mentor_course_options/);
+  assert.match(script, /list_my_discipleship_mentor_learner_candidates/);
   assert.match(script, /course_summary/);
   assert.match(script, /lesson_progress_summary/);
   assert.doesNotThrow(() => new (require('node:vm').Script)(script, { filename: 'discipleship-mentorship.js' }));
