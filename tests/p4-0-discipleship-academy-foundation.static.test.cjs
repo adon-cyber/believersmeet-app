@@ -96,6 +96,9 @@ test('P4 data is branch-linked, versioned, append-only, and auditable', () => {
     'discipleship_lesson_progress_enrolment_lesson_key',
     'reject_discipleship_course_version_mutation',
     'Discipleship course versions are immutable',
+    'discipleship_audit_events_immutable',
+    'reject_discipleship_audit_event_mutation',
+    'Discipleship audit events are immutable',
     'discipleship_audit_events_org_branch_time_idx'
   ]) {
     assert.ok(migration.includes(required), 'Missing data-model guard: ' + required);
@@ -109,7 +112,8 @@ test('P4 tables and internal authorization helpers grant no direct browser/servi
     'REVOKE ALL ON FUNCTION private.discipleship_user_is_eligible_branch_member(uuid,uuid,uuid)',
     'REVOKE ALL ON FUNCTION private.discipleship_user_can_manage_branch(uuid,uuid,uuid)',
     'REVOKE ALL ON FUNCTION private.discipleship_user_can_manage_curriculum(uuid,uuid)',
-    'REVOKE ALL ON FUNCTION private.reject_discipleship_course_version_mutation()'
+    'REVOKE ALL ON FUNCTION private.reject_discipleship_course_version_mutation()',
+    'REVOKE ALL ON FUNCTION private.reject_discipleship_audit_event_mutation()'
   ]) {
     assert.ok(migration.includes(signature), 'Missing protected function ACL: ' + signature);
   }
