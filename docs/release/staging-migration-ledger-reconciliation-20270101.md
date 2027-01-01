@@ -10,7 +10,7 @@
 
 The Staging ledger currently contains **160 rows**, from `20261105180000` (`foundation_v4`) through `20270101160000` (`p31_organization_member_invitations`).
 
-The branch migration directory contains **280 SQL files**. **118 source files are absent from the live Staging ledger**, grouped as follows:
+The branch migration directory contains **280 SQL files**. **120 source files are absent from the live Staging ledger**, grouped as follows:
 
 | Group | Count | Treatment |
 |---|---:|---|
@@ -23,7 +23,7 @@ The branch migration directory contains **280 SQL files**. **118 source files ar
 | New forward-only Staging reconciliation migrations | 3 | Timestamp, volunteer archive and business-directory status gaps; not yet deployed |
 | **Total absent** | **120** | No bulk replay or blind history repair |
 
-The 118 are not 118 missing features. A number of legacy changes were consolidated into `foundation_v4`, later hardened, or rolled out under different migration versions. The four aliases listed below must not be rerun. Conversely, the archive lifecycle and timestamp-column contract are genuine Staging gaps and have now been isolated into two forward-only migrations for disposable PostgreSQL 17 validation.
+The 120 absent files are not 120 missing features. A number of legacy changes were consolidated into `foundation_v4`, later hardened, or rolled out under different migration versions. The four aliases listed below must not be rerun. Conversely, the archive lifecycle, timestamp-column contract and business-directory status constraint are genuine Staging gaps and have now been isolated into three forward-only migrations for disposable PostgreSQL 17 validation.
 
 ## Current Staging evidence
 
