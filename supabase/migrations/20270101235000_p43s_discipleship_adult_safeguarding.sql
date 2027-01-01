@@ -2414,18 +2414,26 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    SELECT eligibility.id
-      INTO v_eligibility_id
-      FROM private.discipleship_adult_eligibility AS eligibility
-     WHERE eligibility.organization_id = p_organization_id
-       AND eligibility.church_id = p_church_id
-       AND eligibility.user_id = p_user_id
-       AND eligibility.verification_status = 'verified'
-       AND eligibility.first_attested_by <> p_user_id
-       AND eligibility.second_attested_by IS NOT NULL
-       AND eligibility.second_attested_by <> eligibility.first_attested_by
-       AND eligibility.second_attested_by <> p_user_id
-     FOR SHARE;
+    BEGIN
+        SELECT eligibility.id
+          INTO v_eligibility_id
+          FROM private.discipleship_adult_eligibility AS eligibility
+         WHERE eligibility.organization_id = p_organization_id
+           AND eligibility.church_id = p_church_id
+           AND eligibility.user_id = p_user_id
+           AND eligibility.verification_status = 'verified'
+           AND eligibility.first_attested_by <> p_user_id
+           AND eligibility.second_attested_by IS NOT NULL
+           AND eligibility.second_attested_by <> eligibility.first_attested_by
+           AND eligibility.second_attested_by <> p_user_id
+         FOR SHARE NOWAIT;
+    EXCEPTION WHEN lock_not_available THEN
+        -- Do not wait while holding a mentorship row lock: the revocation
+        -- workflow owns the eligibility row and will close that assignment.
+        -- A concurrent write fails closed and can be retried after the review.
+        RAISE EXCEPTION 'Adult eligibility is being changed for this member; retry the P4.3 action after safeguarding review completes.'
+            USING ERRCODE = '40001';
+    END;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'P4.3 requires two distinct active Branch Admin attestations for this member in the exact branch.'
