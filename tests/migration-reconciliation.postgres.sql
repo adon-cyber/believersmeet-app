@@ -57,108 +57,315 @@ UPDATE public.prayer_requests SET body = 'Prayer updated' WHERE id = 1;
 UPDATE public.business_directory SET name = 'Business updated' WHERE id = 1;
 
 
--- Runtime contract for the ordered legacy ministry volunteer-archive behavior.
-CREATE TABLE public.volunteer_roster (
-    id integer PRIMARY KEY,
-    event_date date,
-    is_active boolean NOT NULL DEFAULT true,
-    is_archived boolean NOT NULL DEFAULT false,
-    archived_at timestamptz
+-- Execute the real forward-only volunteer archive migration against a
+-- pre-archive Staging-shaped schema (no archive columns, trigger or cron job).
+DO $roles$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF;
+END;
+$roles$;
+
+CREATE SCHEMA auth;
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+CREATE OR REPLACE FUNCTION auth.jwt()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT COALESCE(
+        NULLIF(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb,
+        '{}'::jsonb
+    );
+$function$;
+
+CREATE TABLE public.profiles (
+    id uuid PRIMARY KEY,
+    status text NOT NULL,
+    is_blocked boolean NOT NULL
 );
 
-CREATE OR REPLACE FUNCTION private.archive_past_volunteer_slot_before_write()
-RETURNS trigger
-LANGUAGE plpgsql
+CREATE OR REPLACE FUNCTION public.is_approved_public_church(p_church_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT p_church_id IS NOT NULL;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.can_manage_church_content(p_church_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT false;
+$function$;
+
+CREATE TABLE public.volunteer_roster (
+    id uuid PRIMARY KEY,
+    title text NOT NULL,
+    event_date date,
+    description text,
+    assigned_user_id uuid,
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    event_id uuid,
+    church_id uuid,
+    max_capacity integer,
+    is_active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE public.volunteer_signups (
+    id uuid PRIMARY KEY,
+    slot_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    user_email text
+);
+
+ALTER TABLE public.volunteer_roster ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.volunteer_signups ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.volunteer_roster TO anon, authenticated;
+GRANT INSERT ON public.volunteer_signups TO authenticated;
+GRANT SELECT ON public.profiles TO authenticated;
+
+CREATE VIEW public.church_volunteer_roster AS
+SELECT id,title,description,event_date,church_id,max_capacity,is_active
+FROM public.volunteer_roster;
+
+CREATE OR REPLACE FUNCTION public.get_volunteer_slot_summaries(uuid[])
+RETURNS TABLE(slot_id uuid,signup_count bigint,is_signed_up_by_me boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path TO ''
 AS $function$
-DECLARE
-    v_today date := (pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date;
+    SELECT NULL::uuid,0::bigint,false WHERE false;
+$function$;
+
+INSERT INTO public.profiles(id,status,is_blocked)
+VALUES ('00000000-0000-0000-0000-000000000099','active',false);
+
+INSERT INTO public.volunteer_roster(id,title,event_date,church_id)
+VALUES
+(
+    '00000000-0000-0000-0000-000000000001',
+    'Already-past slot',
+    (pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date - 1,
+    '00000000-0000-0000-0000-00000000c001'
+),
+(
+    '00000000-0000-0000-0000-000000000002',
+    'Future slot moved into the past',
+    (pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date + 1,
+    '00000000-0000-0000-0000-00000000c001'
+),
+(
+    '00000000-0000-0000-0000-000000000003',
+    'Future slot archived by manager',
+    (pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date + 2,
+    '00000000-0000-0000-0000-00000000c001'
+),
+(
+    '00000000-0000-0000-0000-000000000004',
+    'Future slot available for signup',
+    (pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date + 3,
+    '00000000-0000-0000-0000-00000000c001'
+);
+
+CREATE SCHEMA cron;
+CREATE TABLE cron.job (
+    jobid bigserial PRIMARY KEY,
+    jobname text NOT NULL,
+    schedule text NOT NULL,
+    command text NOT NULL,
+    active boolean NOT NULL DEFAULT true
+);
+
+CREATE OR REPLACE FUNCTION cron.schedule(text,text,text)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_id bigint;
 BEGIN
-    IF NEW.event_date IS NOT NULL AND NEW.event_date < v_today THEN
-        NEW.is_active := false;
-        NEW.is_archived := true;
-        NEW.archived_at := COALESCE(NEW.archived_at, pg_catalog.clock_timestamp());
-    ELSIF NEW.is_archived IS TRUE THEN
-        NEW.is_active := false;
-        NEW.archived_at := COALESCE(NEW.archived_at, pg_catalog.clock_timestamp());
-    ELSE
-        NEW.archived_at := NULL;
-    END IF;
-    RETURN NEW;
+    INSERT INTO cron.job(jobname,schedule,command)
+    VALUES ($1,$2,$3)
+    RETURNING jobid INTO v_id;
+    RETURN v_id;
 END;
 $function$;
 
-CREATE TRIGGER trg_archive_past_volunteer_slot_before_write
-BEFORE INSERT OR UPDATE OF event_date, is_active, is_archived
-ON public.volunteer_roster
-FOR EACH ROW
-EXECUTE FUNCTION private.archive_past_volunteer_slot_before_write();
-
-CREATE OR REPLACE FUNCTION public.archive_past_church_volunteer_slots()
-RETURNS integer
+CREATE OR REPLACE FUNCTION cron.unschedule(bigint)
+RETURNS boolean
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO ''
 AS $function$
-DECLARE
-    v_archived integer;
 BEGIN
-    UPDATE public.volunteer_roster
-       SET is_active = false,
-           is_archived = true,
-           archived_at = COALESCE(archived_at, pg_catalog.clock_timestamp())
-     WHERE event_date IS NOT NULL
-       AND event_date < (
-            pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala'
-       )::date
-       AND (is_archived IS FALSE OR is_active IS TRUE);
-
-    GET DIAGNOSTICS v_archived = ROW_COUNT;
-    RETURN v_archived;
+    DELETE FROM cron.job WHERE jobid=$1;
+    RETURN FOUND;
 END;
 $function$;
+
+-- The first run adds the columns, archives expired rows, installs enforcement,
+-- and schedules the daily Kampala-midnight archive job.
+\\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql
+
+-- The second run must preserve the same policy/trigger set and one cron job.
+\\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql
 
 DO $assert_volunteer_archive$
 DECLARE
     v_today date := (pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date;
+    v_policy_count integer;
+    v_trigger_count integer;
 BEGIN
-    INSERT INTO public.volunteer_roster(id,event_date)
-    VALUES (1,v_today - 1),(2,v_today + 1),(3,v_today + 1);
-
-    IF NOT EXISTS (SELECT 1 FROM public.volunteer_roster
-                    WHERE id=1 AND is_active IS FALSE AND is_archived IS TRUE AND archived_at IS NOT NULL) THEN
-        RAISE EXCEPTION 'A past volunteer slot was not archived on insert.';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.volunteer_roster
-                    WHERE id=2 AND is_active IS TRUE AND is_archived IS FALSE AND archived_at IS NULL) THEN
-        RAISE EXCEPTION 'A future volunteer slot was incorrectly archived.';
+    IF NOT EXISTS (
+        SELECT 1 FROM public.volunteer_roster
+         WHERE id='00000000-0000-0000-0000-000000000001'
+           AND is_active IS FALSE AND is_archived IS TRUE AND archived_at IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'The historical past volunteer slot was not backfilled as archived.';
     END IF;
 
-    UPDATE public.volunteer_roster SET event_date=v_today - 1 WHERE id=2;
-    IF NOT EXISTS (SELECT 1 FROM public.volunteer_roster
-                    WHERE id=2 AND is_active IS FALSE AND is_archived IS TRUE AND archived_at IS NOT NULL) THEN
-        RAISE EXCEPTION 'A slot moved into the past was not archived.';
+    IF NOT EXISTS (
+        SELECT 1 FROM public.volunteer_roster
+         WHERE id='00000000-0000-0000-0000-000000000004'
+           AND is_active IS TRUE AND is_archived IS FALSE AND archived_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'The future volunteer slot was incorrectly archived.';
     END IF;
 
-    UPDATE public.volunteer_roster SET is_archived=true WHERE id=3;
-    IF NOT EXISTS (SELECT 1 FROM public.volunteer_roster
-                    WHERE id=3 AND is_active IS FALSE AND is_archived IS TRUE AND archived_at IS NOT NULL) THEN
+    UPDATE public.volunteer_roster
+       SET event_date=v_today - 1
+     WHERE id='00000000-0000-0000-0000-000000000002';
+    IF NOT EXISTS (
+        SELECT 1 FROM public.volunteer_roster
+         WHERE id='00000000-0000-0000-0000-000000000002'
+           AND is_active IS FALSE AND is_archived IS TRUE AND archived_at IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'A slot moved into the past was not archived by the row trigger.';
+    END IF;
+
+    UPDATE public.volunteer_roster
+       SET is_archived=true
+     WHERE id='00000000-0000-0000-0000-000000000003';
+    IF NOT EXISTS (
+        SELECT 1 FROM public.volunteer_roster
+         WHERE id='00000000-0000-0000-0000-000000000003'
+           AND is_active IS FALSE AND is_archived IS TRUE AND archived_at IS NOT NULL
+    ) THEN
         RAISE EXCEPTION 'A manually archived future slot remained active.';
     END IF;
 
     UPDATE public.volunteer_roster
-       SET is_active=true, is_archived=false, archived_at=NULL
-     WHERE id=2;
-    IF NOT EXISTS (SELECT 1 FROM public.volunteer_roster
-                    WHERE id=2 AND is_active IS FALSE AND is_archived IS TRUE) THEN
+       SET is_active=true,is_archived=false,archived_at=NULL
+     WHERE id='00000000-0000-0000-0000-000000000002';
+    IF NOT EXISTS (
+        SELECT 1 FROM public.volunteer_roster
+         WHERE id='00000000-0000-0000-0000-000000000002'
+           AND is_active IS FALSE AND is_archived IS TRUE
+    ) THEN
         RAISE EXCEPTION 'A past volunteer slot was reopened by an update.';
     END IF;
 
     IF public.archive_past_church_volunteer_slots() <> 0 THEN
         RAISE EXCEPTION 'Volunteer archive scheduler was not idempotent.';
     END IF;
+
+    SELECT count(*)::integer INTO v_policy_count
+      FROM pg_catalog.pg_policies
+     WHERE schemaname='public'
+       AND ((tablename='volunteer_roster' AND policyname IN (
+                'volunteer_roster_anon_active_select',
+                'volunteer_roster_authenticated_select'))
+         OR (tablename='volunteer_signups' AND policyname='volunteer_signups_own_insert'));
+    IF v_policy_count <> 3 THEN
+        RAISE EXCEPTION 'Expected three archive-aware volunteer policies, found %.',v_policy_count;
+    END IF;
+
+    SELECT count(*)::integer INTO v_trigger_count
+      FROM pg_catalog.pg_trigger
+     WHERE tgrelid='public.volunteer_roster'::regclass
+       AND tgname='trg_archive_past_volunteer_slot_before_write'
+       AND NOT tgisinternal;
+    IF v_trigger_count <> 1 THEN
+        RAISE EXCEPTION 'Expected exactly one volunteer archive trigger, found %.',v_trigger_count;
+    END IF;
+
+    IF (SELECT count(*) FROM cron.job WHERE jobname='bm-archive-past-volunteer-slots') <> 1
+       OR NOT EXISTS (
+           SELECT 1 FROM cron.job
+            WHERE jobname='bm-archive-past-volunteer-slots'
+              AND schedule='0 21 * * *' AND active IS TRUE
+              AND command='SELECT public.archive_past_church_volunteer_slots();'
+       ) THEN
+        RAISE EXCEPTION 'Volunteer archive cron job was not scheduled exactly once at Kampala midnight.';
+    END IF;
 END;
 $assert_volunteer_archive$;
+
+-- Anonymous users can see only the still-active future slot.
+SET ROLE anon;
+DO $assert_anon_roster$
+DECLARE v_visible integer;
+BEGIN
+    SELECT count(*)::integer INTO v_visible FROM public.volunteer_roster;
+    IF v_visible <> 1 THEN
+        RAISE EXCEPTION 'Anonymous volunteer board must hide archived/past slots; visible=%',v_visible;
+    END IF;
+END;
+$assert_anon_roster$;
+RESET ROLE;
+
+-- Authenticated members cannot sign up for an archived slot but can still
+-- sign up for an active future slot in an approved church.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000099',false);
+SELECT pg_catalog.set_config('request.jwt.claims','{"email":"member@example.test"}',false);
+DO $assert_signup_policy$
+BEGIN
+    BEGIN
+        INSERT INTO public.volunteer_signups(id,slot_id,user_id,user_email)
+        VALUES (
+            '00000000-0000-0000-0000-000000000101',
+            '00000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000099',
+            'member@example.test'
+        );
+        RAISE EXCEPTION 'An authenticated member was able to sign up for an archived slot.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    INSERT INTO public.volunteer_signups(id,slot_id,user_id,user_email)
+    VALUES (
+        '00000000-0000-0000-0000-000000000104',
+        '00000000-0000-0000-0000-000000000004',
+        '00000000-0000-0000-0000-000000000099',
+        'member@example.test'
+    );
+END;
+$assert_signup_policy$;
+RESET ROLE;
+
+DO $assert_volunteer_summary$
+DECLARE v_count integer;
+BEGIN
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000099',true);
+    SELECT count(*)::integer
+      INTO v_count
+      FROM public.get_volunteer_slot_summaries(ARRAY[
+          '00000000-0000-0000-0000-000000000001'::uuid,
+          '00000000-0000-0000-0000-000000000004'::uuid
+      ]);
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Volunteer slot summaries must exclude archived slots.';
+    END IF;
+END;
+$assert_volunteer_summary$;
 
 DO $assert_updated_at_columns$
 BEGIN
