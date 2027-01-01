@@ -89,8 +89,6 @@ VALUES (
     'org-applicant', 'Organisation Applicant', 'Organisation Applicant', 'org-applicant@example.test'
 );
 
-\ir ../supabase/migrations/20261231100000_m2_organization_registration_applications.sql
-\ir ../supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql
 
 CREATE OR REPLACE FUNCTION pg_temp.assert_true(p_condition boolean, p_message text)
 RETURNS void LANGUAGE plpgsql AS $function$

@@ -1,0 +1,124 @@
+/* Shared organization workspace refinements.
+   Global sidebar and typography are supplied by workspace-nav.css and
+   believersmeet-brand.css. Keep this file focused on page content. */
+body.bm-org-workspace {
+  font-family: var(--bm-font-family) !important;
+  color: var(--bm-color-text-main, #111827);
+  background: var(--bm-workspace-bg, #f1f2f6) !important;
+}
+body.bm-org-workspace main {
+  width: min(100%, 1440px);
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 28px clamp(16px, 2.4vw, 36px) 56px;
+}
+body.bm-org-workspace .bm-gov-card,
+body.bm-org-workspace .audit-card,
+body.bm-org-workspace .bm-collab-card,
+body.bm-org-workspace .bm-intel-card,
+body.bm-org-workspace .bm-aff-card {
+  border: 1px solid var(--bm-color-border, #e5e7eb) !important;
+  border-radius: var(--bm-radius-card, 1rem) !important;
+  background: var(--bm-color-surface-card, #fff) !important;
+  box-shadow: var(--bm-shadow-sm, 0 1px 2px rgba(0,0,0,.05)) !important;
+}
+body.bm-org-workspace .bm-gov-label,
+body.bm-org-workspace .audit-label,
+body.bm-org-workspace .bm-collab-label,
+body.bm-org-workspace .bm-intel-label,
+body.bm-org-workspace .bm-aff-label {
+  color: var(--bm-color-text-muted, #6b7280) !important;
+  font-size: .72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: .08em !important;
+  line-height: 1.4 !important;
+  text-transform: uppercase !important;
+}
+body.bm-org-workspace .bm-gov-input,
+body.bm-org-workspace .bm-gov-select,
+body.bm-org-workspace .audit-select,
+body.bm-org-workspace .bm-collab-control,
+body.bm-org-workspace .bm-intel-control,
+body.bm-org-workspace .bm-aff-field {
+  min-height: var(--bm-control-min-height, 2.75rem);
+  border: 1px solid var(--bm-color-border-strong, #d1d5db) !important;
+  border-radius: var(--bm-radius-control, .75rem) !important;
+  background: #fff !important;
+  color: var(--bm-color-text-main, #111827) !important;
+  font: inherit !important;
+}
+body.bm-org-workspace .bm-gov-input:focus,
+body.bm-org-workspace .bm-gov-select:focus,
+body.bm-org-workspace .audit-select:focus,
+body.bm-org-workspace .bm-collab-control:focus,
+body.bm-org-workspace .bm-intel-control:focus,
+body.bm-org-workspace .bm-aff-field:focus {
+  outline: 0 !important;
+  border-color: var(--bm-color-primary-brand, #2563eb) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .13) !important;
+}
+body.bm-org-workspace .bm-gov-action,
+body.bm-org-workspace .bm-gov-button,
+body.bm-org-workspace .bm-collab-button,
+body.bm-org-workspace .bm-aff-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.45rem;
+  border-radius: var(--bm-radius-button, .75rem) !important;
+  padding: .55rem .85rem !important;
+  font: inherit !important;
+  font-size: .82rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+body.bm-org-workspace .bm-gov-action.primary,
+body.bm-org-workspace .bm-collab-button.primary,
+body.bm-org-workspace .bm-aff-action.primary {
+  border-color: var(--bm-color-primary-brand, #2563eb) !important;
+  background: var(--bm-color-primary-brand, #2563eb) !important;
+  color: #fff !important;
+}
+body.bm-org-workspace .bm-gov-action.primary:hover,
+body.bm-org-workspace .bm-collab-button.primary:hover,
+body.bm-org-workspace .bm-aff-action.primary:hover {
+  border-color: var(--bm-color-interactive-hover, #1d4ed8) !important;
+  background: var(--bm-color-interactive-hover, #1d4ed8) !important;
+}
+body.bm-org-workspace .bm-gov-table th { background: #f6f8fc; }
+body.bm-org-workspace .bm-gov-table td { border-color: #edf1f7; }
+body.bm-org-workspace main section[id$="-loading"],
+body.bm-org-workspace main section[id$="-error"] { scroll-margin-top: 24px; }
+
+/* In-page Governance section anchors are secondary to the global sidebar. */
+body.bm-org-page-governance main > nav[aria-label="Organization Governance sections"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: -7px 0 22px !important;
+  padding: 0 0 12px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--bm-color-border, #e5e7eb) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.bm-org-page-governance main > nav[aria-label="Organization Governance sections"] a {
+  min-height: 2.1rem;
+  padding: .45rem .65rem !important;
+  border-radius: .5rem !important;
+  font-size: .82rem !important;
+  font-weight: 600 !important;
+}
+@media (max-width: 900px) {
+  body.bm-org-workspace main { padding-inline: 18px; }
+}
+@media (max-width: 640px) {
+  body.bm-org-workspace main { padding: 20px 13px 38px; }
+  body.bm-org-page-governance main > nav[aria-label="Organization Governance sections"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 9px !important;
+  }
+}

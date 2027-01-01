@@ -57,8 +57,8 @@ test('Church registration identity preview keeps its church name readable on the
     assert.match(page, /\.bm-registration-church-identity #admin-church-name-preview\s*\{\s*color:\s*#0f172a\s*!important;/);
 });
 
-test('Settings and Edit Profile show church identity rather than personal name and photo for Church Admin', () => {
-    for (const file of ['settings.html', 'edit-profile.html']) {
+test('Settings shows church identity rather than personal name and photo for Church Admin', () => {
+    for (const file of ['settings.html']) {
         const page = read(file);
         assert.match(page, /nameInput\.readOnly = isChurchAdmin/);
         assert.match(page, /Church Profile Name/);

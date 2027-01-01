@@ -8,6 +8,7 @@
 
 \ir m2-organization-core-postgres17.runtime.sql
 
+
 -- Bring the minimal M2 core fixture profile row shape up to the full existing
 -- application profile contract used by governance directory and invitations.
 ALTER TABLE public.profiles
@@ -95,13 +96,36 @@ CREATE TABLE public.rsvps (
     status text
 );
 
+-- Apply the actual M2 parent-organization and additional-branch migrations
+-- before P3.1. The governance RPCs query the real private application table.
+CREATE OR REPLACE FUNCTION public.submit_church_application(
+    p_name text,
+    p_location text,
+    p_address text,
+    p_logo_url text,
+    p_admin_position text,
+    p_country_code text,
+    p_billing_currency text,
+    p_admin_phone text
+)
+RETURNS TABLE (church_id uuid, join_code text)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT NULL::uuid, NULL::text WHERE false;
+$function$;
+
+\ir ../supabase/migrations/20261231100000_m2_organization_registration_applications.sql
+\ir ../supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql
+
 -- Ordered P3 release migrations: governance, delegation, audit, invitations,
 -- collaboration, then privacy-preserving network and activity intelligence.
-\ir ../supabase/migrations/20261230150000_p31_organization_governance_read_model.sql
-\ir ../supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql
-\ir ../supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql
-\ir ../supabase/migrations/20261230180000_p31_governance_audit_read_model.sql
-\ir ../supabase/migrations/20261230190000_p31_organization_member_invitations.sql
+\ir ../supabase/migrations/20270101120000_p31_organization_governance_read_model.sql
+\ir ../supabase/migrations/20270101130000_p31_organization_role_lifecycle.sql
+\ir ../supabase/migrations/20270101140000_p31_branch_role_lifecycle.sql
+\ir ../supabase/migrations/20270101150000_p31_governance_audit_read_model.sql
+\ir ../supabase/migrations/20270101160000_p31_organization_member_invitations.sql
 \ir ../supabase/migrations/20261230200000_p32_inter_branch_collaborations.sql
 \ir ../supabase/migrations/20261230210000_p33_network_intelligence_foundation.sql
 \ir ../supabase/migrations/20261230220000_p33_event_programme_intelligence.sql

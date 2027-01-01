@@ -20,46 +20,98 @@ test('Profile fellowship directory uses the approved, limited directory RPC for 
     assert.match(html, /function processDirectoryRecords\(sameChurchMembers, otherChurchMembers, churches/);
 });
 
-test('Profile exposes all approved church communities and keeps member lookup independent of church-logo lookup', () => {
-    const html = read('profile.html');
-    assert.match(html, /let approvedChurchesDataset = \[\]/);
-    assert.match(html, /get_chat_directory', \{ p_same_church: false \}/);
-    assert.match(html, /churchesResult\.error/);
-    assert.match(html, /renderOtherChurchesPicker\(dataset\)/);
-    assert.match(html, /filterDirectoryByChurch\(churchId\)/);
-    assert.match(html, /activeDirectoryChurchFilter/);
-    assert.match(html, /approvedChurchesDataset\.filter\(church => church\.id && church\.id !== ownChurchId\)/);
-    assert.match(html, /No friend request is needed/);
+test('Profile keeps incoming-request projections while Fellowship Connect owns member discovery', () => {
+    const profile = read('profile.html');
+    assert.match(profile, /let approvedChurchesDataset = \[\]/);
+
+    const loaderStart = profile.indexOf('async function fetchDirectoryRecords()');
+    const loaderEnd = profile.indexOf('function processDirectoryRecords(', loaderStart);
+    assert.ok(loaderStart >= 0 && loaderEnd > loaderStart);
+    const loader = profile.slice(loaderStart, loaderEnd);
+
+    assert.match(loader, /churchesResult\.error/);
+    assert.match(loader, /const failure = sameChurchResult\.error \|\| otherChurchResult\.error/);
+    assert.doesNotMatch(loader, /from\('profiles'\)/);
+
+    const processStart = profile.indexOf('function processDirectoryRecords(');
+    const processEnd = profile.indexOf('async function handleProfileUpdateSubmission(', processStart);
+    assert.ok(processStart >= 0 && processEnd > processStart);
+    const processor = profile.slice(processStart, processEnd);
+    assert.match(processor, /only to populate incoming/);
+    assert.match(processor, /fellowMembersDataset = Array\.isArray/);
+    assert.match(processor, /otherMembersDataset = Array\.isArray/);
+    assert.doesNotMatch(processor, /renderOtherChurchesPicker|filterDirectoryByChurch|renderDirectoryCards/);
+
+    const page = read('fellowship-connect.html');
+    const script = read('js/fellowship-connect.js');
+    assert.match(page, /id="connect-same-church"/);
+    assert.match(page, /id="connect-other-churches"/);
+    assert.match(page, /id="fellowship-search"/);
+
+    const discoveryStart = script.indexOf('async function loadDiscoveryProfiles()');
+    const discoveryEnd = script.indexOf('function getFilteredProfiles()', discoveryStart);
+    assert.ok(discoveryStart >= 0 && discoveryEnd > discoveryStart);
+    const discovery = script.slice(discoveryStart, discoveryEnd);
+
+    assert.match(discovery, /rpc\('get_chat_directory',\s*\{\s*p_same_church:\s*true\s*\}\)/);
+    assert.match(discovery, /rpc\('get_chat_directory',\s*\{\s*p_same_church:\s*false\s*\}\)/);
+    assert.match(discovery, /from\('church_directory'\)/);
+    assert.match(discovery, /otherChurchProfiles = Array\.isArray\(otherResult\.data\)/);
+    assert.match(discovery, /filter\(member => member && member\.id\)/);
+    assert.match(discovery, /churchMap\.get\(member\.church_id\)/);
+    assert.doesNotMatch(discovery, /\.from\('profiles'\)/, 'member discovery must use the approved directory RPC');
 });
 
-test('Cross-church connection requests use server RPCs and render request state', () => {
-    const html = read('profile.html');
-    const sendStart = html.indexOf('async function sendConnectionRequest(');
-    const sendEnd = html.indexOf('async function acceptRequest(', sendStart);
-    assert.ok(sendStart >= 0 && sendEnd > sendStart, 'connection request handlers must exist');
-    const send = html.slice(sendStart, sendEnd);
-    assert.match(send, /rpc\('request_connection'/);
-    assert.match(send, /p_recipient_id:\s*recipientId/);
+test('Cross-church connection requests use server RPCs and render request state in their owning workspaces', () => {
+    const profile = read('profile.html');
 
-    const responseStart = html.indexOf('async function acceptRequest(');
-    const responseEnd = html.indexOf('function safeDirectoryImageUrl(', responseStart);
-    assert.ok(responseStart >= 0 && responseEnd > responseStart, 'incoming request response handlers must exist');
-    const response = html.slice(responseStart, responseEnd);
+    const pendingStart = profile.indexOf('async function fetchPendingRequests()');
+    const pendingEnd = profile.indexOf('async function refreshConnectionViews()', pendingStart);
+    assert.ok(pendingStart >= 0 && pendingEnd > pendingStart, 'incoming request renderer must exist');
+    const pending = profile.slice(pendingStart, pendingEnd);
+    assert.match(pending, /member\.connection_status === 'pending'/);
+    assert.match(pending, /member\.connection_requester_id === member\.id/);
+    assert.match(pending, /Boolean\(member\.connection_id\)/);
+    assert.match(pending, /acceptRequest\('\$\{sender\.connection_id\}'\)/);
+    assert.match(pending, /declineRequest\('\$\{sender\.connection_id\}'\)/);
+    assert.match(pending, /sender\.churches\?\.name/);
+
+    const responseStart = profile.indexOf('async function acceptRequest(');
+    const responseEnd = profile.indexOf('function safeDirectoryImageUrl(', responseStart);
+    assert.ok(responseStart >= 0 && responseEnd > responseStart, 'incoming response handlers must exist');
+    const response = profile.slice(responseStart, responseEnd);
     assert.match(response, /rpc\('respond_to_connection'/);
     assert.match(response, /p_response:\s*'accepted'/);
     assert.match(response, /p_response:\s*'rejected'/);
+    assert.match(response, /data\?\.status !== 'accepted'/);
+    assert.match(response, /data\?\.status !== 'rejected'/);
 
-    const rendererStart = html.indexOf('function connectionActionMarkup(');
-    const rendererEnd = html.indexOf('function renderDirectoryCards(', rendererStart);
-    assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
-    const renderer = html.slice(rendererStart, rendererEnd);
+    const script = read('js/fellowship-connect.js');
+    const renderStart = script.indexOf('async function renderCurrentDiscoveryCard()');
+    const renderEnd = script.indexOf('function setFellowshipStoryFeedback(', renderStart);
+    assert.ok(renderStart >= 0 && renderEnd > renderStart, 'Fellowship Connect discovery renderer must exist');
+    const renderer = script.slice(renderStart, renderEnd);
     assert.match(renderer, /Connected/);
     assert.match(renderer, /Request sent/);
     assert.match(renderer, /Review request/);
-    assert.match(renderer, /Send again/);
-    assert.match(html, /connection_requester_id === member\.id/);
-    assert.match(html, /sender\.churches\?\.name/);
-    assert.doesNotMatch(html, /member-profile\.html\?id=\$\{(?:sender|member)\.id\}/, 'limited directory projections must not link to full private profiles');
+    assert.match(renderer, /Resend request/);
+    assert.match(renderer, /connection_requester_id/);
+    assert.match(renderer, /sendFellowshipConnectionRequest/);
+
+    const sendStart = script.indexOf('async function sendFellowshipConnectionRequest(');
+    const sendEnd = script.indexOf('function openFellowshipMemberProfile(', sendStart);
+    assert.ok(sendStart >= 0 && sendEnd > sendStart, 'outgoing request handler must exist');
+    const send = script.slice(sendStart, sendEnd);
+    assert.match(send, /rpc\('request_connection',\s*\{\s*p_recipient_id:\s*receiverId\s*\}\)/);
+    assert.match(send, /data\?\.status === 'accepted'/);
+    assert.match(send, /data\?\.status === 'pending'/);
+
+    const chatStart = script.indexOf('async function openFellowshipChat(');
+    const chatEnd = script.indexOf('\n    }', chatStart);
+    assert.ok(chatStart >= 0 && chatEnd > chatStart);
+    const chat = script.slice(chatStart, chatEnd + 6);
+    assert.match(chat, /rpc\('get_chat_contact'/);
+    assert.match(chat, /connection_status !== 'accepted'/);
 });
 
 test('Settings keeps church membership read-only and directs unlinked members to Join Church', () => {

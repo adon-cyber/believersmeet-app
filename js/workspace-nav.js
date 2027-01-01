@@ -278,37 +278,56 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare || canManageOrganizationGovernance || canAccessOrganizationGovernanceAudit || canAccessBranchCollaborations || canAccessNetworkIntelligence || canAccessOrganizationAffiliations) {
-            const adminItems = [];
-            if (canSeeAdmin || canManageChurchContent) {
-                adminItems.push(
-                    { href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' }
-                );
-            }
-            if (canManageLeadershipRouting) {
-                adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
-            }
-            if (canManagePastoralCare) {
-                adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
-            }
-            if (canManageOrganizationGovernance) {
-                adminItems.push({ href: 'organization-governance.html', label: 'Organization Governance', icon: 'fa-building-shield' });
-            }
-            if (canAccessOrganizationGovernanceAudit) {
-                adminItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
-            }
-            if (canAccessBranchCollaborations) {
-                adminItems.push({ href: 'branch-collaborations.html', label: 'Branch Collaborations', icon: 'fa-people-arrows-left-right' });
-            }
-            if (canAccessNetworkIntelligence) {
-                adminItems.push({ href: 'organization-intelligence.html', label: 'Network Intelligence', icon: 'fa-chart-pie' });
-            }
-            if (canAccessOrganizationAffiliations) {
-                adminItems.push({ href: 'organization-affiliations.html', label: 'Network Affiliations', icon: 'fa-handshake' });
-            }
-            if (adminItems.length) {
-                sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
-            }
+        // Keep Organization Governance and its History together as one
+        // workspace. The server-backed flags still control each destination.
+        const organizationSections = [];
+        const governanceItems = [];
+        if (canManageOrganizationGovernance) {
+            governanceItems.push({ href: 'organization-governance.html', label: 'Governance Overview', icon: 'fa-building-shield' });
+        }
+        if (canAccessOrganizationGovernanceAudit) {
+            governanceItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
+        }
+        if (governanceItems.length) {
+            organizationSections.push({ label: 'Organization Governance', icon: 'fa-building-shield', open: true, items: governanceItems });
+        }
+
+        // Network-level tools are grouped separately from day-to-day church
+        // administration so the governance workspace is easy to find.
+        const networkItems = [];
+        if (canAccessBranchCollaborations) {
+            networkItems.push({ href: 'branch-collaborations.html', label: 'Branch Collaborations', icon: 'fa-people-arrows-left-right' });
+        }
+        if (canAccessNetworkIntelligence) {
+            networkItems.push({ href: 'organization-intelligence.html', label: 'Network Intelligence', icon: 'fa-chart-pie' });
+        }
+        if (canAccessOrganizationAffiliations) {
+            networkItems.push({ href: 'organization-affiliations.html', label: 'Network Affiliations', icon: 'fa-handshake' });
+        }
+        if (networkItems.length) {
+            organizationSections.push({ label: 'Organization Network', icon: 'fa-diagram-project', open: true, items: networkItems });
+        }
+
+        // Put organization workspaces immediately below the main Workspace section.
+        if (organizationSections.length) sections.splice(1, 0, ...organizationSections);
+
+        // Administration contains operational setup, not organization-level
+        // governance or network oversight.
+        const adminItems = [];
+        if (canSeeAdmin || canManageChurchContent) {
+            adminItems.push({ href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' });
+        }
+        if (canManageLeadershipRouting) {
+            adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
+        }
+        if (canManagePastoralCare) {
+            adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
+        }
+        if (adminItems.length) {
+            const adminSection = { label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems };
+            const resourcesIndex = sections.findIndex(section => section.label === 'Resources');
+            if (resourcesIndex >= 0) sections.splice(resourcesIndex, 0, adminSection);
+            else sections.push(adminSection);
         }
 
         // Platform-only section links replace the old second Super Admin navbar.
