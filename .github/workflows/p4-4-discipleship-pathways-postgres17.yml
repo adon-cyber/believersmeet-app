@@ -1,0 +1,51 @@
+name: P4.4 Discipleship Pathways PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p4-3c-certificates-verification-20270101
+  push:
+    branches:
+      - work/p4-4-discipleship-pathways-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  p44-pathways:
+    name: p4-4-pathways-progression-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p44_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p44_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check P4.4 static security and UI contracts
+        run: node --test tests/p4-4-discipleship-pathways.static.test.cjs
+
+      - name: Replay M2 through P4.4 in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p44_test" \
+              --set ON_ERROR_STOP=1 \
+              --file p4-4-discipleship-pathways.postgres.sql
