@@ -56,6 +56,16 @@ test('first and second attestation are separate actions; self-attestation and no
   const revoke = functionSection('public.revoke_my_discipleship_adult_verification');
   assert.ok(revoke.includes('private.discipleship_user_is_branch_admin'));
   assert.ok(revoke.includes('p_revocation_code IS NULL'));
+  assert.ok(revoke.includes('FOR UPDATE'));
+  assert.ok(revoke.includes('public.end_my_discipleship_mentor_assignment'));
+  assert.ok(revoke.includes("assignment.assignment_status IN ('proposed', 'mentor_accepted', 'active')"));
+  const ownHistory = functionSection('public.list_my_discipleship_mentorships');
+  assert.ok(ownHistory.includes('private.discipleship_user_is_verified_adult'));
+  assert.ok(!ownHistory.includes("AND private.discipleship_user_is_verified_adult(\n            assignment.learner_user_id"));
+  const adminHistory = functionSection('public.list_my_discipleship_mentor_admin_workspace');
+  assert.ok(adminHistory.includes('private.discipleship_user_is_verified_adult'));
+  assert.ok(adminHistory.includes('has_current_eligibility'));
+  assert.ok(!adminHistory.includes("AND private.discipleship_user_is_verified_adult(\n            assignment.learner_user_id"));
   assert.ok(functionSection('public.list_my_discipleship_adult_verification_workspace').includes('private.discipleship_user_is_branch_admin'));
 });
 
@@ -86,6 +96,7 @@ test('mentorship proposal, acceptance, consent and read access require verified 
   assert.ok(access.includes('assignment.mentor_user_id'));
   assert.ok(access.includes('assignment.learner_user_id'));
   assert.ok(migration.includes('CREATE TRIGGER discipleship_adult_mentorship_insert_guard'));
+  assert.ok(functionSection('public.revoke_my_discipleship_adult_verification').includes('public.end_my_discipleship_mentor_assignment'));
 });
 
 test('every learner-facing assessment read/write path requires verified adult eligibility', () => {
