@@ -125,11 +125,13 @@ DECLARE
     v_lesson_count integer := 0;
 BEGIN
     IF pg_catalog.jsonb_typeof(NEW.content) IS DISTINCT FROM 'object'
-       OR CASE
-            WHEN pg_catalog.jsonb_typeof(NEW.content->'modules') = 'array'
-                THEN pg_catalog.jsonb_array_length(NEW.content->'modules') NOT BETWEEN 1 AND 100
-            ELSE true
-          END THEN
+       OR (
+            CASE
+                WHEN pg_catalog.jsonb_typeof(NEW.content->'modules') = 'array'
+                    THEN pg_catalog.jsonb_array_length(NEW.content->'modules') NOT BETWEEN 1 AND 100
+                ELSE true
+            END
+          ) THEN
         RAISE EXCEPTION 'A course must contain between 1 and 100 structured modules.'
             USING ERRCODE = '22023';
     END IF;
@@ -158,11 +160,13 @@ BEGIN
         END IF;
         v_module_ids := pg_catalog.array_append(v_module_ids, v_module_id);
 
-        IF CASE
-               WHEN pg_catalog.jsonb_typeof(v_module->'lessons') = 'array'
-                   THEN pg_catalog.jsonb_array_length(v_module->'lessons') NOT BETWEEN 1 AND 100
-               ELSE true
-           END THEN
+        IF (
+            CASE
+                WHEN pg_catalog.jsonb_typeof(v_module->'lessons') = 'array'
+                    THEN pg_catalog.jsonb_array_length(v_module->'lessons') NOT BETWEEN 1 AND 100
+                ELSE true
+            END
+        ) THEN
             RAISE EXCEPTION 'Each module must contain between 1 and 100 lessons.'
                 USING ERRCODE = '22023';
         END IF;
