@@ -82,7 +82,7 @@ test('Governance Overview and History inline scripts remain syntactically valid'
         ['organization-governance.html', governance],
         ['governance-audit.html', history]
     ]) {
-        const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+        const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
             .map((match) => match[1].trim())
             .filter(Boolean);
         assert.ok(scripts.length > 0, file + ' should include its page logic');
