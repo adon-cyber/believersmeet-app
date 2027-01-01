@@ -1,0 +1,51 @@
+name: P4.2 Discipleship Curriculum and Cohorts PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p4-1-discipleship-member-journey-20270101
+  push:
+    branches:
+      - work/p4-2-discipleship-church-admin-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  p4-curriculum-cohorts:
+    name: p4-discipleship-curriculum-cohorts-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p42_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p42_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check P4.2 authorization, branch scope and audit contracts
+        run: node --test tests/p4-2-discipleship-curriculum-cohorts.static.test.cjs
+
+      - name: Replay M2, P3, P4.0 and P4.1, then test P4.2 on PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p42_test" \
+              --set ON_ERROR_STOP=1 \
+              --file p4-2-discipleship-curriculum-cohorts.postgres.sql
