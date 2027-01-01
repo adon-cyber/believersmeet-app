@@ -87,6 +87,10 @@ AS $function$
     );
 $function$;
 
+GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth.uid(), auth.jwt()
+    TO anon, authenticated, service_role;
+
 CREATE TABLE public.profiles (
     id uuid PRIMARY KEY,
     status text NOT NULL,
