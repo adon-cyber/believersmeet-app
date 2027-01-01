@@ -447,7 +447,17 @@ BEGIN
                                          NULLIF(profile.full_name, ''), 'Member'),
                 'verification_status', COALESCE(eligibility.verification_status, 'not_verified'),
                 'first_attestor_user_id', eligibility.first_attested_by,
+                'first_attestor_active', COALESCE(
+                    private.discipleship_user_is_branch_admin(
+                        eligibility.first_attested_by, v_organization_id, p_church_id
+                    ), false
+                ),
                 'second_attestor_user_id', eligibility.second_attested_by,
+                'second_attestor_active', COALESCE(
+                    private.discipleship_user_is_branch_admin(
+                        eligibility.second_attested_by, v_organization_id, p_church_id
+                    ), false
+                ),
                 'first_attested_at', eligibility.first_attested_at,
                 'first_attestor_name', COALESCE(NULLIF(first_attestor.display_name, ''),
                                                 NULLIF(first_attestor.full_name, '')),
