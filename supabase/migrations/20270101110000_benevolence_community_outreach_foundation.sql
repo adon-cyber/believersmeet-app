@@ -24,7 +24,8 @@ BEGIN
 
     IF pg_catalog.to_regprocedure('private.m2_finance_branch_member_is_active(uuid,uuid)') IS NULL
        OR pg_catalog.to_regprocedure('private.m2_finance_user_has_branch_role(uuid,uuid,text)') IS NULL
-       OR pg_catalog.to_regprocedure('public.has_church_financial_permission(uuid,text)') IS NULL THEN
+       OR pg_catalog.to_regprocedure('public.has_church_financial_permission(uuid,text)') IS NULL
+       OR pg_catalog.to_regprocedure('public.accounting_currency_minor_unit(text)') IS NULL THEN
         RAISE EXCEPTION 'Benevolence requires the M2 branch and granular Finance permission helpers.';
     END IF;
 
@@ -717,6 +718,7 @@ BEGIN
         IF v_currency IS NULL OR p_currency IS DISTINCT FROM v_currency
            OR p_amount IS NULL OR p_amount<=0
            OR p_amount::text IN ('NaN','Infinity','-Infinity')
+           OR p_amount<>pg_catalog.round(p_amount,public.accounting_currency_minor_unit(v_currency))
            OR p_fund_id IS NULL OR p_quantity IS NOT NULL OR p_unit IS NOT NULL THEN
             RAISE EXCEPTION 'Financial assistance must use the branch functional currency and an active branch fund.' USING ERRCODE = '22023';
         END IF;
@@ -768,6 +770,7 @@ DECLARE
     v_creator uuid;
     v_applicant uuid;
     v_assessor uuid;
+    v_latest_recommendation text;
     v_awards integer;
 BEGIN
     SELECT c.church_id,c.created_by,c.applicant_profile_id
@@ -781,14 +784,12 @@ BEGIN
         RAISE EXCEPTION 'Provide an approval or decline decision and a 10–500 character reason.' USING ERRCODE = '22023';
     END IF;
     SELECT a.assessor_profile_id,a.recommendation
-      INTO v_assessor,v_creator
+      INTO v_assessor,v_latest_recommendation
       FROM private.benevolence_assessments AS a
      WHERE a.case_id=p_case_id AND a.church_id=v_church_id
      ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
-    IF v_assessor IS NULL OR v_creator IS DISTINCT FROM CASE WHEN p_decision='approve' THEN 'eligible' ELSE v_creator END::text THEN
-        NULL;
-    END IF;
-    IF v_assessor IS NULL OR v_assessor=auth.uid() OR v_assessor= (SELECT created_by FROM private.benevolence_cases WHERE id=p_case_id)
+    IF v_assessor IS NULL OR v_assessor=auth.uid()
+       OR v_assessor=(SELECT c.created_by FROM private.benevolence_cases AS c WHERE c.id=p_case_id)
        OR v_applicant=auth.uid() THEN
         RAISE EXCEPTION 'The decision maker must be independent from the applicant, referrer and latest assessor.' USING ERRCODE = '42501';
     END IF;
@@ -796,6 +797,9 @@ BEGIN
         RAISE EXCEPTION 'Only an assessed case can be decided.' USING ERRCODE = '55000';
     END IF;
     IF p_decision='approve' THEN
+        IF v_latest_recommendation IS DISTINCT FROM 'eligible' THEN
+            RAISE EXCEPTION 'Only a case with a current eligible assessment may be approved.' USING ERRCODE = '42501';
+        END IF;
         SELECT pg_catalog.count(*)::integer INTO v_awards
           FROM private.benevolence_awards AS a
          WHERE a.case_id=p_case_id AND a.church_id=v_church_id AND a.status='draft';
@@ -881,7 +885,7 @@ BEGIN
     IF NOT FOUND OR auth.uid() IS NULL OR NOT private.benevolence_can_work_case(auth.uid(),v_church_id,v_case_id) THEN
         RAISE EXCEPTION 'Only an assigned caseworker or Branch Admin/Pastor may record delivery.' USING ERRCODE = '42501';
     END IF;
-    IF v_status <> 'approved' OR p_recipient_confirmation NOT IN ('confirmed','witnessed','declined')
+    IF v_status <> 'approved' OR p_recipient_confirmation NOT IN ('confirmed','witnessed')
        OR pg_catalog.length(COALESCE(p_delivery_notes,'')) > 1000
        OR p_delivery_method NOT IN ('cash','bank_transfer','mobile_money','goods','voucher','service') THEN
         RAISE EXCEPTION 'This approved award or delivery record is invalid.' USING ERRCODE = '22023';
@@ -891,8 +895,10 @@ BEGIN
         RAISE EXCEPTION 'A witness must be an active member of the same branch.' USING ERRCODE = '42501';
     END IF;
     IF v_type='financial' THEN
-        IF p_delivered_amount IS NULL OR p_delivered_amount<=0
+        IF p_delivery_method NOT IN ('cash','bank_transfer','mobile_money')
+           OR p_delivered_amount IS NULL OR p_delivered_amount<=0
            OR p_delivered_amount::text IN ('NaN','Infinity','-Infinity')
+           OR p_delivered_amount<>pg_catalog.round(p_delivered_amount,public.accounting_currency_minor_unit(v_currency))
            OR p_delivered_quantity IS NOT NULL OR p_currency IS DISTINCT FROM v_currency
            OR NOT EXISTS (
                SELECT 1 FROM private.benevolence_finance_handoffs AS h
@@ -901,7 +907,8 @@ BEGIN
             RAISE EXCEPTION 'Financial delivery requires a linked posted Accounting journal and a positive amount in the award currency.' USING ERRCODE = '42501';
         END IF;
     ELSE
-        IF p_delivered_quantity IS NULL OR p_delivered_quantity<=0
+        IF p_delivery_method NOT IN ('goods','voucher','service')
+           OR p_delivered_quantity IS NULL OR p_delivered_quantity<=0
            OR p_delivered_quantity::text IN ('NaN','Infinity','-Infinity')
            OR p_delivered_amount IS NOT NULL OR p_currency IS NOT NULL THEN
             RAISE EXCEPTION 'Goods and service delivery requires a positive quantity and no monetary fields.' USING ERRCODE = '22023';
@@ -1040,6 +1047,28 @@ BEGIN
     PERFORM private.benevolence_write_audit(v_church_id,p_case_id,auth.uid(),'case_closed',
         pg_catalog.jsonb_build_object('reason',pg_catalog.btrim(p_reason)));
     RETURN true;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.benevolence_list_financial_options(p_church_id uuid)
+RETURNS TABLE(functional_currency text,fund_id uuid,fund_name text,department_id uuid,department_name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+BEGIN
+    IF auth.uid() IS NULL
+       OR NOT private.benevolence_can_manage_branch(auth.uid(),p_church_id)
+       OR NOT public.has_church_financial_permission(p_church_id,'accounting.funds.read')
+       OR NOT public.has_church_financial_permission(p_church_id,'accounting.departments.read') THEN
+        RAISE EXCEPTION 'Branch administration and Finance fund/department read permissions are required.' USING ERRCODE = '42501';
+    END IF;
+    RETURN QUERY
+    SELECT settings.functional_currency,fund.id,fund.fund_name,department.id,department.department_name
+      FROM public.accounting_settings AS settings
+      JOIN public.accounting_funds AS fund ON fund.church_id=settings.church_id AND fund.is_active IS TRUE
+      LEFT JOIN public.accounting_departments AS department
+        ON department.church_id=settings.church_id AND department.is_active IS TRUE
+     WHERE settings.church_id=p_church_id
+     ORDER BY fund.fund_name,department.department_name;
 END;
 $function$;
 
