@@ -31,16 +31,59 @@ BEGIN
         RAISE EXCEPTION 'P4.2 fixture has no primary branch organization.';
     END IF;
 
-    -- Organization Owner manages curriculum templates, but does not gain branch
-    -- publishing authority or individual cohort learner access automatically.
+    -- Create an organization Owner who has no explicit branch membership
+    -- and no branch role. Organization ownership alone must not grant branch
+    -- cohort/publishing administration.
+    INSERT INTO public.profiles (
+        id, username, full_name, display_name, email, role, status, is_blocked
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000012',
+        'owner-without-branch',
+        'Owner Without Branch',
+        'Owner Without Branch',
+        'owner-without-branch@example.test',
+        'member',
+        'active',
+        false
+    );
+
+    INSERT INTO public.organization_memberships (
+        organization_id, user_id, membership_status, membership_source,
+        profile_status_snapshot, profile_is_blocked_snapshot
+    ) VALUES (
+        v_org_id,
+        '20000000-0000-4000-8000-000000000012',
+        'active',
+        'administrator_assignment',
+        'active',
+        false
+    );
+
+    INSERT INTO public.organization_role_assignments (
+        organization_id, user_id, role_code, assignment_status,
+        assignment_source, grant_reason
+    ) VALUES (
+        v_org_id,
+        '20000000-0000-4000-8000-000000000012',
+        'owner',
+        'active',
+        'administrator_assignment',
+        'P4.2 isolated organization owner fixture'
+    );
+
     PERFORM pg_catalog.set_config('request.jwt.claim.sub',
-        '20000000-0000-4000-8000-000000000001', false);
+        '20000000-0000-4000-8000-000000000012', false);
 
     v_options := public.list_my_discipleship_admin_options();
     IF pg_catalog.jsonb_array_length(v_options->'organizations') <> 1
        OR pg_catalog.jsonb_array_length(v_options->'branches') <> 0 THEN
-        RAISE EXCEPTION 'P4.2 owner options did not separate curriculum and branch delegation scopes: %', v_options;
+        RAISE EXCEPTION 'P4.2 owner without branch membership unexpectedly received branch administration options: %', v_options;
     END IF;
+
+    -- The original owner account has the existing branch administration mirror
+    -- needed for the curriculum authoring workflow fixture.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001', false);
 
     v_result := public.create_my_discipleship_curriculum(
         v_org_id,
