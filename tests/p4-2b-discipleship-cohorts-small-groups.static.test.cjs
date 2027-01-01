@@ -116,6 +116,7 @@ test('P4.2-B public RPCs are SECURITY DEFINER with empty search path and authent
     ['public.close_my_discipleship_cohort', 'uuid,text'],
     ['public.list_my_discipleship_cohort_admin_workspace', 'uuid,uuid'],
     ['public.list_my_discipleship_cohorts', 'uuid'],
+    ['public.get_my_discipleship_cohort_participations', 'uuid'],
     ['public.join_my_discipleship_cohort', 'uuid'],
     ['public.leave_my_discipleship_cohort', 'uuid'],
     ['public.list_my_discipleship_facilitated_cohorts', 'uuid']
@@ -148,7 +149,6 @@ test('cohort page uses the shared active branch context and safe DOM text render
     'list_my_discipleship_courses',
     'list_my_discipleship_cohort_groups',
     'list_my_discipleship_cohorts',
-    'list_my_discipleship_admin_workspace',
     'list_my_discipleship_cohort_admin_workspace',
     'list_my_discipleship_cohort_facilitator_candidates',
     'create_my_discipleship_cohort',
