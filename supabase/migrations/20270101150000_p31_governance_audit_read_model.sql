@@ -1,7 +1,7 @@
 -- P3.1-E: permission-filtered organization governance audit history.
 -- Owners/Administrators may see the recorded reason. Auditors receive only
 -- administrative event metadata and never the free-text reason.
--- Candidate only; depends on M2.3/M2.4 and P3.1-A/B audit structures.
+-- Candidate only; apply after the M2 organization-registration and additional-branch migrations and P3.1-A/B audit structures.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -56,14 +56,23 @@ AS $function$
       AND membership.membership_status = 'active'
       AND membership.profile_status_snapshot = 'active'
       AND membership.profile_is_blocked_snapshot IS FALSE
-      -- New organization navigation is reserved for multi-branch organizations.
-      -- Single-branch churches retain their existing church-admin experience.
+      -- Multi-branch organizations and approved parent-organization applicants
+      -- may open governance history; independent single-branch churches retain
+      -- their existing church-admin experience.
       AND (
-          SELECT pg_catalog.count(*)
-          FROM public.church_organization_branches AS approved_branch
-          WHERE approved_branch.organization_id = organization.id
-            AND approved_branch.branch_status = 'approved'
-      ) >= 2
+          (
+              SELECT pg_catalog.count(*)
+              FROM public.church_organization_branches AS approved_branch
+              WHERE approved_branch.organization_id = organization.id
+                AND approved_branch.branch_status = 'approved'
+          ) >= 2
+          OR EXISTS (
+              SELECT 1
+              FROM private.organization_registration_applications AS parent_application
+              WHERE parent_application.organization_id = organization.id
+                AND parent_application.application_status = 'approved'
+          )
+      )
       AND EXISTS (
           SELECT 1
           FROM public.organization_role_assignments AS eligible_role

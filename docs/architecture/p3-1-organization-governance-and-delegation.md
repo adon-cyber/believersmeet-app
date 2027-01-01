@@ -108,7 +108,7 @@ Baseline: M2 organization/branch foundation candidate at `0261bfdfef2539a9ea6464
 
 Give an organisation's authorised leaders a clear, auditable way to manage organisation membership, assign organisation roles, and delegate explicitly scoped branch responsibilities.
 
-A single-branch church must retain its familiar church workspace. Organisation governance controls appear only when an organisation has multiple branches or when an authorised organisation-level administrator opens the organisation workspace.
+An independent single-branch church must retain its familiar church workspace. An approved parent-organisation applicant may open its organization governance workspace from its first approved branch; other organizations become eligible for the multi-branch governance experience once they have at least two approved branches.
 
 The governing rule is:
 

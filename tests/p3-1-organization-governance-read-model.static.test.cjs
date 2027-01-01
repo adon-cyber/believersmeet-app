@@ -5,11 +5,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const migration = read('supabase/migrations/20261230150000_p31_organization_governance_read_model.sql');
-const roleMigration = read('supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql');
-const branchRoleMigration = read('supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql');
-const auditMigration = read('supabase/migrations/20261230180000_p31_governance_audit_read_model.sql');
-const invitationMigration = read('supabase/migrations/20261230190000_p31_organization_member_invitations.sql');
+const migration = read('supabase/migrations/20270101120000_p31_organization_governance_read_model.sql');
+const roleMigration = read('supabase/migrations/20270101130000_p31_organization_role_lifecycle.sql');
+const branchRoleMigration = read('supabase/migrations/20270101140000_p31_branch_role_lifecycle.sql');
+const auditMigration = read('supabase/migrations/20270101150000_p31_governance_audit_read_model.sql');
+const invitationMigration = read('supabase/migrations/20270101160000_p31_organization_member_invitations.sql');
 const runtime = read('tests/p3_1_organization_governance_read_model.postgres.sql');
 const design = read('docs/architecture/p3-1-organization-governance-and-delegation.md');
 
@@ -69,12 +69,18 @@ test('the organization selector exposes only eligible Owner and Administrator op
   assert.match(migration, /membership\.profile_is_blocked_snapshot IS FALSE/);
 });
 
-test('Governance and audit navigation are hidden until at least two approved branches exist', () => {
+test('approved parent organizations receive governance at their first branch while independent single-branch churches stay on the legacy workspace', () => {
   for (const source of [migration, auditMigration]) {
-    assert.match(source, /SELECT pg_catalog\.count\(\*\)[\s\S]*?approved_branch\.organization_id = organization\.id[\s\S]*?approved_branch\.branch_status = 'approved'[\s\S]*?\) >= 2/);
+    assert.match(source, /approved_branch\.organization_id = organization\.id/);
+    assert.match(source, /approved_branch\.branch_status = 'approved'/);
+    assert.match(source, /\) >= 2/);
+    assert.match(source, /FROM private\.organization_registration_applications AS parent_application/);
+    assert.match(source, /parent_application\.application_status = 'approved'/);
   }
-  assert.match(runtime, /single-branch Owner received new organization governance navigation/);
-  assert.match(runtime, /single-branch Owner received new organization audit navigation/);
+  assert.match(runtime, /registered parent organization Owner received governance navigation from its first branch/);
+  assert.match(runtime, /registered parent organization Owner received governance audit navigation from its first branch/);
+  assert.match(runtime, /independent single-branch church Owner received new organization governance navigation/);
+  assert.match(runtime, /independent single-branch church Owner received new organization audit navigation/);
 });
 
 test('the P3.1 design keeps Finance, Pastoral Care and branch authority separate', () => {
