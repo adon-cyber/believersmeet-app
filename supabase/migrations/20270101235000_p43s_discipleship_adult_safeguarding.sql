@@ -2445,12 +2445,16 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-    PERFORM private.assert_discipleship_user_verified_adult(
-        NEW.learner_user_id, NEW.organization_id, NEW.church_id
-    );
-    PERFORM private.assert_discipleship_user_verified_adult(
-        NEW.mentor_user_id, NEW.organization_id, NEW.church_id
-    );
+    -- Terminal lifecycle changes must remain possible after eligibility is
+    -- revoked; every open/proposed/accepted relationship remains gated.
+    IF NEW.assignment_status IN ('proposed', 'mentor_accepted', 'active') THEN
+        PERFORM private.assert_discipleship_user_verified_adult(
+            NEW.learner_user_id, NEW.organization_id, NEW.church_id
+        );
+        PERFORM private.assert_discipleship_user_verified_adult(
+            NEW.mentor_user_id, NEW.organization_id, NEW.church_id
+        );
+    END IF;
     RETURN NEW;
 END;
 $function$;
@@ -2462,9 +2466,11 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-    PERFORM private.assert_discipleship_user_verified_adult(
-        NEW.learner_user_id, NEW.organization_id, NEW.church_id
-    );
+    IF NEW.attempt_status IN ('in_progress', 'submitted') THEN
+        PERFORM private.assert_discipleship_user_verified_adult(
+            NEW.learner_user_id, NEW.organization_id, NEW.church_id
+        );
+    END IF;
     RETURN NEW;
 END;
 $function$;
@@ -2476,9 +2482,14 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-    PERFORM private.assert_discipleship_user_verified_adult(
-        NEW.learner_user_id, NEW.organization_id, NEW.church_id
-    );
+    -- Revoke/replace operations on an existing certificate remain possible.
+    -- A row may enter or remain in the issued state only while eligibility is
+    -- current; new replacement certificates also pass this trigger.
+    IF NEW.certificate_status = 'issued' THEN
+        PERFORM private.assert_discipleship_user_verified_adult(
+            NEW.learner_user_id, NEW.organization_id, NEW.church_id
+        );
+    END IF;
     RETURN NEW;
 END;
 $function$;
@@ -2492,5 +2503,29 @@ REVOKE ALL ON FUNCTION private.guard_discipleship_adult_assessment_insert()
     FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.guard_discipleship_adult_certificate_insert()
     FROM PUBLIC, anon, authenticated, service_role;
+
+
+-- Cover lifecycle updates as well as inserts. Terminal transitions remain
+-- available when eligibility is revoked, but a row cannot enter an active
+-- mentorship, in-progress/submitted assessment or issued-certificate state
+-- without a current verified-adult record.
+DROP TRIGGER IF EXISTS discipleship_adult_mentorship_insert_guard
+    ON private.discipleship_mentor_assignments;
+DROP TRIGGER IF EXISTS discipleship_adult_assessment_insert_guard
+    ON private.discipleship_assessment_attempts;
+DROP TRIGGER IF EXISTS discipleship_adult_certificate_insert_guard
+    ON private.discipleship_certificates;
+
+CREATE TRIGGER discipleship_adult_mentorship_insert_guard
+BEFORE INSERT OR UPDATE ON private.discipleship_mentor_assignments
+FOR EACH ROW EXECUTE FUNCTION private.guard_discipleship_adult_mentorship_insert();
+
+CREATE TRIGGER discipleship_adult_assessment_insert_guard
+BEFORE INSERT OR UPDATE ON private.discipleship_assessment_attempts
+FOR EACH ROW EXECUTE FUNCTION private.guard_discipleship_adult_assessment_insert();
+
+CREATE TRIGGER discipleship_adult_certificate_insert_guard
+BEFORE INSERT OR UPDATE ON private.discipleship_certificates
+FOR EACH ROW EXECUTE FUNCTION private.guard_discipleship_adult_certificate_insert();
 
 COMMIT;
