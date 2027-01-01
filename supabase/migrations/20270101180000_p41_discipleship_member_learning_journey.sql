@@ -688,7 +688,12 @@ BEGIN
     END IF;
     IF p_enrolment_id IS NULL
        OR p_lesson_key IS NULL
-       OR p_lesson_key !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}
+       OR p_lesson_key !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
+       OR p_progress_status IS NULL
+       OR p_progress_status NOT IN ('in_progress', 'completed') THEN
+        RAISE EXCEPTION 'Choose a valid enrolment, lesson and progress state.'
+            USING ERRCODE = '22023';
+    END IF;
 
     SELECT enrolment.*
       INTO v_enrolment
