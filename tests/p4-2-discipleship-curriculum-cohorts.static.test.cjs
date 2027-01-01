@@ -115,6 +115,11 @@ test('Branch publication and cohort administration require explicit branch deleg
 });
 
 test('Facilitator access is assignment-scoped and revoked/blocked users fail closed', () => {
+  const options = functionSection('public.list_my_discipleship_admin_options');
+  assert.ok(options.includes("'curricula'"));
+  assert.ok(options.includes('private.discipleship_course_versions'));
+  assert.ok(options.includes("curriculum.curriculum_status = 'active'"));
+
   const access = functionSection('private.discipleship_user_can_access_cohort');
   assert.ok(access.includes('discipleship_user_is_eligible_branch_member'));
   assert.ok(access.includes('discipleship_user_can_manage_branch'));
