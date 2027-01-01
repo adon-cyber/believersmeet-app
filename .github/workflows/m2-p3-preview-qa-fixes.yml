@@ -1,0 +1,46 @@
+name: M2 P3 Preview QA Fixes
+
+on:
+  push:
+    branches:
+      - work/m2-p3-preview-qa-fixes-20270101
+  pull_request:
+    branches:
+      - work/m2-p3-community-standards-integration-20270101
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-p3-preview-qa-fixes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview-qa-fixes:
+    name: preview-qa-fixes-node-24
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install locked Node dependencies
+        run: npm ci
+
+      - name: Check changed JavaScript syntax
+        run: |
+          node --check js/pastoral-care-admin.js
+          node --check js/workspace-nav.js
+          node --check js/believersmeet-ai-global.js
+
+      - name: Run Pastoral Care, branch authorization and preview QA regression tests
+        run: |
+          node --test \
+            tests/p2-pastoral-care-ui.static.test.cjs \
+            tests/m2-pastoral-care-branch-scope.static.test.cjs \
+            tests/m2-p3-preview-qa-fixes.static.test.cjs
