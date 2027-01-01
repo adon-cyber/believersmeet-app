@@ -239,14 +239,23 @@ AS $function$
       AND membership.membership_status = 'active'
       AND membership.profile_status_snapshot = 'active'
       AND membership.profile_is_blocked_snapshot IS FALSE
-      -- Organization Governance navigation is for multi-branch organizations.
-      -- Existing single-branch church administration remains on its legacy UI.
+      -- Multi-branch organizations and approved parent-organization applicants
+      -- may open governance. Independent single-branch churches retain their
+      -- familiar church-admin workspace until they have a second approved branch.
       AND (
-          SELECT pg_catalog.count(*)
-          FROM public.church_organization_branches AS approved_branch
-          WHERE approved_branch.organization_id = organization.id
-            AND approved_branch.branch_status = 'approved'
-      ) >= 2
+          (
+              SELECT pg_catalog.count(*)
+              FROM public.church_organization_branches AS approved_branch
+              WHERE approved_branch.organization_id = organization.id
+                AND approved_branch.branch_status = 'approved'
+          ) >= 2
+          OR EXISTS (
+              SELECT 1
+              FROM private.organization_registration_applications AS parent_application
+              WHERE parent_application.organization_id = organization.id
+                AND parent_application.application_status = 'approved'
+          )
+      )
       AND EXISTS (
           SELECT 1
           FROM public.organization_role_assignments AS eligible_role

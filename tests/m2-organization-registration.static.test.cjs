@@ -13,6 +13,7 @@ const migration = read('supabase/migrations/20261231100000_m2_organization_regis
 const branchMigration = read('supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql');
 const governance = read('organization-governance.html');
 const runtime = read('tests/m2-organization-registration.postgres.sql');
+const migrationChain = read('tests/p3-release-migration-chain.postgres.sql');
 
 test('public Get Started page distinguishes independent church, organisation and member routes', () => {
   assert.match(signup, /Register a Church/);
@@ -92,13 +93,18 @@ test('database migration stores applications privately and restricts public entr
   assert.match(migration, /application_status = v_status/);
 });
 
-test('runtime fixture covers private access, approval state and initial owner assignment', () => {
+test('runtime fixture applies the real M2 registration and branch migrations before the re-sequenced P3.1 migrations', () => {
   assert.match(runtime, /p3-release-migration-chain\.postgres\.sql/);
   assert.match(runtime, /submit_organization_church_application/);
   assert.match(runtime, /changes_requested/);
   assert.match(runtime, /application_status = 'approved'/);
   assert.match(runtime, /role_code = 'owner'/);
   assert.match(runtime, /private\.organization_registration_applications/);
+  const organizationRegistration = migrationChain.indexOf('20261231100000_m2_organization_registration_applications.sql');
+  const additionalBranch = migrationChain.indexOf('20261231110000_m2_additional_branch_onboarding.sql');
+  const governance = migrationChain.indexOf('20270101120000_p31_organization_governance_read_model.sql');
+  assert.ok(organizationRegistration >= 0 && additionalBranch > organizationRegistration && governance > additionalBranch,
+    'real M2 registration and branch migrations must precede P3.1 governance');
   assert.doesNotMatch(runtime, /namosoubpvwbspuczzqj|tgwbhvutozgcmnthxhzo|SERVICE_ROLE_KEY|SUPABASE_URL/i);
 });
 
