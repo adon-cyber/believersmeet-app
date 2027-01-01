@@ -74,7 +74,7 @@ test('personal reflection remains a prompt and no notes or leader progress surfa
     assert.doesNotMatch(migration, /reflection_note|journal_text|counselling_note|mentor_note/i);
     assert.doesNotMatch(client, /get_all_enrollments|list_member_progress|leader_progress|mentor_notes/i);
     assert.ok(design.includes('No leader-facing individual-progress, roster or per-member completion RPC exists'));
-    assert.ok(design.includes('not sent to the BelieversMeet AI assistant'));
+    assert.ok(design.includes('No discipleship records are sent to the BelieversMeet AI assistant'));
 });
 
 test('published curriculum can be authored only as draft, with ordered validated steps', () => {
@@ -82,8 +82,8 @@ test('published curriculum can be authored only as draft, with ordered validated
     assert.ok(migration.includes('CONSTRAINT discipleship_steps_unique_order UNIQUE (pathway_id, step_order)'));
     assert.ok(migration.includes("step_type IN ('scripture', 'teaching', 'practice', 'reflection')"));
     assert.ok(migration.includes('Add at least one pathway step before publishing.'));
-    assert.ok(client.includes('Publish pathway'));
-    assert.ok(client.includes('Create draft pathway'));
+    assert.ok(page.includes('Publish pathway'));
+    assert.ok(page.includes('Create draft pathway'));
 });
 
 test('step progress is self-attested and completion is calculated server-side', () => {
