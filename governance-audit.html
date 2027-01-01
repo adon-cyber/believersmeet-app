@@ -32,13 +32,13 @@
                 <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Governance History</h1>
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">A secure record of organization and branch role changes, responsibility handovers and the administrative decisions that were recorded.</p>
             </div>
-            <a id="audit-back-link" href="organization-governance.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+            <a id="audit-back-link" href="organization-governance.html" hidden class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Governance
             </a>
         </header>
 
         <nav aria-label="Organization Governance sections" class="mb-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-            <a href="organization-governance.html" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-building-shield" aria-hidden="true"></i> Governance overview</a>
+            <a id="audit-overview-link" href="organization-governance.html" hidden class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-building-shield" aria-hidden="true"></i> Governance overview</a>
             <a href="governance-audit.html" aria-current="page" class="inline-flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-sm font-extrabold text-blue-800"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Governance history</a>
         </nav>
 
@@ -192,7 +192,13 @@
             const match = action.match(/^(organization|branch)_role_(grant|suspend|reactivate|revoke)$/);
             if (!match) return 'Other governance activity recorded';
             const scope = match[1] === 'branch' ? 'Branch' : 'Organization';
-            return scope + ' role ' + humanize(match[2]) + ' · ' + humanize(item.role_code || 'role');
+            const verb = {
+                grant: 'granted',
+                suspend: 'suspended',
+                reactivate: 'reactivated',
+                revoke: 'revoked'
+            }[match[2]] || humanize(match[2]).toLowerCase();
+            return scope + ' role ' + verb + ' · ' + humanize(item.role_code || 'role');
         }
 
         function dayKey(value) {
@@ -339,6 +345,14 @@
             }
         }
 
+        function syncGovernanceOverviewLinks() {
+            const selected = state.options.find((option) => option.organization_id === state.selectedOrganizationId);
+            const roles = Array.isArray(selected?.role_codes) ? selected.role_codes : [];
+            const canOpenOverview = roles.some((role) => role === 'owner' || role === 'administrator');
+            el('audit-overview-link').hidden = !canOpenOverview;
+            el('audit-back-link').hidden = !canOpenOverview;
+        }
+
         async function initialize() {
             let attempts = 0;
             while (!(window.sbClient || window.supabaseClient) && attempts < 30) {
@@ -371,6 +385,7 @@
                 ).join('');
                 select.addEventListener('change', () => {
                     state.selectedOrganizationId = select.value;
+                    syncGovernanceOverviewLinks();
                     void loadAuditPage(false);
                 });
                 el('audit-load-more').addEventListener('click', () => void loadAuditPage(true));
@@ -384,6 +399,7 @@
                 });
                 state.selectedOrganizationId = state.options[0].organization_id;
                 select.value = state.selectedOrganizationId;
+                syncGovernanceOverviewLinks();
                 el('audit-loading').classList.add('hidden');
                 el('audit-workspace').classList.remove('hidden');
                 await loadAuditPage(false);
