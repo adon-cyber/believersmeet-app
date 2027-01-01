@@ -766,30 +766,34 @@ BEGIN
 
     -- Assessment attempt writes are guarded independently of the RPC and UI.
     v_rejected := false;
-    INSERT INTO private.discipleship_assessment_attempts (
-        organization_id, curriculum_id, course_version_id, church_id,
-        publication_id, enrolment_id, assessment_definition_id,
-        learner_user_id, attempt_number, attempt_status, question_count
-    )
-    SELECT attempt.organization_id,
-           attempt.curriculum_id,
-           attempt.course_version_id,
-           attempt.church_id,
-           attempt.publication_id,
-           attempt.enrolment_id,
-           attempt.assessment_definition_id,
-           v_user1,
-           10,
-           'in_progress',
-           attempt.question_count
-      FROM private.discipleship_assessment_attempts AS attempt
-     WHERE attempt.learner_user_id = v_user2
-     ORDER BY attempt.started_at DESC
-     LIMIT 1;
-    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    BEGIN
+        INSERT INTO private.discipleship_assessment_attempts (
+            organization_id, curriculum_id, course_version_id, church_id,
+            publication_id, enrolment_id, assessment_definition_id,
+            learner_user_id, attempt_number, attempt_status, question_count
+        )
+        SELECT attempt.organization_id,
+               attempt.curriculum_id,
+               attempt.course_version_id,
+               attempt.church_id,
+               attempt.publication_id,
+               attempt.enrolment_id,
+               attempt.assessment_definition_id,
+               v_user1,
+               10,
+               'in_progress',
+               attempt.question_count
+          FROM private.discipleship_assessment_attempts AS attempt
+         WHERE attempt.learner_user_id = v_user2
+         ORDER BY attempt.started_at DESC
+         LIMIT 1;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_rejected := true;
+    END;
     -- The insert's BEFORE trigger must fail before any row can be inserted.
-    IF v_rows <> 0 THEN
-        RAISE EXCEPTION 'P4.3 safeguarding inserted an assessment attempt for an unverified member.';
+    IF NOT v_rejected OR v_rows <> 0 THEN
+        RAISE EXCEPTION 'P4.3 safeguarding did not reject an assessment attempt for an unverified member.';
     END IF;
 
     -- Certificate issuance has its own trigger. Copying a valid adult's
