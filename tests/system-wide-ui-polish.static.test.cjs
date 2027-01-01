@@ -35,6 +35,8 @@ test('Every active application page loads the current shared BelieversMeet desig
         'about-developer.html', 'accounting-team.html', 'accounting.html', 'activate-trial.html',
         'admin.html', 'change-password.html', 'chat.html', 'church-dashboard.html',
         'church-status.html', 'counseling.html', 'directory.html', 'documents.html',
+        'branch-collaborations.html', 'governance-audit.html', 'organization-affiliations.html',
+        'organization-governance.html', 'organization-intelligence.html',
         'event-payment-success.html', 'events.html', 'feed.html',
         'fellowship-connect.html', 'gallery.html', 'giving-history.html', 'giving.html',
         'group-chat.html', 'group-video-call.html', 'groups.html', 'index.html',
