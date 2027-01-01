@@ -1,0 +1,51 @@
+name: P4.0 Discipleship Academy PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p4-discipleship-academy-foundation-20270101
+  push:
+    branches:
+      - work/p4-0-discipleship-academy-secure-foundation-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  p4-discipleship-foundation:
+    name: p4-discipleship-academy-foundation-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p4_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p4_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check P4.0 static authorization and schema contracts
+        run: node --test tests/p4-0-discipleship-academy-foundation.static.test.cjs
+
+      - name: Apply M2 and P3, then validate P4.0 in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p4_test" \
+              --set ON_ERROR_STOP=1 \
+              --file p4-0-discipleship-academy-foundation.postgres.sql
