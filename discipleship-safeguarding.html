@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipleship Safeguarding | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20270101-p43-safeguarding-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-safe-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-safe-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p43-safeguarding-v1"></script>
+
+    <main class="mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <a href="discipleship-academy.html" class="bm-safe-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Member Academy
+            </a>
+            <span id="safeguarding-branch" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                    <i class="fa-solid fa-shield-heart" aria-hidden="true"></i> Learner safeguarding
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Adult eligibility verification</h1>
+                <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
+                    Mentorship, course assessments and certificates in the first P4.3 release are limited to members whose adult eligibility has been confirmed by two different Branch Admins in the selected branch.
+                </p>
+            </div>
+        </section>
+
+        <div id="safeguarding-status-message" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+        <section class="mt-7 grid gap-5 lg:grid-cols-2">
+            <article class="bm-safe-card p-5 sm:p-7">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Member self-service</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Your verification status</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Submit a request for the selected branch. A Branch Admin will begin the review, and a second different Branch Admin must independently confirm adult eligibility.</p>
+                <div id="safeguarding-member-state" class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Loading your status…</div>
+                <button id="safeguarding-request" type="button" class="bm-safe-button mt-4 hidden rounded-xl bg-blue-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-blue-800">
+                    <i class="fa-solid fa-shield-check mr-1" aria-hidden="true"></i> Request adult verification
+                </button>
+            </article>
+
+            <article class="bm-safe-card p-5 sm:p-7">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Data minimization</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">What is—and is not—stored</h2>
+                <ul class="mt-4 space-y-2 text-sm leading-6 text-slate-600">
+                    <li><i class="fa-solid fa-check mr-2 text-emerald-600" aria-hidden="true"></i> Two separate Branch Admin attestations, tied to this branch.</li>
+                    <li><i class="fa-solid fa-check mr-2 text-emerald-600" aria-hidden="true"></i> Reviewer identities, decision status and timestamps for accountability.</li>
+                    <li><i class="fa-solid fa-ban mr-2 text-rose-600" aria-hidden="true"></i> No date of birth, identity-document number, document image or identity file.</li>
+                    <li><i class="fa-solid fa-ban mr-2 text-rose-600" aria-hidden="true"></i> No upload facility. Do not send identity documents through this page.</li>
+                </ul>
+                <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Branch Admins must use the church's approved in-person or trusted verification process. This first release is adult-only; youth participation requires a separately reviewed safeguarding and guardian-consent design.</p>
+            </article>
+        </section>
+
+        <section id="safeguarding-admin-section" class="mt-8 hidden space-y-4">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Branch Admin workspace</p>
+                <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Verification review queue</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">First approval moves a request to a second review. Only a different active Branch Admin can complete verification. Either reviewer may reject; a Branch Admin may later revoke a verified record.</p>
+            </div>
+            <div id="safeguarding-review-queue" class="space-y-3">
+                <div class="bm-safe-card p-5 text-sm text-slate-500">Loading requests…</div>
+            </div>
+        </section>
+    </main>
+    <script src="js/discipleship-safeguarding.js?v=20270101-p43-safeguarding-v1"></script>
+</body>
+</html>
