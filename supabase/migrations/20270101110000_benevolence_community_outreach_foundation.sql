@@ -335,6 +335,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
     SELECT p_user_id IS NOT NULL
        AND p_church_id IS NOT NULL
+       AND private.church_has_subscription_entitlement(p_church_id, pg_catalog.statement_timestamp())
        AND (
             private.m2_finance_user_has_branch_role(p_user_id, p_church_id, 'branch_admin')
             OR private.m2_finance_user_has_branch_role(p_user_id, p_church_id, 'pastor')
