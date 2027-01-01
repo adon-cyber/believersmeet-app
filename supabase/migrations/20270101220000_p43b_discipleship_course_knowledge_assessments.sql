@@ -1261,7 +1261,8 @@ BEGIN
                cohort.church_id,
                cohort.publication_id,
                cohort.title AS cohort_title,
-               version.course_title
+               version.course_title,
+               definition.id AS assessment_id
           FROM private.discipleship_cohorts AS cohort
           JOIN private.discipleship_branch_publications AS publication
             ON publication.id = cohort.publication_id
@@ -1271,6 +1272,10 @@ BEGIN
             ON version.id = publication.course_version_id
            AND version.organization_id = publication.organization_id
            AND version.curriculum_id = publication.curriculum_id
+          JOIN private.discipleship_assessment_definitions AS definition
+            ON definition.organization_id = version.organization_id
+           AND definition.curriculum_id = version.curriculum_id
+           AND definition.course_version_id = version.id
          WHERE cohort.organization_id = v_organization_id
            AND cohort.church_id = p_church_id
            AND cohort.cohort_status = 'open'
@@ -1321,13 +1326,7 @@ BEGIN
            AND enrolment.learner_user_id = eligible.participant_user_id
            AND enrolment.enrolment_status IN ('active', 'completed')
           JOIN private.discipleship_assessment_definitions AS definition
-            ON definition.course_version_id = (
-                SELECT publication.course_version_id
-                  FROM private.discipleship_branch_publications AS publication
-                 WHERE publication.id = cohort.publication_id
-                   AND publication.organization_id = cohort.organization_id
-                   AND publication.church_id = cohort.church_id
-            )
+            ON definition.id = cohort.assessment_id
            AND definition.organization_id = cohort.organization_id
           JOIN private.discipleship_assessment_attempts AS attempt
             ON attempt.assessment_definition_id = definition.id
