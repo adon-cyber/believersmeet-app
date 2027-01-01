@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathway Administration | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p44-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p44-field { width: 100%; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; padding: .75rem .9rem; color: #0f172a; font-size: .875rem; }
+        .bm-p44-field:focus { outline: 3px solid rgba(59,130,246,.18); border-color: #2563eb; }
+        .bm-p44-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p44-pathways-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+                <a href="discipleship-pathways.html" class="bm-p44-button inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-800 hover:bg-indigo-100"><i class="fa-solid fa-route" aria-hidden="true"></i> Member pathways</a>
+                <a href="discipleship-academy.html" class="bm-p44-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Course library</a>
+            </div>
+            <span id="pathway-admin-branch" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"></div>
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                    <i class="fa-solid fa-sitemap" aria-hidden="true"></i> Organization design · branch delivery
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Pathway Administration</h1>
+                <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
+                    Assemble reusable, versioned learning journeys from exact Academy course editions, then publish them to the selected approved branch.
+                </p>
+            </div>
+        </section>
+
+        <div id="pathway-admin-status" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section id="pathway-authoring" class="bm-p44-card mt-7 hidden p-5 sm:p-7">
+            <div class="mb-5">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Organization-owned pathway definition</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Build a pathway version</h2>
+                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+                    Choose 2–20 unique, immutable course versions in the order learners should complete them. Saving a revision creates a new version and never edits a pathway already in use.
+                </p>
+            </div>
+
+            <form id="pathway-create-form" class="space-y-5">
+                <div class="grid gap-4 lg:grid-cols-2">
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Create new or revise an existing pathway</span>
+                        <select id="pathway-existing" class="bm-p44-field">
+                            <option value="">Create a new pathway</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Pathway title</span>
+                        <input id="pathway-title" class="bm-p44-field" maxlength="160" minlength="3" required placeholder="A Journey of Discipleship">
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Summary</span>
+                        <textarea id="pathway-summary" class="bm-p44-field" maxlength="2000" rows="2" placeholder="Describe the purpose and intended learning progression."></textarea>
+                    </label>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+                    <div class="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+                        <label class="block">
+                            <span class="mb-1.5 block text-sm font-bold text-slate-700">Select an exact course version</span>
+                            <select id="pathway-course-select" class="bm-p44-field">
+                                <option value="">Loading course versions…</option>
+                            </select>
+                        </label>
+                        <button id="pathway-add-course" type="button" class="bm-p44-button inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-700">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add milestone
+                        </button>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Course versions retain their original lessons and assessments. A pathway references them; it does not copy them.</p>
+
+                    <div class="mt-5">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-bold text-slate-900">Ordered milestones</h3>
+                            <span id="pathway-step-count" class="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600">0 of 20</span>
+                        </div>
+                        <ol id="pathway-steps" class="space-y-2">
+                            <li class="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">Add at least two course versions to build the pathway.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <p class="max-w-2xl text-xs leading-5 text-slate-500">Only organization Owners and Administrators can create pathway definitions. Branch publishing is a separate, branch-scoped action.</p>
+                    <button id="pathway-save" type="submit" class="bm-p44-button inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60">
+                        <i class="fa-solid fa-code-branch" aria-hidden="true"></i> Save immutable version
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section class="mt-8">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Branch publishing</p>
+                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">Pathway versions</h2>
+                    <p class="mt-1 text-sm text-slate-600">Only versions whose exact courses are published and active in this branch can be published.</p>
+                </div>
+                <button id="pathway-admin-refresh" type="button" class="bm-p44-button rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                    <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh
+                </button>
+            </div>
+            <div id="pathway-admin-list" class="grid gap-4 xl:grid-cols-2">
+                <div class="bm-p44-card p-6 text-sm text-slate-500">Loading pathway versions…</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/discipleship-pathway-admin.js?v=20270101-p44-pathways-v1"></script>
+</body>
+</html>
