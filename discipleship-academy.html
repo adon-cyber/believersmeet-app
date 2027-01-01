@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipleship Academy | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-academy-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-academy-tab[aria-selected="true"] { color: #fff; background: #1d4ed8; border-color: #1d4ed8; }
+        .bm-academy-progress { height: .5rem; overflow: hidden; border-radius: 999px; background: #e2e8f0; }
+        .bm-academy-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#2563eb,#4f46e5); transition: width .2s ease; }
+        .bm-academy-lesson { border: 1px solid #e2e8f0; border-radius: .9rem; background: #fff; }
+        .bm-academy-lesson.is-complete { border-color: #86efac; background: #f0fdf4; }
+        .bm-academy-focus:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="bm-groups-page min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p41-member-academy-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"></div>
+            <div class="relative z-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                <div class="max-w-3xl space-y-3">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                        <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Learn, grow and take your next step
+                    </span>
+                    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship Academy</h1>
+                    <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
+                        Explore your church's learning pathways, study Scripture and teaching resources, and continue your own learning journey at your pace.
+                    </p>
+                </div>
+                <button id="academy-refresh" type="button" class="bm-academy-focus inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20">
+                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
+                </button>
+            </div>
+        </section>
+
+        <div id="academy-status" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section class="mt-6 grid gap-4 sm:grid-cols-3">
+            <div class="bm-academy-card p-4">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Available courses</p>
+                <p id="academy-stat-available" class="mt-2 text-3xl font-extrabold text-slate-900">—</p>
+                <p class="mt-1 text-xs text-slate-500">Published by this branch</p>
+            </div>
+            <div class="bm-academy-card p-4">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Your learning</p>
+                <p id="academy-stat-active" class="mt-2 text-3xl font-extrabold text-slate-900">—</p>
+                <p class="mt-1 text-xs text-slate-500">Active learning journeys</p>
+            </div>
+            <div class="bm-academy-card p-4">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Completed</p>
+                <p id="academy-stat-completed" class="mt-2 text-3xl font-extrabold text-slate-900">—</p>
+                <p class="mt-1 text-xs text-slate-500">Courses you have completed</p>
+            </div>
+        </section>
+
+        <section class="mt-8">
+            <div class="flex flex-col gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Your learning space</h2>
+                    <p class="mt-1 text-sm text-slate-600">Course availability and progress are limited to your selected active branch.</p>
+                </div>
+                <div class="flex flex-wrap gap-2" role="tablist" aria-label="Academy views">
+                    <button type="button" id="academy-tab-explore" class="bm-academy-focus bm-academy-tab rounded-xl border border-blue-700 px-4 py-2 text-sm font-bold text-blue-800" role="tab" aria-selected="true" aria-controls="academy-view-explore">
+                        <i class="fa-solid fa-compass mr-1" aria-hidden="true"></i> Explore courses
+                    </button>
+                    <button type="button" id="academy-tab-learning" class="bm-academy-focus bm-academy-tab rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700" role="tab" aria-selected="false" aria-controls="academy-view-learning">
+                        <i class="fa-solid fa-book-open mr-1" aria-hidden="true"></i> My learning
+                    </button>
+                </div>
+            </div>
+
+            <div id="academy-view-explore" class="pt-5" role="tabpanel" aria-labelledby="academy-tab-explore">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-slate-900">Courses available to you</h3>
+                        <p class="mt-1 text-xs text-slate-500">You choose whether to enrol. Your learning progress is private to your account.</p>
+                    </div>
+                    <span id="academy-course-count" class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">0 courses</span>
+                </div>
+                <div id="academy-courses" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <div class="bm-academy-card p-5 text-sm text-slate-500">Loading courses…</div>
+                </div>
+            </div>
+
+            <div id="academy-view-learning" class="hidden pt-5" role="tabpanel" aria-labelledby="academy-tab-learning">
+                <div class="mb-4">
+                    <h3 class="font-bold text-slate-900">Your learning journeys</h3>
+                    <p class="mt-1 text-xs text-slate-500">Your enrolments, lesson completion and course history.</p>
+                </div>
+                <div id="academy-enrolments" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <div class="bm-academy-card p-5 text-sm text-slate-500">Loading your learning…</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="academy-detail" class="mt-8 hidden scroll-mt-28" aria-live="polite">
+            <div class="bm-academy-card overflow-hidden">
+                <div class="border-b border-slate-200 bg-slate-50 p-5 sm:p-6">
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                            <p id="academy-detail-eyebrow" class="text-xs font-bold uppercase tracking-wide text-blue-700">Your course</p>
+                            <h2 id="academy-detail-title" class="mt-1 text-2xl font-extrabold text-slate-900">Course</h2>
+                            <p id="academy-detail-summary" class="mt-2 max-w-3xl text-sm leading-6 text-slate-600"></p>
+                        </div>
+                        <button id="academy-close-detail" type="button" class="bm-academy-focus inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i> Close
+                        </button>
+                    </div>
+                    <div class="mt-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                        <div>
+                            <div class="mb-2 flex items-center justify-between gap-3 text-xs font-bold text-slate-600">
+                                <span>Lesson progress</span>
+                                <span id="academy-detail-progress-label">0 of 0 lessons complete</span>
+                            </div>
+                            <div class="bm-academy-progress" aria-label="Course progress"><span id="academy-detail-progress-bar" style="width:0%"></span></div>
+                        </div>
+                        <button id="academy-withdraw" type="button" class="bm-academy-focus hidden rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">
+                            Withdraw from course
+                        </button>
+                    </div>
+                </div>
+                <div id="academy-detail-content" class="space-y-6 p-5 sm:p-6"></div>
+            </div>
+        </section>
+
+        <p class="mt-8 text-center text-xs leading-5 text-slate-500">
+            Your learning is voluntary. BelieversMeet does not score spiritual maturity or rank members by course activity.
+        </p>
+    </main>
+
+    <script src="js/discipleship-academy.js?v=20270101-p41-member-learning-v1"></script>
+</body>
+</html>
