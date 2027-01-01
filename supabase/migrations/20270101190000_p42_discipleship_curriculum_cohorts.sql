@@ -1058,11 +1058,16 @@ BEGIN
     END IF;
 
     IF p_cohort_status = 'open' AND NOT EXISTS (
-        SELECT 1 FROM private.discipleship_branch_publications AS publication
+        SELECT 1
+          FROM private.discipleship_branch_publications AS publication
+          JOIN private.discipleship_curricula AS curriculum
+            ON curriculum.organization_id = publication.organization_id
+           AND curriculum.id = publication.curriculum_id
          WHERE publication.id = v_cohort.publication_id
            AND publication.publication_status = 'published'
+           AND curriculum.curriculum_status = 'active'
     ) THEN
-        RAISE EXCEPTION 'Only a cohort attached to a published course can be opened.'
+        RAISE EXCEPTION 'Only a cohort attached to a published course in an active curriculum can be opened.'
             USING ERRCODE = '55000';
     END IF;
 
@@ -1238,16 +1243,18 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    SELECT cohort.id, cohort.organization_id, cohort.church_id, cohort.publication_id
+    SELECT cohort.id, cohort.organization_id, cohort.church_id,
+           cohort.publication_id, cohort.cohort_status
       INTO v_cohort
       FROM private.discipleship_cohorts AS cohort
      WHERE cohort.id = p_cohort_id;
 
     IF NOT FOUND
+       OR v_cohort.cohort_status NOT IN ('draft', 'open')
        OR NOT private.discipleship_user_can_manage_branch(
             v_actor_id, v_cohort.organization_id, v_cohort.church_id
        ) THEN
-        RAISE EXCEPTION 'You are not authorized to manage this cohort roster.'
+        RAISE EXCEPTION 'You are not authorized to manage this cohort roster or the cohort is closed.'
             USING ERRCODE = '42501';
     END IF;
 
@@ -1530,8 +1537,16 @@ BEGIN
                 'active_learner_count', (
                     SELECT pg_catalog.count(*)::integer
                     FROM private.discipleship_cohort_enrolments AS link
+                    JOIN private.discipleship_enrolments AS enrolment
+                      ON enrolment.id = link.enrolment_id
+                     AND enrolment.organization_id = link.organization_id
+                     AND enrolment.church_id = link.church_id
                     WHERE link.cohort_id = cohort.id
                       AND link.membership_status = 'active'
+                      AND enrolment.enrolment_status IN ('active', 'completed')
+                      AND private.discipleship_user_is_eligible_branch_member(
+                            enrolment.learner_user_id, cohort.organization_id, cohort.church_id
+                      )
                 ),
                 'active_facilitator_count', (
                     SELECT pg_catalog.count(*)::integer
@@ -1539,6 +1554,9 @@ BEGIN
                     WHERE facilitator.cohort_id = cohort.id
                       AND facilitator.assignment_status = 'active'
                       AND facilitator.revoked_at IS NULL
+                      AND private.discipleship_user_is_eligible_branch_member(
+                            facilitator.facilitator_user_id, cohort.organization_id, cohort.church_id
+                      )
                 )
             )
             ORDER BY cohort.starts_at NULLS LAST, cohort.name, cohort.id
