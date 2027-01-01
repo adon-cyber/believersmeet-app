@@ -26,6 +26,7 @@ CREATE TABLE private.discipleship_mentor_assignments (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL,
     church_id uuid NOT NULL,
+    publication_id uuid NOT NULL,
     learner_user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
     mentor_user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
     assignment_status text NOT NULL DEFAULT 'proposed'
@@ -49,6 +50,10 @@ CREATE TABLE private.discipleship_mentor_assignments (
     CONSTRAINT discipleship_mentor_assignments_branch_fkey
         FOREIGN KEY (organization_id, church_id)
         REFERENCES public.church_organization_branches (organization_id, church_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT discipleship_mentor_assignments_publication_fkey
+        FOREIGN KEY (organization_id, church_id, publication_id)
+        REFERENCES private.discipleship_branch_publications (organization_id, church_id, id)
         ON DELETE RESTRICT,
     CONSTRAINT discipleship_mentor_assignments_org_branch_id_key
         UNIQUE (organization_id, church_id, id),
@@ -86,7 +91,7 @@ CREATE TABLE private.discipleship_mentor_assignments (
 
 CREATE UNIQUE INDEX discipleship_mentor_assignments_one_open_pair_idx
     ON private.discipleship_mentor_assignments
-        (organization_id, church_id, learner_user_id, mentor_user_id)
+        (organization_id, church_id, publication_id, learner_user_id, mentor_user_id)
     WHERE assignment_status IN ('proposed', 'mentor_accepted', 'active');
 
 CREATE INDEX discipleship_mentor_assignments_learner_idx
@@ -325,8 +330,99 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_mentor_course_options(p_church_id uuid)
+RETURNS TABLE(publication_id uuid, course_title text, version_number integer)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_organization_id uuid;
+BEGIN
+    IF v_actor_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and select an active branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT branch.organization_id INTO v_organization_id
+      FROM public.church_organization_branches AS branch
+      JOIN public.churches AS church ON church.id = branch.church_id
+     WHERE branch.church_id = p_church_id
+       AND branch.branch_status = 'approved'
+       AND church.status = 'approved';
+
+    IF NOT FOUND OR NOT private.discipleship_user_can_manage_branch(
+        v_actor_id, v_organization_id, p_church_id
+    ) THEN
+        RAISE EXCEPTION 'Only an authorized Academy manager can propose course-specific mentorship in this branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT DISTINCT publication.id,
+           course_version.course_title,
+           course_version.version_number
+      FROM private.discipleship_enrolments AS enrolment
+      JOIN private.discipleship_branch_publications AS publication
+        ON publication.id = enrolment.publication_id
+       AND publication.organization_id = enrolment.organization_id
+       AND publication.church_id = enrolment.church_id
+      JOIN private.discipleship_course_versions AS course_version
+        ON course_version.id = publication.course_version_id
+       AND course_version.organization_id = publication.organization_id
+       AND course_version.curriculum_id = publication.curriculum_id
+     WHERE enrolment.organization_id = v_organization_id
+       AND enrolment.church_id = p_church_id
+       AND enrolment.enrolment_status IN ('active', 'completed')
+     ORDER BY course_version.course_title, course_version.version_number DESC, publication.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_mentor_learner_candidates(p_publication_id uuid)
+RETURNS TABLE(user_id uuid, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_publication private.discipleship_branch_publications%ROWTYPE;
+BEGIN
+    SELECT publication.* INTO v_publication
+      FROM private.discipleship_branch_publications AS publication
+     WHERE publication.id = p_publication_id;
+
+    IF NOT FOUND OR v_actor_id IS NULL
+       OR NOT private.discipleship_user_can_manage_branch(
+            v_actor_id, v_publication.organization_id, v_publication.church_id
+       ) THEN
+        RAISE EXCEPTION 'You are not authorized to select mentorship learners for this course.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT DISTINCT learner.id,
+           COALESCE(NULLIF(learner.display_name, ''),
+                    NULLIF(learner.full_name, ''), 'Member') AS display_name
+      FROM private.discipleship_enrolments AS enrolment
+      JOIN public.profiles AS learner ON learner.id = enrolment.learner_user_id
+     WHERE enrolment.organization_id = v_publication.organization_id
+       AND enrolment.church_id = v_publication.church_id
+       AND enrolment.publication_id = p_publication_id
+       AND enrolment.enrolment_status IN ('active', 'completed')
+       AND private.discipleship_user_is_eligible_branch_member(
+            learner.id, v_publication.organization_id, v_publication.church_id
+       )
+     ORDER BY display_name, learner.id;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.propose_my_discipleship_mentorship(
     p_church_id uuid,
+    p_publication_id uuid,
     p_learner_user_id uuid,
     p_mentor_user_id uuid,
     p_reason text
@@ -341,7 +437,7 @@ DECLARE
     v_organization_id uuid;
     v_assignment_id uuid;
 BEGIN
-    IF v_actor_id IS NULL OR p_church_id IS NULL
+    IF v_actor_id IS NULL OR p_church_id IS NULL OR p_publication_id IS NULL
        OR p_learner_user_id IS NULL OR p_mentor_user_id IS NULL
        OR p_reason IS NULL
        OR pg_catalog.char_length(pg_catalog.btrim(p_reason)) NOT BETWEEN 10 AND 500
@@ -378,21 +474,26 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1
           FROM private.discipleship_enrolments AS enrolment
+          JOIN private.discipleship_branch_publications AS publication
+            ON publication.id = enrolment.publication_id
+           AND publication.organization_id = enrolment.organization_id
+           AND publication.church_id = enrolment.church_id
          WHERE enrolment.organization_id = v_organization_id
            AND enrolment.church_id = p_church_id
+           AND enrolment.publication_id = p_publication_id
            AND enrolment.learner_user_id = p_learner_user_id
            AND enrolment.enrolment_status IN ('active', 'completed')
     ) THEN
-        RAISE EXCEPTION 'The selected learner must have an active or completed Academy course enrolment in this branch.'
+        RAISE EXCEPTION 'The selected learner must have an active or completed enrolment in this exact published course version.'
             USING ERRCODE = '55000';
     END IF;
 
     INSERT INTO private.discipleship_mentor_assignments (
-        organization_id, church_id, learner_user_id, mentor_user_id,
+        organization_id, church_id, publication_id, learner_user_id, mentor_user_id,
         proposed_by, proposal_reason
     )
     VALUES (
-        v_organization_id, p_church_id, p_learner_user_id,
+        v_organization_id, p_church_id, p_publication_id, p_learner_user_id,
         p_mentor_user_id, v_actor_id, pg_catalog.btrim(p_reason)
     )
     RETURNING id INTO v_assignment_id;
@@ -407,6 +508,7 @@ BEGIN
         pg_catalog.jsonb_build_object(
             'assignment_id', v_assignment_id,
             'learner_user_id', p_learner_user_id,
+            'publication_id', p_publication_id,
             'proposal_reason', pg_catalog.btrim(p_reason),
             'consent_required', true
         )
@@ -844,6 +946,18 @@ BEGIN
                     'Member'
                 ),
                 'assignment_status', assignment.assignment_status,
+                'publication_id', assignment.publication_id,
+                'course_title', (
+                    SELECT course_version.course_title
+                      FROM private.discipleship_branch_publications AS publication
+                      JOIN private.discipleship_course_versions AS course_version
+                        ON course_version.id = publication.course_version_id
+                       AND course_version.organization_id = publication.organization_id
+                       AND course_version.curriculum_id = publication.curriculum_id
+                     WHERE publication.id = assignment.publication_id
+                       AND publication.organization_id = assignment.organization_id
+                       AND publication.church_id = assignment.church_id
+                ),
                 'proposed_at', assignment.proposed_at,
                 'accepted_at', assignment.accepted_at,
                 'consented_at', assignment.consented_at,
@@ -954,6 +1068,8 @@ BEGIN
                     'Member'
                 ),
                 'assignment_status', assignment.assignment_status,
+                'publication_id', assignment.publication_id,
+                'course_title', course_version.course_title,
                 'proposed_at', assignment.proposed_at,
                 'accepted_at', assignment.accepted_at,
                 'consented_at', assignment.consented_at,
@@ -974,6 +1090,14 @@ BEGIN
       FROM private.discipleship_mentor_assignments AS assignment
       JOIN public.profiles AS learner ON learner.id = assignment.learner_user_id
       JOIN public.profiles AS mentor ON mentor.id = assignment.mentor_user_id
+      JOIN private.discipleship_branch_publications AS publication
+        ON publication.id = assignment.publication_id
+       AND publication.organization_id = assignment.organization_id
+       AND publication.church_id = assignment.church_id
+      JOIN private.discipleship_course_versions AS course_version
+        ON course_version.id = publication.course_version_id
+       AND course_version.organization_id = publication.organization_id
+       AND course_version.curriculum_id = publication.curriculum_id
      WHERE assignment.organization_id = v_organization_id
        AND assignment.church_id = p_church_id;
 
@@ -1073,6 +1197,7 @@ BEGIN
                             WHERE enrolment.organization_id = assignment.organization_id
                               AND enrolment.church_id = assignment.church_id
                               AND enrolment.learner_user_id = assignment.learner_user_id
+                              AND enrolment.publication_id = assignment.publication_id
                               AND enrolment.enrolment_status IN ('active', 'completed')
                        ), '[]'::jsonb)
                    ) AS data
@@ -1105,7 +1230,9 @@ $function$;
 -- Narrow RPC surface; all browser access goes through auth.uid() and current
 -- branch/consent checks. No service_role or direct private table grants.
 REVOKE ALL ON FUNCTION public.list_my_discipleship_mentor_candidates(uuid) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.propose_my_discipleship_mentorship(uuid,uuid,uuid,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.list_my_discipleship_mentor_course_options(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.list_my_discipleship_mentor_learner_candidates(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.propose_my_discipleship_mentorship(uuid,uuid,uuid,uuid,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.accept_my_discipleship_mentorship(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.decline_my_discipleship_mentorship(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.grant_my_discipleship_mentorship_consent(uuid,text[]) FROM PUBLIC, anon;
@@ -1117,7 +1244,9 @@ REVOKE ALL ON FUNCTION public.list_my_discipleship_mentor_admin_workspace(uuid) 
 REVOKE ALL ON FUNCTION public.list_my_discipleship_mentored_learners(uuid) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.list_my_discipleship_mentor_candidates(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.propose_my_discipleship_mentorship(uuid,uuid,uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_my_discipleship_mentor_course_options(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_my_discipleship_mentor_learner_candidates(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.propose_my_discipleship_mentorship(uuid,uuid,uuid,uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.accept_my_discipleship_mentorship(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.decline_my_discipleship_mentorship(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.grant_my_discipleship_mentorship_consent(uuid,text[]) TO authenticated;
