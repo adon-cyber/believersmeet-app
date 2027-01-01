@@ -200,13 +200,13 @@ BEGIN
 END;
 $assign$;
 
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 DO $assess_nonfinancial$
 DECLARE v_award uuid; v_count integer;
 BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_count
       FROM public.benevolence_list_staff_cases('00000000-0000-0000-0000-000000000001');
-    IF v_count <> 1 THEN RAISE EXCEPTION 'Assigned caseworker should see one assigned case.'; END IF;
+    IF v_count <> 1 THEN RAISE EXCEPTION 'Branch Pastor should see the branch-managed case.'; END IF;
 
     PERFORM public.benevolence_assess_case(
         pg_catalog.current_setting('test.nonfinancial_case')::uuid,
@@ -217,21 +217,28 @@ BEGIN
         'food','Two family food parcels',NULL,NULL,2,'food parcel',NULL,NULL
     );
     PERFORM pg_catalog.set_config('test.nonfinancial_award',v_award::text,false);
+END;
+$assess_nonfinancial$;
 
-    -- A caseworker without Finance permissions cannot prepare financial awards.
+-- An assigned caseworker without Finance permission cannot prepare a cash award.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+DO $financial_award_permission_denial$
+DECLARE v_denied boolean := false;
+BEGIN
     BEGIN
         PERFORM public.benevolence_create_award(
             pg_catalog.current_setting('test.nonfinancial_case')::uuid,
             'financial','Cash support',500,'UGX',NULL,NULL,
             '20000000-0000-0000-0000-000000000001',NULL
         );
-        RAISE EXCEPTION 'Caseworker unexpectedly prepared a financial award without Finance permission.';
-    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    EXCEPTION WHEN SQLSTATE '42501' THEN v_denied := true;
     END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Caseworker unexpectedly prepared a financial award without Finance permission.'; END IF;
 END;
-$assess_nonfinancial$;
+$financial_award_permission_denial$;
 
--- The latest assessor is not allowed to approve their own case; an independent Pastor can.
+-- The Pastor who assessed and prepared the award cannot approve that same case.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 DO $same_assessor_denial$
 DECLARE v_denied boolean := false;
 BEGIN
@@ -241,13 +248,14 @@ BEGIN
         );
     EXCEPTION WHEN SQLSTATE '42501' THEN v_denied := true;
     END;
-    IF NOT v_denied THEN RAISE EXCEPTION 'The latest assessor unexpectedly approved their own case.'; END IF;
+    IF NOT v_denied THEN RAISE EXCEPTION 'The assessor/award preparer unexpectedly approved their own case.'; END IF;
 END;
 $same_assessor_denial$;
 
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+-- A different Branch Admin can decide because they did not submit, assess or prepare the award.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 SELECT public.benevolence_decide_case(
-    pg_catalog.current_setting('test.nonfinancial_case')::uuid,'approve','Independent Pastor approved the food support.'
+    pg_catalog.current_setting('test.nonfinancial_case')::uuid,'approve','Independent Branch Admin approved the food support.'
 );
 
 -- Partial goods delivery is tracked; the case is fulfilled only after all units are delivered.
