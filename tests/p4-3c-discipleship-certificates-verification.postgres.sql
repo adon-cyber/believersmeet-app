@@ -166,6 +166,7 @@ BEGIN
     -- Store the random token for the subsequent actual anon-role verifier
     -- check. This is test-session state, not application storage.
     PERFORM pg_catalog.set_config('test.p43c_initial_token', v_token::text, false);
+    PERFORM pg_catalog.set_config('request.headers', '{"cf-connecting-ip":"203.0.113.42"}', false);
 
     -- Certificate snapshots and immutable event evidence cannot be silently
     -- edited or deleted.
@@ -230,12 +231,6 @@ DECLARE
     v_count integer;
     v_key_count integer;
 BEGIN
-    PERFORM pg_catalog.set_config(
-        'request.headers',
-        '{"cf-connecting-ip":"203.0.113.42"}',
-        true
-    );
-
     v_result := public.verify_discipleship_certificate(v_token);
 
     IF v_result->>'status' <> 'valid'
@@ -306,6 +301,9 @@ BEGIN
     IF v_certificate_id IS NULL THEN
         RAISE EXCEPTION 'P4.3-C replacement fixture cannot find its original certificate.';
     END IF;
+
+    -- Use a new synthetic client after the independent anon rate-limit test.
+    PERFORM pg_catalog.set_config('request.headers', '{"cf-connecting-ip":"198.51.100.77"}', false);
 
     -- The learner alone can request a replacement; duplicate clicks are safe.
     PERFORM pg_catalog.set_config(
