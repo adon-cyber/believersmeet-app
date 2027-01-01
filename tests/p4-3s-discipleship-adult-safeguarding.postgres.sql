@@ -118,30 +118,117 @@ BEGIN
         RAISE EXCEPTION 'P4.3-S allowed a private mentorship insert without verified adult eligibility.';
     END IF;
 
-    -- Seed only the minimal two-attestation outcome for both test participants.
-    -- This uses the privileged CI database owner to isolate downstream gates;
-    -- the live attestation RPC is separately tested for exact Branch Admin
-    -- authorization, self-attestation rejection and distinct reviewer logic.
-    INSERT INTO private.discipleship_adult_eligibility (
-        organization_id, church_id, user_id, verification_status,
-        first_attested_by, first_attested_at,
-        second_attested_by, second_attested_at, verified_at
+    -- Create exact-branch Branch Admin test authority. User 1 is the
+    -- organization owner; the P3.1 lifecycle RPC delegates Branch Admin to
+    -- users 2 and 3 after their current branch eligibility is checked.
+    IF NOT private.discipleship_user_is_eligible_branch_member(
+        '20000000-0000-4000-8000-000000000003', v_org_id,
+        '10000000-0000-4000-8000-000000000001'
+    ) THEN
+        RAISE EXCEPTION 'P4.3-S test reviewer 3 is not an eligible member of the exact test branch.';
+    END IF;
+
+    INSERT INTO public.branch_role_assignments (
+        organization_id, church_id, user_id, role_code,
+        assignment_status, assignment_source, granted_by, grant_reason
     )
-    VALUES
-    (
+    VALUES (
         v_org_id, '10000000-0000-4000-8000-000000000001',
-        '20000000-0000-4000-8000-000000000002', 'verified',
-        '20000000-0000-4000-8000-000000000001', pg_catalog.statement_timestamp(),
-        '20000000-0000-4000-8000-000000000003', pg_catalog.statement_timestamp(),
-        pg_catalog.statement_timestamp()
-    ),
-    (
-        v_org_id, '10000000-0000-4000-8000-000000000001',
-        '20000000-0000-4000-8000-000000000001', 'verified',
-        '20000000-0000-4000-8000-000000000002', pg_catalog.statement_timestamp(),
-        '20000000-0000-4000-8000-000000000003', pg_catalog.statement_timestamp(),
-        pg_catalog.statement_timestamp()
+        '20000000-0000-4000-8000-000000000001', 'branch_admin',
+        'active', 'administrator_assignment',
+        '20000000-0000-4000-8000-000000000002',
+        'P4.3-S disposable test Branch Admin for the organization owner account.'
+    )
+    ON CONFLICT DO NOTHING;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
     );
+    PERFORM public.manage_my_branch_role_assignment(
+        v_org_id, '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002',
+        'branch_admin', 'grant',
+        'P4.3-S test delegation of exact-branch Branch Admin verification authority.'
+    );
+    PERFORM public.manage_my_branch_role_assignment(
+        v_org_id, '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000003',
+        'branch_admin', 'grant',
+        'P4.3-S test delegation of a second independent Branch Admin reviewer.'
+    );
+
+    IF NOT private.discipleship_user_is_branch_admin(
+           '20000000-0000-4000-8000-000000000001', v_org_id,
+           '10000000-0000-4000-8000-000000000001'
+       )
+       OR NOT private.discipleship_user_is_branch_admin(
+           '20000000-0000-4000-8000-000000000002', v_org_id,
+           '10000000-0000-4000-8000-000000000001'
+       )
+       OR NOT private.discipleship_user_is_branch_admin(
+           '20000000-0000-4000-8000-000000000003', v_org_id,
+           '10000000-0000-4000-8000-000000000001'
+       ) THEN
+        RAISE EXCEPTION 'P4.3-S test Branch Admin lifecycle did not establish the three distinct exact-branch reviewers.';
+    END IF;
+
+    -- A member needs two different active Branch Admins. The owner account
+    -- (user 1) is first verified by coordinator/member 2 and admin 3.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
+    v_result := public.record_my_discipleship_adult_attestation(
+        '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000001'
+    );
+    IF v_result->>'status' <> 'pending_second_attestation' THEN
+        RAISE EXCEPTION 'P4.3-S first active Branch Admin attestation did not remain pending.';
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000003',
+        false
+    );
+    v_result := public.record_my_discipleship_adult_attestation(
+        '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000001'
+    );
+    IF v_result->>'status' <> 'verified' THEN
+        RAISE EXCEPTION 'P4.3-S second, different Branch Admin attestation did not verify the adult member.';
+    END IF;
+
+    -- A second learner is verified by owner 1 and reviewer 3; a learner
+    -- cannot attest to their own adult status.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
+    v_result := public.record_my_discipleship_adult_attestation(
+        '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002'
+    );
+    IF v_result->>'status' <> 'pending_second_attestation' THEN
+        RAISE EXCEPTION 'P4.3-S learner first attestation did not remain pending.';
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000003',
+        false
+    );
+    v_result := public.record_my_discipleship_adult_attestation(
+        '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002'
+    );
+    IF v_result->>'status' <> 'verified' THEN
+        RAISE EXCEPTION 'P4.3-S second independent Branch Admin did not verify the learner.';
+    END IF;
 
     IF NOT private.discipleship_user_is_verified_adult(
            '20000000-0000-4000-8000-000000000002', v_org_id,
@@ -151,8 +238,14 @@ BEGIN
            '20000000-0000-4000-8000-000000000001', v_org_id,
            '10000000-0000-4000-8000-000000000001'
        ) THEN
-        RAISE EXCEPTION 'P4.3-S did not recognize a completed two-reviewer adult eligibility record.';
+        RAISE EXCEPTION 'P4.3-S did not recognize adult eligibility completed through two independent Branch Admin RPC calls.';
     END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
 
     -- Both assessment and certificate eligibility read paths now work only
     -- after the test-only verified-adult records have been installed.
@@ -163,20 +256,12 @@ BEGIN
         '10000000-0000-4000-8000-000000000001'
     );
 
-    -- The issued certificate from the P4.3-C replay remains in the member's
-    -- wallet after adult status changes; verification describes a completed
-    -- qualification and is not retroactively invalidated by later revocation.
-    v_result := public.issue_my_discipleship_certificate(
-        (SELECT enrolment.id
-           FROM private.discipleship_enrolments AS enrolment
-          WHERE enrolment.publication_id = v_publication_id
-            AND enrolment.learner_user_id = '20000000-0000-4000-8000-000000000002'
-            AND enrolment.enrolment_status = 'completed'
-          ORDER BY enrolment.enrolled_at DESC, enrolment.id DESC
-          LIMIT 1)
-    );
-    IF v_result->>'status' <> 'already_issued' THEN
-        RAISE EXCEPTION 'P4.3-S broke access to an existing issued certificate after successful adult eligibility.';
+    -- Course certificate issue/replacement is new credential creation; the
+    -- C-chain fixture may already contain a replaced certificate. Do not
+    -- reissue it here. The learner wallet must still preserve their history.
+    v_result := public.list_my_discipleship_certificates();
+    IF pg_catalog.jsonb_array_length(v_result) < 1 THEN
+        RAISE EXCEPTION 'P4.3-S hid the learner''s existing certificate history.';
     END IF;
 
     -- Give user 1 the explicit Branch Admin capability in the disposable
@@ -235,6 +320,23 @@ BEGIN
     IF NOT v_rejected THEN
         RAISE EXCEPTION 'P4.3-S allowed assessment access after adult eligibility revocation.';
     END IF;
+
+    -- Revoking current adult eligibility must not erase or hide historical
+    -- certificates already issued while the adult decision was valid.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
+    v_result := public.list_my_discipleship_certificates();
+    IF pg_catalog.jsonb_array_length(v_result) < 1 THEN
+        RAISE EXCEPTION 'P4.3-S removed existing certificate history after adult eligibility revocation.';
+    END IF;
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
 
     -- Re-verification requires a new first attestation. The same Branch Admin
     -- cannot complete the second attestation on their own.
