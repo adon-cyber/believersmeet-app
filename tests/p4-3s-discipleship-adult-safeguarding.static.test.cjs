@@ -118,7 +118,7 @@ test('all new public RPCs are SECURITY DEFINER, empty-search-path and authentica
     assert.match(fn, /SECURITY DEFINER/);
     assert.match(fn, /SET search_path = ''/);
     assert.ok(migration.includes('REVOKE ALL ON FUNCTION ' + signature.replace(/^/, name + '(').replace(/$/, ')')));
-    assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION ' + name + '(' + signature + ') TO authenticated'));
+    assert.match(migration, new RegExp('GRANT EXECUTE ON FUNCTION ' + name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION ' + name + '(' + signature + ') TO authenticated'));') + '\\\\(' + signature.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION ' + name + '(' + signature + ') TO authenticated'));') + '\\\\)\\\\s+TO authenticated'));
   }
   assert.match(migration, /ALTER FUNCTION public\.record_my_discipleship_adult_attestation\(uuid,uuid\) OWNER TO postgres/);
   assert.match(migration, /ALTER FUNCTION public\.revoke_my_discipleship_adult_verification\(uuid,uuid,text\) OWNER TO postgres/);
