@@ -32,10 +32,10 @@ test('forward reconciliation migration restores four shared updated_at columns a
 test('PostgreSQL 17 runtime test applies both real Staging migrations twice', () => {
   const sql = read('tests/migration-reconciliation.postgres.sql');
 
-  assert.equal((sql.match(/\\\\ir \.\.\/supabase\/migrations\/20270102020000_staging_updated_at_trigger_reconciliation\.sql/g) || []).length, 2);
-  assert.equal((sql.match(/\\\\ir \.\.\/supabase\/migrations\/20270102030000_staging_volunteer_archive_reconciliation\.sql/g) || []).length, 2);
+  assert.equal(sql.split(/\\r?\\n/).filter((line) => line.trim() === '\\\\ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql').length, 2);
+  assert.equal(sql.split(/\\r?\\n/).filter((line) => line.trim() === '\\\\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql').length, 2);
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
-    assert.match(sql, new RegExp(`UPDATE public\\\\.${table} SET `));
+    assert.match(sql, new RegExp(`UPDATE public\\.${table} SET `));
   }
   assert.match(sql, /Expected exactly four canonical updated_at triggers/);
   assert.match(sql, /Anonymous volunteer board must hide archived\/past slots/);
