@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipleship Progress Intelligence | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p45-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p45-progress { height: .55rem; overflow: hidden; border-radius: 999px; background: #e2e8f0; }
+        .bm-p45-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#2563eb,#4f46e5); }
+        .bm-p45-focus:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p45-progress-intelligence-v1"></script>
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+                <a href="discipleship-pathways.html" class="bm-p45-focus inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-route" aria-hidden="true"></i> Member pathways</a>
+                <a href="discipleship-pathway-admin.html" class="bm-p45-focus inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-sitemap" aria-hidden="true"></i> Pathway administration</a>
+            </div>
+            <span id="progress-report-branch" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"></div>
+            <div class="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+                <div class="max-w-3xl space-y-3">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Branch leadership intelligence</span>
+                    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship Progress Intelligence</h1>
+                    <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">Aggregate pathway progress shows participation and milestone progression through branch-level counts. No individual learner records are included.</p>
+                </div>
+                <button id="progress-report-refresh" type="button" class="bm-p45-focus inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh report</button>
+            </div>
+        </section>
+        <div id="progress-report-status" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+        <section class="mt-6 grid gap-4 sm:grid-cols-3">
+            <article class="bm-p45-card p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Pathway versions</p><p id="progress-stat-pathways" class="mt-2 text-3xl font-extrabold">—</p><p class="mt-1 text-xs text-slate-500">With eligible activity in the report window</p></article>
+            <article class="bm-p45-card p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Aggregate reports</p><p id="progress-stat-visible" class="mt-2 text-3xl font-extrabold">—</p><p class="mt-1 text-xs text-slate-500">Pathway cohorts meeting the privacy threshold</p></article>
+            <article class="bm-p45-card p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Suppressed groups</p><p id="progress-stat-suppressed" class="mt-2 text-3xl font-extrabold">—</p><p class="mt-1 text-xs text-slate-500">Fewer than 10 eligible learners</p></article>
+        </section>
+        <section class="mt-8">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold text-slate-900">Pathway progression</h2><p class="mt-1 text-sm text-slate-600">Rolling 90-day activity in the selected branch.</p></div><span id="progress-report-generated" class="text-xs text-slate-500">Not yet generated</span></div>
+            <div id="progress-report-pathways" class="grid gap-5 xl:grid-cols-2"><div class="bm-p45-card p-6 text-sm text-slate-500">Loading the branch progress report…</div></div>
+        </section>
+        <section class="mt-8 rounded-2xl border border-blue-200 bg-blue-50 p-5">
+            <div class="flex items-start gap-3"><i class="fa-solid fa-shield-halved mt-0.5 text-lg text-blue-800" aria-hidden="true"></i><div><h2 class="font-extrabold text-blue-950">Privacy and responsible use</h2><p class="mt-1 text-sm leading-6 text-blue-900">Reports are available only to authorized branch leadership. Groups with fewer than 10 eligible learners are suppressed. This dashboard does not show learner names, contact details, individual assessments, mentorship relationships or pastoral records. Learning activity is not a measure of faith or spiritual maturity.</p></div></div>
+        </section>
+    </main>
+    <script src="js/discipleship-progress-intelligence.js?v=20270101-p45-progress-intelligence-v1"></script>
+</body>
+</html>
