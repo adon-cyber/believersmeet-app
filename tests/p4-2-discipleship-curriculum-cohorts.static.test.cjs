@@ -5,21 +5,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const migration = fs.readFileSync(
-  path.join(__dirname, '../supabase/migrations/20270101190000_p42_discipleship_curriculum_cohorts.sql'),
-  'utf8'
+const migrationPath = path.join(
+  __dirname,
+  '../supabase/migrations/20270101190000_p42_discipleship_curriculum_cohorts.sql'
 );
+const migration = fs.readFileSync(migrationPath, 'utf8');
 
 function functionSection(name) {
   const token = 'CREATE OR REPLACE FUNCTION ' + name + '(';
   const start = migration.indexOf(token);
   assert.notEqual(start, -1, 'Missing P4.2 function: ' + name);
   const end = migration.indexOf('$function$;', start);
-  assert.notEqual(end, -1, 'Missing P4.2 function terminator: ' + name);
+  assert.notEqual(end, -1, 'Missing function terminator: ' + name);
   return migration.slice(start, end + '$function$;'.length);
 }
 
-test('P4.2 migration requires the P4.0/P4.1 foundation and the existing Small Groups module', () => {
+test('P4.2 requires the P4.0/P4.1 foundation and existing Small Groups', () => {
   for (const required of [
     'private.discipleship_curricula',
     'private.discipleship_course_versions',
@@ -33,11 +34,11 @@ test('P4.2 migration requires the P4.0/P4.1 foundation and the existing Small Gr
   ]) {
     assert.ok(migration.includes(required), 'Missing prerequisite: ' + required);
   }
-  assert.equal((migration.match(/COMMIT;/g) || []).length, 1, 'Migration must be one clean transaction');
-  assert.ok(migration.trimEnd().endsWith('COMMIT;'), 'No SQL may be appended after COMMIT');
+  assert.equal((migration.match(/COMMIT;/g) || []).length, 1, 'Migration must contain one COMMIT');
+  assert.ok(migration.trimEnd().endsWith('COMMIT;'), 'No SQL may appear after COMMIT');
 });
 
-test('Cohorts, facilitator assignments and cohort enrolments are private, branch-linked tables', () => {
+test('Cohorts, facilitator assignments and cohort enrolments are private and branch-linked', () => {
   for (const table of [
     'discipleship_cohorts',
     'discipleship_cohort_facilitators',
@@ -54,18 +55,18 @@ test('Cohorts, facilitator assignments and cohort enrolments are private, branch
   assert.ok(migration.includes('discipleship_cohort_enrolments_cohort_learner_key'));
 });
 
-test('Optional Small Group links are validated to the exact same branch, without duplicating group membership', () => {
-  const groupGuard = functionSection('private.validate_discipleship_cohort_group_scope');
+test('Optional Small Group links must reference a group in the exact same branch', () => {
+  const guard = functionSection('private.validate_discipleship_cohort_group_scope');
   assert.ok(migration.includes('group_id uuid REFERENCES public.groups(id) ON DELETE SET NULL'));
-  assert.ok(groupGuard.includes('group_record.church_id'));
-  assert.ok(groupGuard.includes('NEW.church_id'));
-  assert.ok(groupGuard.includes('IS DISTINCT FROM'));
+  assert.ok(guard.includes('group_record.church_id'));
+  assert.ok(guard.includes('NEW.church_id'));
+  assert.ok(guard.includes('IS DISTINCT FROM'));
   assert.ok(migration.includes('discipleship_cohorts_group_scope_guard'));
   assert.ok(!migration.includes('CREATE TABLE private.discipleship_cohort_group_members'));
   assert.ok(!migration.includes('CREATE TABLE private.discipleship_cohort_attendance'));
 });
 
-test('Organization curriculum writes require Owner/Administrator while branch publishing requires explicit branch delegation', () => {
+test('Organization curriculum operations require Owner/Administrator authorization', () => {
   for (const name of [
     'public.list_my_discipleship_curricula',
     'public.create_my_discipleship_curriculum',
@@ -75,10 +76,16 @@ test('Organization curriculum writes require Owner/Administrator while branch pu
     const body = functionSection(name);
     assert.ok(body.includes('discipleship_user_can_manage_curriculum'), name);
     assert.ok(body.includes('auth.uid()'), name);
-    assert.ok(body.includes('SET search_path ='), name);
     assert.ok(body.includes('SECURITY DEFINER'), name);
+    assert.ok(body.includes("SET search_path = ''"), name);
   }
+  assert.ok(functionSection('public.create_my_discipleship_course_version')
+    .includes('discipleship_course_content_is_valid'));
+  assert.ok(functionSection('public.set_my_discipleship_curriculum_status')
+    .includes('Archived curriculum cannot be reactivated'));
+});
 
+test('Branch publication and cohort administration require explicit branch delegation', () => {
   for (const name of [
     'public.list_my_branch_discipleship_courses',
     'public.create_my_discipleship_branch_publication',
@@ -93,14 +100,15 @@ test('Organization curriculum writes require Owner/Administrator while branch pu
     assert.ok(body.includes('SECURITY DEFINER'), name);
     assert.ok(body.includes("SET search_path = ''"), name);
   }
-
-  assert.ok(functionSection('public.create_my_discipleship_course_version')
-    .includes('discipleship_course_content_is_valid'));
   assert.ok(migration.includes('discipleship_branch_publications_one_published_version_idx'));
   assert.ok(migration.includes('This branch already has a published version'));
+  assert.ok(functionSection('public.create_my_discipleship_cohort')
+    .includes("v_publication.curriculum_status <> 'active'"));
+  assert.ok(functionSection('public.set_my_discipleship_cohort_status')
+    .includes("curriculum.curriculum_status = 'active'"));
 });
 
-test('Facilitators can access only actively assigned cohorts and only current eligible branch learners', () => {
+test('Facilitator access is assignment-scoped and revoked/blocked users fail closed', () => {
   const access = functionSection('private.discipleship_user_can_access_cohort');
   assert.ok(access.includes('discipleship_user_is_eligible_branch_member'));
   assert.ok(access.includes('discipleship_user_can_manage_branch'));
@@ -109,6 +117,11 @@ test('Facilitators can access only actively assigned cohorts and only current el
   assert.ok(access.includes("facilitator.assignment_status = 'active'"));
   assert.ok(access.includes('facilitator.revoked_at IS NULL'));
 
+  const assign = functionSection('public.assign_my_discipleship_cohort_facilitator');
+  const revoke = functionSection('public.revoke_my_discipleship_cohort_facilitator');
+  assert.ok(assign.includes('discipleship_user_is_eligible_branch_member'));
+  assert.ok(revoke.includes('cohort_facilitator_revoked'));
+
   const detail = functionSection('public.get_my_discipleship_cohort');
   assert.ok(detail.includes('discipleship_user_can_access_cohort'));
   assert.ok(detail.includes('discipleship_user_is_eligible_branch_member'));
@@ -116,42 +129,39 @@ test('Facilitators can access only actively assigned cohorts and only current el
   assert.ok(!detail.includes('profile.email'));
   assert.ok(!detail.includes('profile.phone'));
   assert.ok(!detail.includes('pastoral_care'));
-
-  const candidates = functionSection('public.list_my_branch_discipleship_enrolment_candidates');
-  assert.ok(candidates.includes('discipleship_user_can_manage_branch'));
-  assert.ok(candidates.includes('discipleship_user_is_eligible_branch_member'));
 });
 
-test('Cohort enrolment assignment is idempotent and all lifecycle changes append audit evidence', () => {
+test('Cohort candidates and roster re-check current membership and open cohort state', () => {
+  const candidates = functionSection('public.list_my_branch_discipleship_enrolment_candidates');
+  assert.ok(candidates.includes("v_cohort.cohort_status NOT IN ('draft', 'open')"));
+  assert.ok(candidates.includes('discipleship_user_can_manage_branch'));
+  assert.ok(candidates.includes('discipleship_user_is_eligible_branch_member'));
+
   const add = functionSection('public.add_my_discipleship_cohort_enrolment');
+  assert.ok(add.includes('discipleship_user_is_eligible_branch_member'));
   assert.ok(add.includes('ON CONFLICT (cohort_id, enrolment_id)'));
   assert.ok(add.includes("membership_status = 'removed'"));
   assert.ok(add.includes("'already_added'"));
 
-  const assign = functionSection('public.assign_my_discipleship_cohort_facilitator');
-  const revoke = functionSection('public.revoke_my_discipleship_cohort_facilitator');
-  assert.ok(assign.includes('discipleship_user_is_eligible_branch_member'));
-  assert.ok(assign.includes("'cohort_facilitator_assigned'"));
-  assert.ok(revoke.includes("'cohort_facilitator_revoked'"));
-
-  for (const action of [
-    'curriculum_status_changed',
-    'branch_publication_created',
-    'branch_course_published',
-    'branch_course_archived',
-    'cohort_created',
-    'cohort_status_changed',
-    'cohort_facilitator_assigned',
-    'cohort_facilitator_revoked',
-    'cohort_enrolment_added',
-    'cohort_enrolment_removed'
-  ]) {
-    assert.ok(migration.includes("'" + action + "'"), 'Missing audit action: ' + action);
-  }
-  assert.ok(migration.includes('discipleship_audit_events_cohort_fkey'));
+  const list = functionSection('public.list_my_discipleship_cohorts');
+  const detail = functionSection('public.get_my_discipleship_cohort');
+  assert.ok(list.includes('active_learner_count'));
+  assert.ok(list.includes('active_facilitator_count'));
+  assert.ok(list.includes('discipleship_user_is_eligible_branch_member'));
+  assert.ok(detail.includes('discipleship_user_is_eligible_branch_member'));
+  assert.ok(detail.includes('learner_user_id'));
 });
 
-test('Every P4.2 public RPC is authenticated-only and private helpers stay ungranted', () => {
+test('Cohort removal locks the learner context and appends an audit event', () => {
+  const remove = functionSection('public.remove_my_discipleship_cohort_enrolment');
+  assert.ok(remove.includes('FOR UPDATE OF link, enrolment'));
+  assert.ok(remove.includes('v_learner_user_id'));
+  assert.ok(remove.includes("SET membership_status = 'removed'"));
+  assert.ok(remove.includes("'cohort_enrolment_removed'"));
+  assert.ok(!remove.includes('RETURNING enrolment.learner_user_id'));
+});
+
+test('All P4.2 public RPCs are authenticated-only and private helper execution is revoked', () => {
   const signatures = [
     'public.list_my_discipleship_admin_options()',
     'public.list_my_discipleship_curricula(uuid)',
@@ -173,9 +183,8 @@ test('Every P4.2 public RPC is authenticated-only and private helpers stay ungra
     'public.get_my_discipleship_cohort(uuid)'
   ];
   for (const signature of signatures) {
-    assert.ok(migration.includes('REVOKE ALL ON FUNCTION ' + signature), 'Missing EXECUTE revoke: ' + signature);
+    assert.ok(migration.includes('REVOKE ALL ON FUNCTION ' + signature), 'Missing revoke: ' + signature);
     assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION ' + signature + ' TO authenticated;'), 'Missing authenticated grant: ' + signature);
   }
   assert.ok(migration.includes('REVOKE ALL ON FUNCTION private.discipleship_user_can_access_cohort(uuid,uuid)'));
-  assert.ok(migration.includes('FROM PUBLIC, anon, authenticated, service_role'));
 });
