@@ -65,6 +65,14 @@ test('member catalogue and enrolment reads are scoped to exact active branch and
   assert.ok(ownDetail.includes("WHEN v_enrolment.enrolment_status = 'withdrawn' THEN NULL"));
 });
 
+test('P4.1 fails closed when the church itself is suspended despite an approved branch mapping', () => {
+  const helper = functionSection('private.discipleship_user_is_eligible_branch_member');
+  assert.ok(helper.includes('JOIN public.churches AS branch_church'));
+  assert.ok(helper.includes("branch_church.status = 'approved'"));
+  const runtime = read('tests/p4-1-discipleship-member-learning-journey.postgres.sql');
+  assert.ok(runtime.includes('underlying church was suspended but the branch mapping remained approved'));
+});
+
 test('self-enrolment, lesson completion and withdrawal are server-authorized and idempotent', () => {
   const enrol = functionSection('public.enrol_myself_in_discipleship_course');
   const complete = functionSection('public.complete_my_discipleship_lesson');
