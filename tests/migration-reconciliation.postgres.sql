@@ -34,6 +34,8 @@ CREATE TABLE public.prayer_requests (
 CREATE TABLE public.business_directory (
     id integer PRIMARY KEY,
     name text NOT NULL,
+    is_approved boolean NOT NULL DEFAULT false,
+    status text DEFAULT 'pending',
     created_at timestamptz DEFAULT pg_catalog.now(),
     -- Match Staging: column exists but is nullable and may contain legacy NULLs.
     updated_at timestamptz DEFAULT pg_catalog.now()
@@ -42,13 +44,22 @@ CREATE TABLE public.business_directory (
 INSERT INTO public.churches VALUES (1, 'Church');
 INSERT INTO public.events VALUES (1, 'Event');
 INSERT INTO public.prayer_requests VALUES (1, 'Prayer');
-INSERT INTO public.business_directory VALUES (1, 'Business', '2000-01-01T00:00:00Z', NULL);
+INSERT INTO public.business_directory(id,name,is_approved,status,created_at,updated_at)
+VALUES
+    (1,'Approved business',true,NULL,'2000-01-01T00:00:00Z',NULL),
+    (2,'Pending business',true,'pending','2000-01-01T00:00:00Z','2000-01-01T00:00:00Z');
 
 -- First application creates the missing triggers.
 \ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql
 
 -- A second application must remain safe and must not duplicate triggers.
 \ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql
+
+
+-- Restore business_directory.status NOT NULL without replaying its old
+-- broad direct-update policy. Apply twice to exercise idempotency.
+\ir ../supabase/migrations/20270102040000_staging_business_directory_status_reconciliation.sql
+\ir ../supabase/migrations/20270102040000_staging_business_directory_status_reconciliation.sql
 
 SELECT pg_catalog.pg_sleep(0.02);
 
@@ -371,6 +382,31 @@ BEGIN
     END IF;
 END;
 $assert_volunteer_summary$;
+
+DO $assert_business_directory_status$
+BEGIN
+    IF (SELECT is_nullable FROM information_schema.columns
+         WHERE table_schema='public'
+           AND table_name='business_directory'
+           AND column_name='status') <> 'NO' THEN
+        RAISE EXCEPTION 'business_directory.status must be NOT NULL after reconciliation.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.business_directory
+         WHERE id=1 AND status='approved'
+    ) THEN
+        RAISE EXCEPTION 'A NULL status on an already-approved listing was not backfilled as approved.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.business_directory
+         WHERE id=2 AND status='pending'
+    ) THEN
+        RAISE EXCEPTION 'An existing non-null pending status was not preserved.';
+    END IF;
+END;
+$assert_business_directory_status$;
 
 DO $assert_updated_at_columns$
 BEGIN
