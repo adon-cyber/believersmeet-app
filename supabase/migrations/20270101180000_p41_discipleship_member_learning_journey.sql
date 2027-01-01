@@ -195,6 +195,53 @@ ALTER TABLE private.discipleship_course_versions
     ADD CONSTRAINT discipleship_course_versions_content_shape_chk
     CHECK (private.discipleship_course_content_is_valid(content));
 
+-- Reconcile any P4.0 fixture or future pre-P4.1 progress rows that already
+-- completed every lesson before the member completion RPC was introduced.
+WITH newly_completed AS (
+    UPDATE private.discipleship_enrolments AS enrolment
+       SET enrolment_status = 'completed',
+           completed_at = COALESCE(enrolment.completed_at, pg_catalog.statement_timestamp()),
+           updated_at = pg_catalog.statement_timestamp()
+      FROM private.discipleship_branch_publications AS publication
+      JOIN private.discipleship_course_versions AS version
+        ON version.organization_id = publication.organization_id
+       AND version.curriculum_id = publication.curriculum_id
+       AND version.id = publication.course_version_id
+     WHERE enrolment.publication_id = publication.id
+       AND enrolment.organization_id = publication.organization_id
+       AND enrolment.church_id = publication.church_id
+       AND enrolment.enrolment_status = 'active'
+       AND EXISTS (
+           SELECT 1
+           FROM pg_catalog.jsonb_array_elements(version.content->'modules') AS module(value)
+           CROSS JOIN LATERAL pg_catalog.jsonb_array_elements(module.value->'lessons') AS lesson(value)
+       )
+       AND NOT EXISTS (
+           SELECT 1
+           FROM pg_catalog.jsonb_array_elements(version.content->'modules') AS module(value)
+           CROSS JOIN LATERAL pg_catalog.jsonb_array_elements(module.value->'lessons') AS lesson(value)
+           WHERE NOT EXISTS (
+               SELECT 1
+               FROM private.discipleship_lesson_progress AS progress
+               WHERE progress.enrolment_id = enrolment.id
+                 AND progress.lesson_key = lesson.value->>'id'
+                 AND progress.progress_status = 'completed'
+           )
+       )
+    RETURNING enrolment.organization_id, enrolment.church_id,
+              enrolment.learner_user_id, enrolment.publication_id, enrolment.id
+)
+INSERT INTO private.discipleship_audit_events (
+    organization_id, church_id, actor_user_id, target_user_id,
+    publication_id, enrolment_id, action, details
+)
+SELECT newly_completed.organization_id, newly_completed.church_id,
+       newly_completed.learner_user_id, newly_completed.learner_user_id,
+       newly_completed.publication_id, newly_completed.id,
+       'lesson_completed',
+       pg_catalog.jsonb_build_object('course_completed', true, 'completion_backfill', true)
+  FROM newly_completed;
+
 -- Selected branch is only UI context. Every P4.1 read/write additionally
 -- requires current active organization + branch memberships, account snapshots,
 -- approved branch, active organization and a current M2.4 subscription entitlement.
