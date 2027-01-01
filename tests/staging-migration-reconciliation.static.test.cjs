@@ -29,7 +29,7 @@ test('forward reconciliation migration restores four shared updated_at columns a
   assert.ok(sql.trimEnd().endsWith('COMMIT;'));
 });
 
-test('PostgreSQL 17 runtime test applies both real Staging migrations twice', () => {
+test('PostgreSQL 17 runtime test applies all three real Staging migrations twice', () => {
   const sql = read('tests/migration-reconciliation.postgres.sql');
 
   assert.equal(sql.split(String.fromCharCode(10)).filter((line) => line.trim() === '\\ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql').length, 2);
