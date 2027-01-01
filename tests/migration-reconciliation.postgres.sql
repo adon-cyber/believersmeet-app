@@ -34,6 +34,7 @@ CREATE TABLE public.prayer_requests (
 CREATE TABLE public.business_directory (
     id integer PRIMARY KEY,
     name text NOT NULL,
+    created_at timestamptz DEFAULT pg_catalog.now(),
     -- Match Staging: column exists but is nullable and may contain legacy NULLs.
     updated_at timestamptz DEFAULT pg_catalog.now()
 );
@@ -41,7 +42,7 @@ CREATE TABLE public.business_directory (
 INSERT INTO public.churches VALUES (1, 'Church');
 INSERT INTO public.events VALUES (1, 'Event');
 INSERT INTO public.prayer_requests VALUES (1, 'Prayer');
-INSERT INTO public.business_directory VALUES (1, 'Business', NULL);
+INSERT INTO public.business_directory VALUES (1, 'Business', '2000-01-01T00:00:00Z', NULL);
 
 -- First application creates the missing triggers.
 \ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql
