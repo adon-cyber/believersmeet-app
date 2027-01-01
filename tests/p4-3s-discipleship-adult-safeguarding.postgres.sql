@@ -12,6 +12,7 @@ DECLARE
     v_result jsonb;
     v_rejected boolean := false;
     v_assignment_id uuid;
+    v_assignment_status text;
     v_count integer;
 BEGIN
     SELECT organization_id
@@ -315,6 +316,57 @@ BEGIN
         RAISE EXCEPTION 'P4.3-S hid the learner''s existing certificate history.';
     END IF;
 
+    -- Establish a real active mentorship using two verified adults:
+    -- Branch Admin 3 proposes; the mentor accepts; the learner consents.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000003',
+        false
+    );
+    v_result := public.propose_my_discipleship_mentorship(
+        '10000000-0000-4000-8000-000000000001',
+        v_publication_id,
+        '20000000-0000-4000-8000-000000000002',
+        '20000000-0000-4000-8000-000000000001',
+        'P4.3-S runtime fixture for safeguarding-triggered mentorship closure.'
+    );
+    v_assignment_id := (v_result->>'assignment_id')::uuid;
+    IF v_result->>'status' <> 'proposed' OR v_assignment_id IS NULL THEN
+        RAISE EXCEPTION 'P4.3-S could not create test mentorship while both participants had verified adult eligibility.';
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
+    v_result := public.accept_my_discipleship_mentorship(v_assignment_id);
+    IF v_result->>'status' <> 'mentor_accepted' THEN
+        RAISE EXCEPTION 'P4.3-S test mentor could not accept the eligible mentorship proposal.';
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
+    v_result := public.grant_my_discipleship_mentorship_consent(
+        v_assignment_id, ARRAY['course_summary', 'lesson_progress_summary']::text[]
+    );
+    IF v_result->>'status' <> 'active'
+       OR NOT private.discipleship_user_can_view_mentored_learner(
+            '20000000-0000-4000-8000-000000000001', v_assignment_id
+       ) THEN
+        RAISE EXCEPTION 'P4.3-S test mentorship did not become accessible after acceptance and explicit learner consent.';
+    END IF;
+
+    -- Return to Branch Admin 1 for the revocation test below.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
+
     -- Give user 1 the explicit Branch Admin capability in the disposable
     -- fixture so revocation authorization and immediate gate closure can be
     -- exercised end-to-end. Production role changes remain outside this test.
@@ -358,6 +410,75 @@ BEGIN
         '10000000-0000-4000-8000-000000000001'
     ) THEN
         RAISE EXCEPTION 'P4.3-S did not immediately deactivate the revoked adult eligibility decision.';
+    END IF;
+
+    SELECT assignment.assignment_status
+      INTO v_assignment_status
+      FROM private.discipleship_mentor_assignments AS assignment
+     WHERE assignment.id = v_assignment_id;
+    IF v_assignment_status <> 'ended' THEN
+        RAISE EXCEPTION 'P4.3-S did not formally end open mentorship after adult eligibility revocation.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM private.discipleship_mentor_consent_events AS consent
+         WHERE consent.assignment_id = v_assignment_id
+           AND consent.event_type = 'revoked'
+           AND consent.scopes = ARRAY[]::text[]
+           AND consent.reason = 'Adult eligibility verification revoked.'
+    ) THEN
+        RAISE EXCEPTION 'P4.3-S did not append the mentorship consent revocation event.';
+    END IF;
+
+    IF private.discipleship_user_can_view_mentored_learner(
+        '20000000-0000-4000-8000-000000000001', v_assignment_id
+    ) THEN
+        RAISE EXCEPTION 'P4.3-S retained mentor learner-data access after adult verification revocation.';
+    END IF;
+
+    -- The learner and Branch Admin must retain the ended assignment in their
+    -- audit history, but the former mentor must no longer receive learner data.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
+    v_result := public.list_my_discipleship_mentorships(
+        '10000000-0000-4000-8000-000000000001'
+    );
+    IF NOT (v_result @> pg_catalog.jsonb_build_array(
+        pg_catalog.jsonb_build_object(
+            'assignment_id', v_assignment_id,
+            'assignment_status', 'ended'
+        )
+    )) THEN
+        RAISE EXCEPTION 'P4.3-S hid the learner''s ended mentorship history after adult verification revocation.';
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
+    v_result := public.list_my_discipleship_mentor_admin_workspace(
+        '10000000-0000-4000-8000-000000000001'
+    );
+    IF NOT (v_result->'assignments' @> pg_catalog.jsonb_build_array(
+        pg_catalog.jsonb_build_object(
+            'assignment_id', v_assignment_id,
+            'assignment_status', 'ended',
+            'has_current_eligibility', false
+        )
+    )) THEN
+        RAISE EXCEPTION 'P4.3-S hid ended mentorship or current safeguarding status from the Branch Admin workspace.';
+    END IF;
+
+    v_result := public.list_my_discipleship_mentored_learners(
+        '10000000-0000-4000-8000-000000000001'
+    );
+    IF v_result <> '[]'::jsonb THEN
+        RAISE EXCEPTION 'P4.3-S continued to expose ended mentorship learner data to the former mentor.';
     END IF;
 
     -- Re-run the learner's own read as the revoked account, not as the
