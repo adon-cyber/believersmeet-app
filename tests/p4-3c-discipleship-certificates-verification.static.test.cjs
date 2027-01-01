@@ -80,6 +80,9 @@ test('replacement chain preserves exact learner, branch, course version and asse
   assert.match(link, /v_original\.enrolment_id IS DISTINCT FROM NEW\.enrolment_id/);
   assert.match(link, /v_original\.learner_user_id IS DISTINCT FROM NEW\.learner_user_id/);
   assert.match(link, /v_original\.course_version_id IS DISTINCT FROM NEW\.course_version_id/);
+  assert.match(link, /v_original\.assessment_attempt_id IS DISTINCT FROM NEW\.assessment_attempt_id/);
+  assert.match(review, /v_certificate\.assessment_attempt_id/);
+  assert.match(review, /p_decision IS NULL/);
   assert.match(review, /private\.discipleship_user_can_manage_branch/);
   assert.match(review, /certificate_status = 'replaced'/);
   assert.match(review, /'replacement_certificate_id', v_new_certificate_id/);
@@ -104,6 +107,7 @@ test('public verifier is token-only and returns a strict six-field allowlist', (
   assert.match(verify, /'rate_limited'/);
   assert.match(verify, /interval '10 minutes'/);
   assert.match(verify, /v_request_count > 30/);
+  assert.match(verify, /LEAST\(current_limit\.request_count \+ 1, 31\)/);
   assert.match(verify, /'status', 'valid'/);
   for (const field of [
     'learner_display_name',
