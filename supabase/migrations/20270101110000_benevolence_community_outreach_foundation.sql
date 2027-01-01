@@ -795,8 +795,14 @@ BEGIN
      WHERE a.case_id=p_case_id AND a.church_id=v_church_id
      ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
     IF v_assessor IS NULL OR v_assessor=auth.uid()
-       OR v_assessor=(SELECT c.created_by FROM private.benevolence_cases AS c WHERE c.id=p_case_id)
-       OR v_applicant=auth.uid() THEN
+       OR v_creator=auth.uid()
+       OR v_applicant=auth.uid()
+       OR EXISTS (
+            SELECT 1 FROM private.benevolence_awards AS proposed
+             WHERE proposed.case_id=p_case_id
+               AND proposed.created_by=auth.uid()
+               AND proposed.status='draft'
+       ) THEN
         RAISE EXCEPTION 'The decision maker must be independent from the applicant, referrer and latest assessor.' USING ERRCODE = '42501';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM private.benevolence_cases WHERE id=p_case_id AND status='assessed') THEN
