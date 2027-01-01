@@ -264,6 +264,7 @@ DECLARE
     v_actor_id uuid := auth.uid();
     v_search text := NULLIF(pg_catalog.btrim(p_search), '');
     v_courses jsonb;
+    v_organization_id uuid;
 BEGIN
     IF v_actor_id IS NULL THEN
         RAISE EXCEPTION 'Sign in to browse Discipleship Academy courses.'
@@ -277,10 +278,15 @@ BEGIN
         RAISE EXCEPTION 'Course search must be 100 characters or fewer.'
             USING ERRCODE = '22023';
     END IF;
-    IF NOT private.discipleship_user_is_eligible_branch_member(v_actor_id, NULLIF(
-        (SELECT branch.organization_id::text FROM public.church_organization_branches AS branch
-         WHERE branch.church_id = p_church_id), ''
-    )::uuid, p_church_id) THEN
+    SELECT branch.organization_id
+      INTO v_organization_id
+      FROM public.church_organization_branches AS branch
+     WHERE branch.church_id = p_church_id;
+
+    IF NOT FOUND
+       OR NOT private.discipleship_user_is_eligible_branch_member(
+            v_actor_id, v_organization_id, p_church_id
+       ) THEN
         RAISE EXCEPTION 'You are not an active, eligible member of this branch.'
             USING ERRCODE = '42501';
     END IF;
@@ -292,7 +298,7 @@ BEGIN
       INTO v_courses
       FROM (
           SELECT
-              curriculum.name AS course_title,
+              version.course_title AS course_title,
               publication.id AS publication_id,
               pg_catalog.jsonb_build_object(
                   'publication_id', publication.id,
@@ -545,7 +551,7 @@ BEGIN
     END IF;
 
     SELECT publication.id, publication.organization_id, publication.church_id,
-           publication.publication_status, curriculum.curriculum_status
+           publication.curriculum_id, publication.publication_status, curriculum.curriculum_status
       INTO v_publication
       FROM private.discipleship_branch_publications AS publication
       JOIN private.discipleship_curricula AS curriculum
@@ -589,7 +595,7 @@ BEGIN
         )
         VALUES (
             v_publication.organization_id, v_publication.church_id, v_actor_id, v_actor_id,
-            NULL, p_publication_id, v_enrolment_id, 'learner_enrolled', '{}'::jsonb
+            v_publication.curriculum_id, p_publication_id, v_enrolment_id, 'learner_enrolled', '{}'::jsonb
         );
     END IF;
 
