@@ -170,7 +170,7 @@ BEGIN
                     RETURN false;
                 END IF;
                 FOR v_reference IN
-                    SELECT value FROM pg_catalog.jsonb_array_elements(v_lesson->'scripture_references') AS references(value)
+                    SELECT value FROM pg_catalog.jsonb_array_elements(v_lesson->'scripture_references') AS scripture_refs(value)
                 LOOP
                     IF pg_catalog.jsonb_typeof(v_reference) IS DISTINCT FROM 'string'
                        OR pg_catalog.char_length(pg_catalog.btrim(v_reference #>> '{}')) NOT BETWEEN 1 AND 160 THEN
