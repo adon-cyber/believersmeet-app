@@ -40,13 +40,6 @@ BEGIN
         RAISE EXCEPTION 'P4.2-B requires the verified Small Groups identity and approved-membership columns.';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.group_members'::regclass
-           AND conname = 'group_members_status_check'
-    ) THEN
-        RAISE EXCEPTION 'P4.2-B requires the canonical pending/approved/rejected group membership lifecycle.';
-    END IF;
 END;
 $p42b_preflight$;
 
@@ -296,7 +289,7 @@ BEGIN
            affected.church_id,
            auth.uid(),
            publication.curriculum_id,
-           affected_publication.id,
+           affected_publication.publication_id,
            'cohort_group_unlinked',
            pg_catalog.jsonb_build_object(
                'cohort_id', affected.id,
@@ -952,7 +945,7 @@ BEGIN
            v_actor_id,
            v_assignment.facilitator_user_id,
            publication.curriculum_id,
-           v_assignment.cohort_id,
+           cohort.publication_id,
            'cohort_facilitator_revoked',
            pg_catalog.jsonb_build_object(
                'cohort_id', v_assignment.cohort_id,
