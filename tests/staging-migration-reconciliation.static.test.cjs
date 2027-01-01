@@ -12,7 +12,7 @@ test('forward reconciliation migration restores four shared updated_at triggers'
   assert.ok(sql.includes("BEGIN;\n\nSET LOCAL lock_timeout = '5s';"));
   assert.ok(sql.includes("SET LOCAL statement_timeout = '30s';"));
   assert.ok(sql.includes("to_regprocedure('public.update_updated_at_column()')"));
-  assert.ok(sql.includes('AND table_name = v_table'));
+  for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {\n    assert.ok(sql.includes(`ALTER TABLE public.${table}`));\n    assert.ok(sql.includes(`ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog.now()`));\n  }\n  assert.ok(sql.includes('UPDATE public.business_directory'));\n  assert.ok(sql.includes('ALTER COLUMN updated_at SET NOT NULL'));
 
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
     assert.ok(sql.includes(`'${table}'`), `preflight table list is missing ${table}`);
@@ -37,6 +37,22 @@ test('PostgreSQL 17 runtime test verifies behavior and idempotent replay', () =>
   assert.match(sql, /Expected exactly four canonical updated_at triggers/);
 });
 
+
+
+test('forward volunteer archive migration enforces Kampala date boundaries, safe visibility and signup controls', () => {
+  const sql = read('supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql');
+  assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false'));
+  assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS archived_at timestamptz'));
+  assert.ok(sql.includes('private.archive_past_volunteer_slot_before_write()'));
+  assert.ok(sql.includes('public.archive_past_church_volunteer_slots()'));
+  assert.ok(sql.includes('trg_archive_past_volunteer_slot_before_write'));
+  assert.ok(sql.includes('roster.is_archived IS FALSE'));
+  assert.ok(sql.includes('is_archived IS FALSE'));
+  assert.ok(sql.includes('AT TIME ZONE \'Africa/Kampala\''));
+  assert.ok(sql.includes('bm-archive-past-volunteer-slots'));
+  assert.ok(sql.includes('get_volunteer_slot_summaries(uuid[])'));
+  assert.ok(sql.trimEnd().endsWith('COMMIT;'));
+});
 
 test('legacy ministry migrations preserve the ordered volunteer archive and group-chat transition', () => {
   const roleAccess = read('supabase/migrations/20261222140000_role_access_ministry_operations.sql');
