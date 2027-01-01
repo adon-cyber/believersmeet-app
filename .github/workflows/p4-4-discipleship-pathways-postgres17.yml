@@ -3,7 +3,7 @@ name: P4.4 Discipleship Pathways PostgreSQL 17
 on:
   pull_request:
     branches:
-      - work/p4-3c-certificates-verification-20270101
+      - work/p4-3-s-safeguarding-adult-verification-20270101
   push:
     branches:
       - work/p4-4-discipleship-pathways-20270101
