@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#172554">
+    <title>Discipleship Administration | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20270101-p42-admin-v1">
+    <style>
+        .bm-admin-page { color:#0f172a; background:#f3f6fb !important; font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+        .bm-admin-hero { background:radial-gradient(circle at 82% 18%,rgba(96,165,250,.25),transparent 28%),linear-gradient(118deg,#0f172a 0%,#172554 54%,#1d4ed8 100%); box-shadow:0 18px 45px rgba(15,23,42,.14); }
+        .bm-admin-panel { border:1px solid #e2e8f0; border-radius:1.25rem; background:#fff; box-shadow:0 5px 18px rgba(15,23,42,.045); }
+        .bm-admin-card { border:1px solid #e2e8f0; border-radius:1rem; background:#fff; }
+        .bm-admin-tab[aria-selected="true"] { color:#1d4ed8; border-color:#2563eb; background:#eff6ff; }
+        .bm-admin-input { width:100%; border:1px solid #cbd5e1; border-radius:.8rem; background:#fff; padding:.7rem .85rem; font-size:.875rem; color:#0f172a; outline:none; }
+        .bm-admin-input:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+        .bm-admin-label { display:block; margin-bottom:.35rem; color:#475569; font-size:.75rem; font-weight:800; }
+        .bm-admin-btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; border-radius:.8rem; padding:.7rem 1rem; font-size:.8rem; font-weight:800; transition:background .15s ease; }
+        .bm-admin-btn:disabled { opacity:.55; cursor:not-allowed; }
+        .bm-admin-primary { background:#1d4ed8; color:#fff; }
+        .bm-admin-primary:hover:not(:disabled) { background:#1e40af; }
+        .bm-admin-secondary { border:1px solid #cbd5e1; background:#fff; color:#334155; }
+        .bm-admin-secondary:hover:not(:disabled) { background:#f8fafc; }
+        .bm-admin-danger { border:1px solid #fecaca; background:#fff; color:#b91c1c; }
+        .bm-admin-danger:hover:not(:disabled) { background:#fef2f2; }
+        .bm-admin-badge { display:inline-flex; align-items:center; border-radius:999px; padding:.25rem .65rem; font-size:.68rem; font-weight:800; background:#f1f5f9; color:#475569; }
+        .bm-admin-json { min-height:230px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.75rem; line-height:1.6; }
+        .bm-admin-progress { height:.45rem; border-radius:99px; overflow:hidden; background:#e2e8f0; }
+        .bm-admin-progress > span { display:block; height:100%; background:linear-gradient(90deg,#2563eb,#0d9488); }
+        @media (prefers-reduced-motion:reduce) { .bm-admin-btn { transition:none; } }
+    </style>
+</head>
+<body style="display:none" class="bm-admin-page min-h-screen flex flex-col antialiased">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p42-admin-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl flex-grow px-4 pb-16 pt-7 sm:px-6 lg:px-8">
+        <section class="bm-admin-hero relative overflow-hidden rounded-3xl px-6 py-8 text-white sm:px-9 sm:py-10">
+            <div class="relative z-10 max-w-4xl">
+                <p class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[.18em] text-blue-200">
+                    <i class="fas fa-chalkboard-user" aria-hidden="true"></i>
+                    Curriculum, publishing and facilitated learning
+                </p>
+                <h1 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Discipleship Administration</h1>
+                <p class="mt-3 max-w-3xl text-sm leading-7 text-blue-100 sm:text-base">
+                    Create reusable church curriculum, publish approved versions to branches and organize cohorts with assigned facilitators.
+                </p>
+                <div class="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+                    <span class="rounded-full border border-white/20 bg-white/10 px-3 py-2"><i class="fas fa-building mr-1.5 text-blue-200"></i><span id="admin-org-label">Checking access…</span></span>
+                    <span class="rounded-full border border-white/20 bg-white/10 px-3 py-2"><i class="fas fa-location-dot mr-1.5 text-blue-200"></i><span id="admin-branch-label">Checking branch…</span></span>
+                </div>
+            </div>
+            <div class="absolute -right-10 -bottom-20 hidden h-72 w-72 rounded-full border border-white/10 sm:block"></div>
+        </section>
+
+        <div id="admin-message" class="hidden mt-5 rounded-2xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section id="admin-no-access" class="bm-admin-panel mt-6 hidden p-8 text-center">
+            <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500"><i class="fas fa-lock text-xl"></i></div>
+            <h2 class="mt-4 text-xl font-extrabold text-slate-900">No Academy administration access</h2>
+            <p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">
+                This workspace is available to organization curriculum administrators, delegated Branch Admins and Discipleship Coordinators, and assigned cohort facilitators. Ask your church administrator to review your responsibilities.
+            </p>
+            <a href="discipleship-academy.html" class="bm-admin-btn bm-admin-primary mt-5">Return to Discipleship Academy</a>
+        </section>
+
+        <section id="admin-workspace" class="mt-6 hidden">
+            <div class="bm-admin-panel p-4 sm:p-5">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">Administration workspace</h2>
+                        <p class="mt-1 text-sm text-slate-500">Your controls are limited to the organizations and branches confirmed by the server.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Discipleship administration">
+                        <button id="admin-tab-curriculum" type="button" class="bm-admin-tab rounded-xl border border-blue-600 bg-blue-50 px-4 py-2.5 text-sm font-extrabold text-blue-700" role="tab" aria-selected="true">Curriculum Library</button>
+                        <button id="admin-tab-branch" type="button" class="bm-admin-tab rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-600" role="tab" aria-selected="false">Branch Publishing</button>
+                        <button id="admin-tab-cohorts" type="button" class="bm-admin-tab rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-600" role="tab" aria-selected="false">Cohorts & Facilitators</button>
+                    </div>
+                </div>
+            </div>
+
+            <section id="admin-view-curriculum" class="mt-5 space-y-5" role="tabpanel" aria-labelledby="admin-tab-curriculum">
+                <div class="bm-admin-panel p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div class="min-w-0 flex-1">
+                            <label for="admin-organization" class="bm-admin-label">Organization curriculum scope</label>
+                            <select id="admin-organization" class="bm-admin-input"></select>
+                        </div>
+                        <button id="admin-refresh-curriculum" type="button" class="bm-admin-btn bm-admin-secondary"><i class="fas fa-rotate"></i>Refresh library</button>
+                    </div>
+                    <form id="admin-create-curriculum-form" class="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 md:grid-cols-[1fr_1.4fr_auto] md:items-end">
+                        <div>
+                            <label class="bm-admin-label" for="admin-curriculum-title">New curriculum title</label>
+                            <input id="admin-curriculum-title" class="bm-admin-input" maxlength="160" required placeholder="e.g. New Believer Foundations">
+                        </div>
+                        <div>
+                            <label class="bm-admin-label" for="admin-curriculum-summary">Summary</label>
+                            <input id="admin-curriculum-summary" class="bm-admin-input" maxlength="2000" placeholder="Who is this learning journey for?">
+                        </div>
+                        <button class="bm-admin-btn bm-admin-primary" type="submit"><i class="fas fa-plus"></i>Create curriculum</button>
+                    </form>
+                </div>
+
+                <div class="grid grid-cols-1 gap-5 xl:grid-cols-[.9fr_1.1fr]">
+                    <div class="bm-admin-panel p-5">
+                        <div class="flex items-center justify-between gap-3">
+                            <div><h3 class="font-extrabold text-slate-900">Curriculum library</h3><p class="mt-1 text-xs text-slate-500">Organization-owned reusable teaching material.</p></div>
+                            <span id="admin-curriculum-count" class="bm-admin-badge">0 curricula</span>
+                        </div>
+                        <div id="admin-curriculum-list" class="mt-4 space-y-3"></div>
+                    </div>
+                    <div class="bm-admin-panel p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div><h3 class="font-extrabold text-slate-900">Course version builder</h3><p class="mt-1 text-xs text-slate-500">Each saved version is immutable. Publish only after the content is reviewed.</p></div>
+                            <span id="admin-selected-curriculum" class="bm-admin-badge">Select a curriculum</span>
+                        </div>
+                        <form id="admin-create-version-form" class="mt-4 space-y-3">
+                            <div>
+                                <label for="admin-course-title" class="bm-admin-label">Course title</label>
+                                <input id="admin-course-title" class="bm-admin-input" maxlength="160" required placeholder="e.g. Growing in Faith">
+                            </div>
+                            <div>
+                                <label for="admin-course-summary" class="bm-admin-label">Course summary</label>
+                                <textarea id="admin-course-summary" class="bm-admin-input" rows="2" maxlength="4000" placeholder="Describe what learners will study."></textarea>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="admin-course-content" class="bm-admin-label">Modules and lessons (JSON)</label>
+                                    <button id="admin-load-course-template" type="button" class="text-xs font-extrabold text-blue-700 hover:text-blue-800">Load example</button>
+                                </div>
+                                <textarea id="admin-course-content" class="bm-admin-input bm-admin-json" required spellcheck="false" aria-describedby="admin-course-content-help"></textarea>
+                                <p id="admin-course-content-help" class="mt-1 text-xs leading-5 text-slate-500">Use modules with unique IDs and lessons with unique IDs, titles and optional plain-text body and Scripture references. HTML is displayed as text, not executed.</p>
+                            </div>
+                            <button id="admin-save-course-version" type="submit" class="bm-admin-btn bm-admin-primary"><i class="fas fa-code-branch"></i>Save new immutable version</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <section id="admin-view-branch" class="mt-5 hidden space-y-5" role="tabpanel" aria-labelledby="admin-tab-branch">
+                <div class="bm-admin-panel p-5">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                        <div>
+                            <label for="admin-branch" class="bm-admin-label">Branch you administer</label>
+                            <select id="admin-branch" class="bm-admin-input"></select>
+                        </div>
+                        <button id="admin-refresh-branch" type="button" class="bm-admin-btn bm-admin-secondary"><i class="fas fa-rotate"></i>Refresh branch</button>
+                    </div>
+                    <form id="admin-create-publication-form" class="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                        <div>
+                            <label for="admin-publication-curriculum" class="bm-admin-label">Shared curriculum</label>
+                            <select id="admin-publication-curriculum" class="bm-admin-input" required></select>
+                        </div>
+                        <div>
+                            <label for="admin-publication-version" class="bm-admin-label">Immutable course version</label>
+                            <select id="admin-publication-version" class="bm-admin-input" required></select>
+                        </div>
+                        <button class="bm-admin-btn bm-admin-primary" type="submit"><i class="fas fa-file-circle-plus"></i>Create draft publication</button>
+                    </form>
+                </div>
+                <div class="bm-admin-panel p-5">
+                    <div class="flex items-center justify-between gap-3"><div><h3 class="font-extrabold text-slate-900">Branch course publications</h3><p class="mt-1 text-xs text-slate-500">Only one version of a curriculum can be published in a branch at a time.</p></div><span id="admin-publication-count" class="bm-admin-badge">0 publications</span></div>
+                    <div id="admin-publication-list" class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2"></div>
+                </div>
+            </section>
+
+            <section id="admin-view-cohorts" class="mt-5 hidden space-y-5" role="tabpanel" aria-labelledby="admin-tab-cohorts">
+                <div class="bm-admin-panel p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div class="flex-1">
+                            <label for="admin-cohort-branch" class="bm-admin-label">Cohort branch</label>
+                            <select id="admin-cohort-branch" class="bm-admin-input"></select>
+                        </div>
+                        <button id="admin-refresh-cohorts" type="button" class="bm-admin-btn bm-admin-secondary"><i class="fas fa-rotate"></i>Refresh cohorts</button>
+                    </div>
+                    <form id="admin-create-cohort-form" class="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 md:grid-cols-2">
+                        <div class="md:col-span-2"><label for="admin-cohort-publication" class="bm-admin-label">Published branch course</label><select id="admin-cohort-publication" class="bm-admin-input" required></select></div>
+                        <div><label for="admin-cohort-name" class="bm-admin-label">Cohort name</label><input id="admin-cohort-name" class="bm-admin-input" maxlength="120" required placeholder="e.g. January Foundations Group"></div>
+                        <div><label for="admin-cohort-group" class="bm-admin-label">Link existing Small Group (optional)</label><select id="admin-cohort-group" class="bm-admin-input"><option value="">No Small Group link</option></select></div>
+                        <div><label for="admin-cohort-start" class="bm-admin-label">Start date (optional)</label><input id="admin-cohort-start" class="bm-admin-input" type="datetime-local"></div>
+                        <div><label for="admin-cohort-end" class="bm-admin-label">End date (optional)</label><input id="admin-cohort-end" class="bm-admin-input" type="datetime-local"></div>
+                        <div class="md:col-span-2"><label for="admin-cohort-description" class="bm-admin-label">Description (optional)</label><textarea id="admin-cohort-description" class="bm-admin-input" rows="2" maxlength="2000" placeholder="What will this cohort do together?"></textarea></div>
+                        <div class="md:col-span-2"><button id="admin-create-cohort" class="bm-admin-btn bm-admin-primary" type="submit"><i class="fas fa-people-group"></i>Create draft cohort</button></div>
+                    </form>
+                </div>
+                <div class="grid grid-cols-1 gap-5 xl:grid-cols-[.85fr_1.15fr]">
+                    <div class="bm-admin-panel p-5">
+                        <div class="flex items-center justify-between gap-3"><div><h3 class="font-extrabold text-slate-900">Branch cohorts</h3><p class="mt-1 text-xs text-slate-500">Facilitators see only cohorts assigned to them.</p></div><span id="admin-cohort-count" class="bm-admin-badge">0 cohorts</span></div>
+                        <div id="admin-cohort-list" class="mt-4 space-y-3"></div>
+                    </div>
+                    <div id="admin-cohort-detail" class="bm-admin-panel min-h-52 p-5">
+                        <div class="grid min-h-40 place-items-center text-center"><div><i class="fas fa-people-group text-2xl text-slate-300"></i><p class="mt-2 text-sm text-slate-500">Choose a cohort to view its facilitators and learners.</p></div></div>
+                    </div>
+                </div>
+            </section>
+        </section>
+        <p class="mt-6 text-center text-xs leading-5 text-slate-500">Curriculum ownership, branch publishing and cohort facilitation are separate permissions. Learner access and progress remain branch-scoped.</p>
+    </main>
+    <script src="js/discipleship-admin.js?v=20270101-p42-admin-v1"></script>
+</body>
+</html>
