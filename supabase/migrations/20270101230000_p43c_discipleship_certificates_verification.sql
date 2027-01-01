@@ -1410,7 +1410,7 @@ BEGIN
            request_count = CASE
                WHEN current_limit.window_started_at <= pg_catalog.statement_timestamp() - interval '10 minutes'
                THEN 1
-               ELSE current_limit.request_count + 1
+               ELSE LEAST(current_limit.request_count + 1, 31)
            END,
            updated_at = pg_catalog.statement_timestamp()
     RETURNING request_count INTO v_request_count;
