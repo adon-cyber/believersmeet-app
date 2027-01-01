@@ -4,6 +4,141 @@
 \ir p4-3b-discipleship-course-knowledge-assessments.postgres.sql
 \ir ../supabase/migrations/20270101230000_p43c_discipleship_certificates_verification.sql
 
+\ir ../supabase/migrations/20270101233000_p43_safeguarding_adult_eligibility.sql
+
+-- P4.3 safeguarding test fixture: two distinct active Branch Admins must
+-- attest for each member. User 3 is temporarily unblocked for this disposable
+-- branch fixture and restored after the safeguarding assertions.
+DO $p43_safeguarding_setup$
+DECLARE
+    v_org_id uuid;
+    v_request_id uuid;
+    v_result jsonb;
+    v_rejected boolean := false;
+    v_user1 uuid := '20000000-0000-4000-8000-000000000001';
+    v_user2 uuid := '20000000-0000-4000-8000-000000000002';
+    v_user3 uuid := '20000000-0000-4000-8000-000000000003';
+    v_church_id uuid := '10000000-0000-4000-8000-000000000001';
+BEGIN
+    SELECT branch.organization_id INTO v_org_id
+      FROM public.church_organization_branches AS branch
+     WHERE branch.church_id = v_church_id;
+
+    UPDATE public.profiles SET is_blocked = false WHERE id = v_user3;
+    UPDATE public.organization_memberships
+       SET profile_is_blocked_snapshot = false,
+           profile_status_snapshot = 'active'
+     WHERE organization_id = v_org_id AND user_id = v_user3;
+    UPDATE public.branch_memberships
+       SET profile_is_blocked_snapshot = false,
+           profile_status_snapshot = 'active'
+     WHERE organization_id = v_org_id
+       AND church_id = v_church_id
+       AND user_id = v_user3;
+
+    IF NOT private.discipleship_user_is_eligible_branch_member(v_user1, v_org_id, v_church_id)
+       OR NOT private.discipleship_user_is_eligible_branch_member(v_user2, v_org_id, v_church_id)
+       OR NOT private.discipleship_user_is_eligible_branch_member(v_user3, v_org_id, v_church_id) THEN
+        RAISE EXCEPTION 'P4.3 safeguarding fixture requires three current members of the exact branch.';
+    END IF;
+
+    -- These are trusted test fixtures only. Production assignments must use
+    -- the P3.1 role lifecycle RPC; the review RPC still rechecks live status
+    -- and exact-branch membership for every attestation.
+    UPDATE public.branch_role_assignments
+       SET assignment_status = 'active',
+           revoked_at = NULL,
+           revoked_by = NULL,
+           revocation_reason = NULL
+     WHERE organization_id = v_org_id
+       AND church_id = v_church_id
+       AND user_id IN (v_user1, v_user2, v_user3)
+       AND role_code = 'branch_admin';
+
+    INSERT INTO public.branch_role_assignments (
+        organization_id, church_id, user_id, role_code, assignment_status,
+        assignment_source, granted_by, grant_reason
+    )
+    SELECT v_org_id, v_church_id, fixture.user_id, 'branch_admin', 'active',
+           'administrator_assignment', v_user1, 'P4.3 safeguarding acceptance fixture'
+      FROM (VALUES (v_user1), (v_user2), (v_user3)) AS fixture(user_id)
+     WHERE NOT EXISTS (
+         SELECT 1
+           FROM public.branch_role_assignments AS existing
+          WHERE existing.organization_id = v_org_id
+            AND existing.church_id = v_church_id
+            AND existing.user_id = fixture.user_id
+            AND existing.role_code = 'branch_admin'
+            AND existing.assignment_status = 'active'
+            AND existing.revoked_at IS NULL
+     );
+
+    -- Verify the actual P4.3-C learner before the existing certificate issue
+    -- acceptance test. The first reviewer cannot approve their own attestation.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user2::text, false);
+    v_result := public.request_my_discipleship_adult_verification(v_church_id);
+    v_request_id := (v_result->>'request_id')::uuid;
+    IF v_result->>'status' <> 'pending_first_review' OR v_request_id IS NULL THEN
+        RAISE EXCEPTION 'P4.3 safeguarding learner request was not created.';
+    END IF;
+    PERFORM pg_catalog.set_config('test.p43s_user2_request_id', v_request_id::text, false);
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user1::text, false);
+    v_result := public.review_my_discipleship_adult_verification(v_request_id, true);
+    IF v_result->>'status' <> 'pending_second_review' THEN
+        RAISE EXCEPTION 'P4.3 safeguarding first distinct Branch Admin attestation failed.';
+    END IF;
+
+    v_rejected := false;
+    BEGIN
+        PERFORM public.review_my_discipleship_adult_verification(v_request_id, true);
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'P4.3 safeguarding allowed the first reviewer to perform the second attestation.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user3::text, false);
+    v_result := public.review_my_discipleship_adult_verification(v_request_id, true);
+    IF v_result->>'status' <> 'verified'
+       OR NOT private.discipleship_user_is_verified_adult_member(v_user2, v_org_id, v_church_id) THEN
+        RAISE EXCEPTION 'P4.3 safeguarding did not verify adult eligibility after two distinct Branch Admin attestations.';
+    END IF;
+
+    -- Verify a second participant to exercise the positive mentorship path.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user3::text, false);
+    v_result := public.request_my_discipleship_adult_verification(v_church_id);
+    v_request_id := (v_result->>'request_id')::uuid;
+    PERFORM pg_catalog.set_config('test.p43s_user3_request_id', v_request_id::text, false);
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user1::text, false);
+    v_result := public.review_my_discipleship_adult_verification(v_request_id, true);
+    IF v_result->>'status' <> 'pending_second_review' THEN
+        RAISE EXCEPTION 'P4.3 safeguarding did not accept the first review for the second member.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user2::text, false);
+    v_result := public.review_my_discipleship_adult_verification(v_request_id, true);
+    IF v_result->>'status' <> 'verified'
+       OR NOT private.discipleship_user_is_verified_adult_member(v_user3, v_org_id, v_church_id) THEN
+        RAISE EXCEPTION 'P4.3 safeguarding did not verify the second member with a different reviewer.';
+    END IF;
+
+    -- Keep user 3 as an ordinary, unblocked member during the certificate
+    -- tests: the later non-manager denial must not depend on an age flag.
+    UPDATE public.branch_role_assignments
+       SET assignment_status = 'suspended'
+     WHERE organization_id = v_org_id
+       AND church_id = v_church_id
+       AND user_id = v_user3
+       AND role_code = 'branch_admin'
+       AND assignment_status = 'active';
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '', false);
+END;
+$p43_safeguarding_setup$;
+
 DO $p43c_issuance$
 DECLARE
     v_org_id uuid;
