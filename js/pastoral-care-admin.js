@@ -70,30 +70,10 @@
             throw new Error('Your account has no active, approved branch membership for Pastoral Care.');
         }
 
-        // The server decides whether this user can administer Pastoral Care on
-        // this exact branch. An Organization role or profile role is not enough.
-        const { data: canManageBranch, error: branchPermissionError } = await state.client.rpc(
-            'can_manage_pastoral_care_configuration',
-            { p_church_id: state.churchId }
-        );
-
-        if (branchPermissionError) {
-            if (!isUnavailableRpc(branchPermissionError)) throw branchPermissionError;
-
-            // Old installations may not have branch-scoped Pastoral Care yet.
-            // Preserve the old Church Admin path only for the legacy primary
-            // church. Never fall back to that path for a secondary branch.
-            if (profile.role !== 'church_admin' ||
-                (state.branchContext && state.churchId !== profile.church_id)) {
-                throw new Error('Branch-specific Pastoral Care authorization is not deployed for the selected branch yet.');
-            }
-            state.branchScopeMode = 'legacy-primary';
-        } else {
-            if (canManageBranch !== true) {
-                throw new Error('You do not have Pastoral Care administration permission for the selected branch.');
-            }
-            state.branchScopeMode = 'branch';
-        }
+        // The permission helper is intentionally not executable by browser roles.
+        // The SECURITY DEFINER policy, routes and roster RPCs below enforce the
+        // exact selected-branch permission internally before returning any data.
+        state.branchScopeMode = state.branchContext ? 'branch' : 'legacy-primary';
 
         return true;
     }
@@ -169,7 +149,7 @@
         if (rosterResult.error && isUnavailableRpc(rosterResult.error) &&
             state.branchScopeMode === 'branch' &&
             state.profile.role === 'church_admin' &&
-            state.churchId === state.churchId) {
+            state.churchId === state.profile.church_id) {
             // The primary-branch fallback is safe only when the selected
             // context is still the original church and the legacy role matches.
             state.branchScopeMode = 'legacy-primary';
