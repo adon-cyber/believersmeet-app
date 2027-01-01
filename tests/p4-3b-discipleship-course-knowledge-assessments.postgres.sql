@@ -25,6 +25,7 @@ DECLARE
     v_summaries jsonb;
     v_rejected boolean := false;
     v_score integer;
+    v_enrolment_status text;
 BEGIN
     SELECT organization_id INTO v_org_id
       FROM public.church_organization_branches
@@ -401,10 +402,10 @@ BEGIN
     END IF;
 
     SELECT enrolment.enrolment_status
-      INTO v_result
+      INTO v_enrolment_status
       FROM private.discipleship_enrolments AS enrolment
      WHERE enrolment.id = v_enrolment_id;
-    IF v_result::text <> '"active"' THEN
+    IF v_enrolment_status <> 'active' THEN
         RAISE EXCEPTION 'P4.3-B assessment failure or success changed the P4.1 course enrolment state.';
     END IF;
 
