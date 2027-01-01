@@ -664,7 +664,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    INSERT INTO private.discipleship_lesson_progress (
+    INSERT INTO private.discipleship_lesson_progress AS current_progress (
         enrolment_id, lesson_key, progress_status, completed_at
     )
     VALUES (
@@ -674,11 +674,11 @@ BEGIN
     DO UPDATE
        SET progress_status = 'completed',
            completed_at = COALESCE(
-               private.discipleship_lesson_progress.completed_at,
+               current_progress.completed_at,
                pg_catalog.statement_timestamp()
            ),
            updated_at = pg_catalog.statement_timestamp()
-     WHERE private.discipleship_lesson_progress.progress_status <> 'completed'
+     WHERE current_progress.progress_status <> 'completed'
     RETURNING id INTO v_progress_id;
 
     IF FOUND THEN
