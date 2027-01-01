@@ -265,11 +265,14 @@ SELECT public.benevolence_record_distribution(
     1,NULL,NULL,'goods','confirmed',NULL,'First parcel delivered.'
 );
 DO $partial_delivery$
+DECLARE v_status text;
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM private.benevolence_awards
-         WHERE id=pg_catalog.current_setting('test.nonfinancial_award')::uuid AND status='approved'
-    ) THEN RAISE EXCEPTION 'A partial distribution must not fulfil the award.'; END IF;
+    SELECT award.status INTO v_status
+      FROM public.benevolence_list_case_awards(pg_catalog.current_setting('test.nonfinancial_case')::uuid) AS award
+     WHERE award.award_id=pg_catalog.current_setting('test.nonfinancial_award')::uuid;
+    IF v_status IS DISTINCT FROM 'approved' THEN
+        RAISE EXCEPTION 'A partial distribution must not fulfil the award; got %.',v_status;
+    END IF;
 END;
 $partial_delivery$;
 SELECT public.benevolence_record_distribution(
@@ -391,11 +394,6 @@ BEGIN
         RAISE EXCEPTION 'Financial case/award should be fulfilled after linked journal and delivery.';
     END IF;
 
-    SELECT pg_catalog.count(*)::integer INTO v_count
-      FROM private.benevolence_audit_log
-     WHERE action IN ('request_submitted','case_assessed','support_award_prepared','case_approve','support_distribution_recorded');
-    IF v_count < 8 THEN RAISE EXCEPTION 'Expected append-only Benevolence audit evidence; found %.',v_count; END IF;
-
     BEGIN
         PERFORM * FROM private.benevolence_cases;
     EXCEPTION WHEN insufficient_privilege THEN v_denied := true;
@@ -405,6 +403,16 @@ END;
 $final_assertions$;
 
 RESET ROLE;
+DO $audit_assertion$
+DECLARE v_count integer;
+BEGIN
+    SELECT pg_catalog.count(*)::integer INTO v_count
+      FROM private.benevolence_audit_log
+     WHERE action IN ('request_submitted','case_assessed','support_award_prepared','case_approve','support_distribution_recorded');
+    IF v_count < 8 THEN RAISE EXCEPTION 'Expected append-only Benevolence audit evidence; found %.',v_count; END IF;
+END;
+$audit_assertion$;
+
 SET ROLE anon;
 DO $anon_denial$
 DECLARE v_denied boolean := false;
