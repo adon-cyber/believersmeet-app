@@ -380,7 +380,7 @@ BEGIN
     );
     IF v_result->>'score_percentage' <> '100'
        OR v_result->>'passed' <> 'true' THEN
-        RAISE EXCEPTION 'P4.3-B did not calculate the expected 100% passing result.';
+        RAISE EXCEPTION 'P4.3-B did not calculate the expected full-score passing result.';
     END IF;
 
     v_rejected := false;
