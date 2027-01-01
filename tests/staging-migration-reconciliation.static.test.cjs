@@ -9,9 +9,9 @@ const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'u
 test('forward reconciliation migration restores four shared updated_at triggers', () => {
   const sql = read('supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql');
 
-  assert.match(sql, /BEGIN;[\\s\\S]*SET LOCAL lock_timeout = '5s'/);
-  assert.match(sql, /SET LOCAL statement_timeout = '30s'/);
-  assert.match(sql, /to_regprocedure\\('public\\.update_updated_at_column\\(\\)'\\)/);
+  assert.ok(sql.includes("BEGIN;\n\nSET LOCAL lock_timeout = '5s';"));
+  assert.ok(sql.includes("SET LOCAL statement_timeout = '30s';"));
+  assert.ok(sql.includes("to_regprocedure('public.update_updated_at_column()')"));
   assert.ok(sql.includes('AND table_name = v_table'));
 
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
@@ -24,7 +24,7 @@ test('forward reconciliation migration restores four shared updated_at triggers'
     assert.ok(triggerDefinition.includes('EXECUTE FUNCTION public.update_updated_at_column()'));
   }
 
-  assert.match(sql, /COMMIT;\\s*$/);
+  assert.ok(sql.trimEnd().endsWith('COMMIT;'));
 });
 
 test('PostgreSQL 17 runtime test verifies behavior and idempotent replay', () => {
