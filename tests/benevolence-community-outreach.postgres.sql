@@ -163,6 +163,18 @@ BEGIN
     IF (SELECT pg_catalog.count(*) FROM public.benevolence_list_financial_options('00000000-0000-0000-0000-000000000001')) <> 1 THEN
         RAISE EXCEPTION 'Expected one Finance-visible fund option.';
     END IF;
+
+    UPDATE public.test_entitlements SET is_entitled=false
+     WHERE church_id='00000000-0000-0000-0000-000000000001';
+    BEGIN
+        PERFORM public.benevolence_create_programme(
+            '00000000-0000-0000-0000-000000000001','Paused branch programme','This should be denied without an active subscription entitlement.'
+        );
+        RAISE EXCEPTION 'Branch manager unexpectedly created a programme without subscription entitlement.';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+    UPDATE public.test_entitlements SET is_entitled=true
+     WHERE church_id='00000000-0000-0000-0000-000000000001';
 END;
 $programme$;
 
