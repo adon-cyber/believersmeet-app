@@ -19,6 +19,7 @@ DECLARE
     v_facilitator_assignment_id uuid;
     v_enrolment_id uuid;
     v_result jsonb;
+    v_candidate_id uuid;
     v_cohorts jsonb;
     v_admin jsonb;
     v_facilitated jsonb;
@@ -223,10 +224,10 @@ BEGIN
         false
     );
 
-    SELECT candidate.user_id INTO v_result
+    SELECT candidate.user_id INTO v_candidate_id
       FROM public.list_my_discipleship_cohort_facilitator_candidates(v_cohort_id) AS candidate
      WHERE candidate.user_id = '20000000-0000-4000-8000-000000000001';
-    IF v_result IS NULL THEN
+    IF v_candidate_id IS NULL THEN
         RAISE EXCEPTION 'An active branch Group Leader was not eligible to be explicitly assigned as a facilitator.';
     END IF;
 
