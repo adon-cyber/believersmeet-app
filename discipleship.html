@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Follow a voluntary, personal discipleship journey through church-published learning pathways.">
+    <title>Discipleship & Spiritual Growth | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20270101-discipleship-foundation-v1">
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-discipleship-foundation-v1"></script>
+
+    <main class="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">
+        <header class="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-6 text-white shadow-lg sm:p-8">
+            <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-200">Ministry formation</p>
+            <div class="mt-3 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+                <div class="max-w-3xl">
+                    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship & Spiritual Growth</h1>
+                    <p class="mt-3 text-sm leading-7 text-blue-100 sm:text-base">Explore learning pathways prepared by your church, take each step at your own pace and keep your personal progress in one place.</p>
+                </div>
+                <div class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-blue-50">
+                    <i class="fas fa-seedling" aria-hidden="true"></i>
+                    Your journey, at your pace
+                </div>
+            </div>
+        </header>
+
+        <div id="discipleship-feedback" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section aria-labelledby="available-pathways-heading" class="space-y-4">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Learn and grow</p>
+                    <h2 id="available-pathways-heading" class="mt-1 text-2xl font-extrabold text-slate-950">Available pathways</h2>
+                    <p class="mt-1 text-sm text-slate-600">Choose a pathway published for your currently selected church branch.</p>
+                </div>
+                <button id="discipleship-refresh" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-300 hover:text-blue-700">
+                    <i class="fas fa-rotate" aria-hidden="true"></i> Refresh
+                </button>
+            </div>
+            <div id="discipleship-pathway-list" class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div class="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading pathways…</div>
+            </div>
+        </section>
+
+        <section id="discipleship-my-journey" class="hidden space-y-4" aria-labelledby="my-journey-heading">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[.16em] text-indigo-700">Personal progress</p>
+                <h2 id="my-journey-heading" class="mt-1 text-2xl font-extrabold text-slate-950">My journey</h2>
+            </div>
+            <div id="discipleship-progress-panel" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"></div>
+        </section>
+
+        <section id="discipleship-manager" class="hidden space-y-5 rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="discipleship-manager-heading">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Branch administration</p>
+                <h2 id="discipleship-manager-heading" class="mt-1 text-2xl font-extrabold text-slate-950">Manage learning pathways</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Branch Admins and Pastors can prepare a draft, add ordered learning steps and publish it for active members of this branch.</p>
+            </div>
+
+            <form id="discipleship-create-form" class="grid gap-4 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <label for="discipleship-pathway-title" class="mb-1.5 block text-sm font-semibold text-slate-800">Pathway title</label>
+                    <input id="discipleship-pathway-title" type="text" maxlength="120" required placeholder="e.g. Foundations of Faith" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="discipleship-pathway-description" class="mb-1.5 block text-sm font-semibold text-slate-800">Pathway description</label>
+                    <textarea id="discipleship-pathway-description" rows="3" maxlength="2000" placeholder="Describe the purpose and what members will work through." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                </div>
+                <div class="sm:col-span-2">
+                    <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800">
+                        <i class="fas fa-plus" aria-hidden="true"></i> Create draft pathway
+                    </button>
+                </div>
+            </form>
+
+            <div class="grid gap-5 lg:grid-cols-2">
+                <div class="space-y-3">
+                    <h3 class="text-base font-extrabold text-slate-900">Branch pathways</h3>
+                    <div id="discipleship-managed-list" class="space-y-2">
+                        <p class="text-sm text-slate-500">Loading managed pathways…</p>
+                    </div>
+                </div>
+                <div id="discipleship-editor" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+                    <div id="discipleship-editor-heading" class="mb-4"></div>
+                    <form id="discipleship-step-form" class="space-y-3">
+                        <div>
+                            <label for="discipleship-step-order" class="mb-1 block text-sm font-semibold text-slate-700">Step number</label>
+                            <input id="discipleship-step-order" type="number" min="1" max="200" step="1" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                        </div>
+                        <div>
+                            <label for="discipleship-step-type" class="mb-1 block text-sm font-semibold text-slate-700">Step type</label>
+                            <select id="discipleship-step-type" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                                <option value="scripture">Scripture reading</option>
+                                <option value="teaching">Teaching</option>
+                                <option value="practice">Practice</option>
+                                <option value="reflection">Reflection prompt</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="discipleship-step-title" class="mb-1 block text-sm font-semibold text-slate-700">Step title</label>
+                            <input id="discipleship-step-title" type="text" maxlength="120" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                        </div>
+                        <div>
+                            <label for="discipleship-step-scripture" class="mb-1 block text-sm font-semibold text-slate-700">Scripture reference (optional)</label>
+                            <input id="discipleship-step-scripture" type="text" maxlength="200" placeholder="e.g. John 3:1–21" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                        </div>
+                        <div>
+                            <label for="discipleship-step-description" class="mb-1 block text-sm font-semibold text-slate-700">Learning instructions</label>
+                            <textarea id="discipleship-step-description" rows="3" maxlength="2000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"></textarea>
+                        </div>
+                        <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Reflection steps are prompts only. BelieversMeet does not collect private spiritual journals or counselling notes in this module.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="submit" id="discipleship-add-step" class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Add step</button>
+                            <button type="button" id="discipleship-publish" class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-100">Publish pathway</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/discipleship.js?v=20270101-discipleship-foundation-v1"></script>
+</body>
+</html>
