@@ -6,13 +6,15 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
-test('forward reconciliation migration restores four shared updated_at triggers', () => {
+test('forward reconciliation migration restores four shared updated_at columns and triggers', () => {
   const sql = read('supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql');
 
   assert.ok(sql.includes("BEGIN;\n\nSET LOCAL lock_timeout = '5s';"));
   assert.ok(sql.includes("SET LOCAL statement_timeout = '30s';"));
   assert.ok(sql.includes("to_regprocedure('public.update_updated_at_column()')"));
-  for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {\n    assert.ok(sql.includes(`ALTER TABLE public.${table}`));\n    assert.ok(sql.includes(`ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog.now()`));\n  }\n  assert.ok(sql.includes('UPDATE public.business_directory'));\n  assert.ok(sql.includes('ALTER COLUMN updated_at SET NOT NULL'));
+  assert.equal((sql.match(/ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog\.now\(\)/g) || []).length, 4);
+  assert.ok(sql.includes('UPDATE public.business_directory'));
+  assert.ok(sql.includes('ALTER COLUMN updated_at SET NOT NULL'));
 
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
     assert.ok(sql.includes(`'${table}'`), `preflight table list is missing ${table}`);
@@ -27,19 +29,20 @@ test('forward reconciliation migration restores four shared updated_at triggers'
   assert.ok(sql.trimEnd().endsWith('COMMIT;'));
 });
 
-test('PostgreSQL 17 runtime test verifies behavior and idempotent replay', () => {
+test('PostgreSQL 17 runtime test applies both real Staging migrations twice', () => {
   const sql = read('tests/migration-reconciliation.postgres.sql');
 
-  assert.equal((sql.match(/\\ir \.\.\/supabase\/migrations\/20270102020000_staging_updated_at_trigger_reconciliation\.sql/g) || []).length, 2);
+  assert.equal((sql.match(/\\\\ir \.\.\/supabase\/migrations\/20270102020000_staging_updated_at_trigger_reconciliation\.sql/g) || []).length, 2);
+  assert.equal((sql.match(/\\\\ir \.\.\/supabase\/migrations\/20270102030000_staging_volunteer_archive_reconciliation\.sql/g) || []).length, 2);
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
-    assert.match(sql, new RegExp(`UPDATE public\\.${table} SET `));
+    assert.match(sql, new RegExp(`UPDATE public\\\\.${table} SET `));
   }
   assert.match(sql, /Expected exactly four canonical updated_at triggers/);
+  assert.match(sql, /Anonymous volunteer board must hide archived\/past slots/);
+  assert.match(sql, /An authenticated member was able to sign up for an archived slot/);
 });
 
-
-
-test('forward volunteer archive migration enforces Kampala date boundaries, safe visibility and signup controls', () => {
+test('forward volunteer archive migration restores the Kampala archive and signup contract', () => {
   const sql = read('supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql');
   assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false'));
   assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS archived_at timestamptz'));
@@ -48,7 +51,7 @@ test('forward volunteer archive migration enforces Kampala date boundaries, safe
   assert.ok(sql.includes('trg_archive_past_volunteer_slot_before_write'));
   assert.ok(sql.includes('roster.is_archived IS FALSE'));
   assert.ok(sql.includes('is_archived IS FALSE'));
-  assert.ok(sql.includes('AT TIME ZONE \'Africa/Kampala\''));
+  assert.ok(sql.includes("AT TIME ZONE 'Africa/Kampala'"));
   assert.ok(sql.includes('bm-archive-past-volunteer-slots'));
   assert.ok(sql.includes('get_volunteer_slot_summaries(uuid[])'));
   assert.ok(sql.trimEnd().endsWith('COMMIT;'));
