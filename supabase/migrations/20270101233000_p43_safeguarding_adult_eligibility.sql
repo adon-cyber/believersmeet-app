@@ -1255,7 +1255,8 @@ BEGIN
             OR answer.value - ARRAY['question_key', 'option_key']::text[] <> '{}'::jsonb
             OR answer.value->>'question_key' IS NULL
             OR answer.value->>'option_key' IS NULL
-            OR (answer.value->>'question_key') !~ '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}
+            OR (answer.value->>'question_key') !~ '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$'
+            OR (answer.value->>'option_key') !~ '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$'
     ) THEN
         RAISE EXCEPTION 'Each answer must contain only a valid question key and option key.'
             USING ERRCODE = '22023';
