@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Assessments | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20270101-p43b-assessments-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p43b-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p43b-field { width: 100%; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; padding: .7rem .85rem; color: #0f172a; font-size: .875rem; }
+        .bm-p43b-field:focus { outline: 3px solid rgba(59,130,246,.18); border-color: #2563eb; }
+        .bm-p43b-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p43b-assessments-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <a href="discipleship-academy.html" class="bm-p43b-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Member Academy
+            </a>
+            <span id="assessment-branch-label" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-emerald-900/20 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl"></div>
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-emerald-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-100">
+                    <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Course knowledge checks
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Course Assessments</h1>
+                <p class="max-w-2xl text-sm leading-6 text-emerald-100 sm:text-base">
+                    Check your understanding of the course material. Your answers and attempt history are private to you. Results are not a score of faith, spiritual maturity or personal worth.
+                </p>
+            </div>
+        </section>
+
+        <div id="assessment-status" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+        <section id="assessment-member-section" class="mt-8 space-y-4">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Your learning</p>
+                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">Assessments for your enrolled courses</h2>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Each assessment belongs to the exact course version you enrolled in. Attempt limits are shown before you begin; a failed attempt does not change your enrolment.</p>
+                </div>
+                <button id="assessment-refresh" type="button" class="bm-p43b-button rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                    <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh
+                </button>
+            </div>
+            <div id="assessment-catalogue" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div class="bm-p43b-card p-5 text-sm text-slate-500">Loading your available assessments…</div>
+            </div>
+        </section>
+
+        <section id="assessment-active-section" class="mt-8 hidden">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Assessment workspace</p>
+                    <h2 id="assessment-active-title" class="mt-1 text-xl font-extrabold text-slate-900">Assessment</h2>
+                </div>
+                <button id="assessment-close" type="button" class="bm-p43b-button rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">Close assessment</button>
+            </div>
+            <div id="assessment-active-content"></div>
+        </section>
+
+        <section id="assessment-author-section" class="mt-10 hidden space-y-6">
+            <div class="border-t border-slate-200 pt-8">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Curriculum authoring</p>
+                <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Create course assessments</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Only an eligible Organization Owner or Administrator can author an assessment for an immutable course version. Answer keys stay on the server and are never included in learner question responses.</p>
+            </div>
+
+            <section class="bm-p43b-card p-5 sm:p-7">
+                <form id="assessment-create-form" class="grid gap-4 lg:grid-cols-2">
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Immutable course version</span>
+                        <select id="assessment-course-version" class="bm-p43b-field" required></select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Assessment title</span>
+                        <input id="assessment-title" class="bm-p43b-field" minlength="3" maxlength="160" required placeholder="Course knowledge check">
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Pass threshold (%)</span>
+                        <input id="assessment-pass" type="number" min="0" max="100" value="70" class="bm-p43b-field" required>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Maximum attempts</span>
+                        <input id="assessment-attempt-limit" type="number" min="1" max="10" value="3" class="bm-p43b-field" required>
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Learner instructions</span>
+                        <textarea id="assessment-instructions" class="bm-p43b-field" rows="2" maxlength="2000" placeholder="Review the course lessons before beginning."></textarea>
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Question set (JSON)</span>
+                        <textarea id="assessment-questions" class="bm-p43b-field font-mono text-xs leading-5" rows="18" required spellcheck="false"></textarea>
+                        <span class="mt-2 block text-xs leading-5 text-slate-500">Use 1–30 questions. Supported types are single_choice and true_false. Each question needs a unique question_key, prompt, 2–5 options and correct_option_key. True/false questions need exactly two options.</span>
+                    </label>
+                    <div class="lg:col-span-2 flex flex-wrap items-center gap-3">
+                        <button id="assessment-create-submit" type="submit" class="bm-p43b-button rounded-xl bg-indigo-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-800">
+                            <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i> Create immutable assessment
+                        </button>
+                        <span class="text-xs leading-5 text-slate-500">A published assessment cannot be edited. Corrections require a new course version.</span>
+                    </div>
+                </form>
+            </section>
+
+            <section class="space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Existing assessment definitions</h3>
+                    <p class="mt-1 text-sm text-slate-600">Metadata only. This list never returns private answer keys or learner attempt records.</p>
+                </div>
+                <div id="assessment-definition-list" class="space-y-3">
+                    <div class="bm-p43b-card p-5 text-sm text-slate-500">Loading assessment definitions…</div>
+                </div>
+            </section>
+        </section>
+
+        <section id="assessment-report-section" class="mt-10 hidden space-y-4">
+            <div class="border-t border-slate-200 pt-8">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Cohort reporting</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Aggregate learning outcomes</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Authorized branch managers and explicitly assigned facilitators see aggregate results only. Cohorts with fewer than ten eligible learners are suppressed.</p>
+            </div>
+            <div id="assessment-report-list" class="grid gap-4 md:grid-cols-2">
+                <div class="bm-p43b-card p-5 text-sm text-slate-500">Loading cohort summaries…</div>
+            </div>
+        </section>
+
+        <section class="mt-10 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+            <h2 class="text-sm font-extrabold text-emerald-950">Knowledge—not personal worth</h2>
+            <p class="mt-2 text-sm leading-6 text-emerald-900">
+                These assessments measure understanding of published course material only. A result does not evaluate faith, salvation, spiritual maturity, character or suitability for ministry. Mentors do not receive assessment attempts or answers through course-summary consent.
+            </p>
+        </section>
+    </main>
+
+    <script src="js/discipleship-assessments.js?v=20270101-p43b-assessments-v1"></script>
+</body>
+</html>
