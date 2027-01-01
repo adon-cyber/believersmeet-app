@@ -222,15 +222,16 @@ BEGIN
             organization_id, curriculum_id, version_number, course_title,
             course_summary, content, created_by
         )
-        VALUES (
-            '10000000-0000-4000-8000-000000000001',
-            '60000000-0000-4000-8000-000000000001',
+        SELECT
+            curriculum.organization_id,
+            curriculum.id,
             3,
             'Invalid course version',
             'Duplicate lesson identifiers.',
             '{"modules":[{"id":"module-a","title":"A","lessons":[{"id":"duplicate","title":"One"}]},{"id":"module-b","title":"B","lessons":[{"id":"duplicate","title":"Two"}]}]}'::jsonb,
             '20000000-0000-4000-8000-000000000001'
-        );
+        FROM private.discipleship_curricula AS curriculum
+        WHERE curriculum.id = '60000000-0000-4000-8000-000000000001';
     EXCEPTION WHEN check_violation THEN
         v_rejected := true;
     END;
