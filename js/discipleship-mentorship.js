@@ -2,7 +2,7 @@
 
 (function () {
     const client = window.sbClient || window.supabaseClient;
-    const state = { client, branchId: null, branchName: '', canManage: false, candidates: [], mine: [], admin: [], mentored: [], busy: false };
+    const state = { client, organizationId: null, branchId: null, branchName: '', canManage: false, candidates: [], courses: [], learners: [], mine: [], admin: [], mentored: [], busy: false };
     const byId = id => document.getElementById(id);
     const make = (tag, cls, value) => {
         const el = document.createElement(tag);
@@ -177,6 +177,22 @@
         });
     }
 
+    async function loadLearnersForCourse(publicationId) {
+        if (!publicationId || !state.canManage) {
+            state.learners = [];
+            selectOptions(byId('mentorship-learner'), [], 'Choose a course first');
+            byId('mentorship-propose-submit').disabled = true;
+            return;
+        }
+        const learners = await rpc('list_my_discipleship_mentor_learner_candidates', {
+            p_publication_id: publicationId
+        });
+        state.learners = Array.isArray(learners) ? learners : [];
+        selectOptions(byId('mentorship-learner'), state.learners, 'Choose a learner enrolled in this course');
+        byId('mentorship-propose-submit').disabled =
+            state.busy || !state.learners.length || !state.candidates.length;
+    }
+
     function renderManager() {
         const section = byId('mentorship-admin-section');
         const host = byId('mentorship-admin-list');
@@ -187,9 +203,28 @@
         }
         section.classList.remove('hidden');
 
-        selectOptions(byId('mentorship-learner'), state.candidates, 'Choose a learner');
-        selectOptions(byId('mentorship-mentor'), state.candidates, 'Choose a mentor');
-        byId('mentorship-propose-submit').disabled = state.busy || !state.candidates.length;
+        const courseSelect = byId('mentorship-publication');
+        const previousPublication = courseSelect.value;
+        courseSelect.replaceChildren();
+        const empty = make('option', '', 'Choose a course with enrolled learners');
+        empty.value = '';
+        courseSelect.appendChild(empty);
+        state.courses.forEach(course => {
+            const option = make('option', '',
+                (course.course_title || 'Academy course') + ' (v' + course.version_number + ')');
+            option.value = course.publication_id;
+            courseSelect.appendChild(option);
+        });
+        if (state.courses.some(course => course.publication_id === previousPublication)) {
+            courseSelect.value = previousPublication;
+        } else if (state.courses.length) {
+            courseSelect.value = state.courses[0].publication_id;
+        }
+
+        selectOptions(byId('mentorship-learner'), state.learners, 'Choose a learner enrolled in this course');
+        selectOptions(byId('mentorship-mentor'), state.candidates, 'Choose a mentor from this branch');
+        byId('mentorship-propose-submit').disabled = state.busy ||
+            !state.courses.length || !state.learners.length || !state.candidates.length;
 
         if (!state.admin.length) {
             host.appendChild(make('div', 'bm-p43a-card p-5 text-sm text-slate-600',
@@ -201,6 +236,8 @@
             const details = make('div', 'min-w-0');
             details.appendChild(make('h3', 'text-sm font-extrabold text-slate-900',
                 (item.learner_name || 'Learner') + ' → ' + (item.mentor_name || 'Mentor')));
+            details.appendChild(make('p', 'mt-1 text-xs font-semibold text-indigo-700',
+                item.course_title || 'Academy course'));
             details.appendChild(make('p', 'mt-1 text-xs capitalize text-slate-500',
                 String(item.assignment_status).replace(/_/g, ' ') + ' · Proposed ' + fmt(item.proposed_at)));
             details.appendChild(make('p', 'mt-1 text-xs text-slate-500',
@@ -231,17 +268,24 @@
         });
         state.canManage = permission?.can_manage_branch === true;
         if (state.canManage) {
-            const [candidates, admin] = await Promise.all([
+            const [candidates, admin, courses] = await Promise.all([
                 rpc('list_my_discipleship_mentor_candidates', { p_church_id: state.branchId }),
-                rpc('list_my_discipleship_mentor_admin_workspace', { p_church_id: state.branchId })
+                rpc('list_my_discipleship_mentor_admin_workspace', { p_church_id: state.branchId }),
+                rpc('list_my_discipleship_mentor_course_options', { p_church_id: state.branchId })
             ]);
             state.candidates = Array.isArray(candidates) ? candidates : [];
             state.admin = Array.isArray(admin?.assignments) ? admin.assignments : [];
+            state.courses = Array.isArray(courses) ? courses : [];
         } else {
             state.candidates = [];
+            state.learners = [];
+            state.courses = [];
             state.admin = [];
         }
         renderManager();
+        if (state.canManage && byId('mentorship-publication').value) {
+            await loadLearnersForCourse(byId('mentorship-publication').value);
+        }
     }
 
     async function action(successMessage, callback) {
@@ -311,13 +355,15 @@
         const learner = byId('mentorship-learner').value;
         const mentor = byId('mentorship-mentor').value;
         const reason = byId('mentorship-reason').value.trim();
-        if (!learner || !mentor || learner === mentor || reason.length < 10) {
-            return message('Choose two different branch members and enter an administrative reason of at least ten characters.', 'warning');
+        const publicationId = byId('mentorship-publication').value;
+        if (!publicationId || !learner || !mentor || learner === mentor || reason.length < 10) {
+            return message('Choose a course, an enrolled learner, a different branch mentor and enter an administrative reason of at least ten characters.', 'warning');
         }
-        return action('Proposal sent. Mentor acceptance and learner consent are required before sharing starts.',
+        return action('Proposal sent for the selected course. Mentor acceptance and learner consent are required before sharing starts.',
             async () => {
                 await rpc('propose_my_discipleship_mentorship', {
                     p_church_id: state.branchId,
+                    p_publication_id: publicationId,
                     p_learner_user_id: learner,
                     p_mentor_user_id: mentor,
                     p_reason: reason
@@ -347,6 +393,11 @@
     }
 
     byId('mentorship-propose-form').addEventListener('submit', propose);
+    byId('mentorship-publication').addEventListener('change', () => {
+        if (state.busy) return;
+        loadLearnersForCourse(byId('mentorship-publication').value)
+            .catch(error => message(error?.message || 'Course learners could not be loaded.', 'error'));
+    });
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initialize, { once: true });
     } else {
