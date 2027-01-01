@@ -164,7 +164,9 @@ test('safeguarding workspace uses the shared branch context and safe DOM text re
 
 test('P4.3 feature writes hold the verified-adult row lock against concurrent revocation', () => {
     const helper = functionSection('private.assert_discipleship_user_verified_adult');
-    assert.ok(helper.includes('FOR SHARE'));
+    assert.ok(helper.includes('FOR SHARE NOWAIT'));
+    assert.ok(helper.includes('WHEN lock_not_available'));
+    assert.ok(helper.includes("USING ERRCODE = '40001'"));
     assert.ok(helper.includes('private.discipleship_user_is_eligible_branch_member'));
     assert.ok(helper.includes("eligibility.verification_status = 'verified'"));
     assert.ok(helper.includes('eligibility.second_attested_by <> eligibility.first_attested_by'));
