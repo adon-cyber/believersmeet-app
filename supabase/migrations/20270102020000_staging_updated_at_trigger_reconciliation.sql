@@ -40,6 +40,28 @@ BEGIN
 END;
 $preflight$;
 
+-- The live Staging schema has no updated_at column on churches, events or
+-- prayer_requests. business_directory has a nullable column with a default.
+-- Normalize all four tables before installing the common update trigger.
+ALTER TABLE public.churches
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog.now();
+ALTER TABLE public.events
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog.now();
+ALTER TABLE public.prayer_requests
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog.now();
+ALTER TABLE public.business_directory
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT pg_catalog.now();
+
+-- Existing business_directory.updated_at is nullable; fill any legacy nulls
+-- before enforcing the common non-null/default contract.
+UPDATE public.business_directory
+   SET updated_at = COALESCE(created_at, pg_catalog.statement_timestamp())
+ WHERE updated_at IS NULL;
+
+ALTER TABLE public.business_directory
+    ALTER COLUMN updated_at SET DEFAULT pg_catalog.now(),
+    ALTER COLUMN updated_at SET NOT NULL;
+
 DROP TRIGGER IF EXISTS trg_churches_updated_at ON public.churches;
 CREATE TRIGGER trg_churches_updated_at
 BEFORE UPDATE ON public.churches
