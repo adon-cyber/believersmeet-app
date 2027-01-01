@@ -35,8 +35,8 @@ test('Every active application page loads the current shared BelieversMeet desig
         'about-developer.html', 'accounting-team.html', 'accounting.html', 'activate-trial.html',
         'admin.html', 'change-password.html', 'chat.html', 'church-dashboard.html',
         'church-status.html', 'counseling.html', 'directory.html', 'documents.html',
-        'edit-profile.html', 'event-payment-success.html', 'events.html', 'feed.html',
-        'forgot-password.html', 'gallery.html', 'giving-history.html', 'giving.html',
+        'event-payment-success.html', 'events.html', 'feed.html',
+        'fellowship-connect.html', 'gallery.html', 'giving-history.html', 'giving.html',
         'group-chat.html', 'group-video-call.html', 'groups.html', 'index.html',
         'join-church.html', 'leadership-inbox.html', 'leadership-routing.html', 'login.html',
         'member-menu.html', 'member-profile.html', 'payment-success.html', 'prayer-wall.html',
@@ -71,4 +71,23 @@ test('Shared CSS keeps existing primary brand actions aligned to BelieversMeet b
     assert.match(css, /\.btn-primary,[\s\S]*?background-color:\s*var\(--bm-color-primary-brand\)/);
     assert.match(css, /\.bm-btn-primary/);
     assert.match(css, /\.bm-btn-secondary/);
+});
+
+test('Legacy edit-profile route redirects to Profile without loading a duplicate application shell', () => {
+    const html = read('edit-profile.html');
+    assert.match(html, /http-equiv="refresh" content="0;url=profile\.html"/);
+    assert.match(html, /window\.location\.replace\('profile\.html'\)/);
+    assert.match(html, /Your profile has moved/);
+    assert.doesNotMatch(html, /css\/believersmeet-brand\.css/);
+});
+test('OTP-first password recovery preserves its dedicated auth design and secure email-code-password flow', () => {
+    const html = read('forgot-password.html');
+    assert.match(html, /href="css\/style\.css"/);
+    assert.match(html, /id="email-form"/);
+    assert.match(html, /id="otp-form"/);
+    assert.match(html, /id="password-form"/);
+    assert.match(html, /id="resend-code-button"/);
+    assert.match(html, /authClient\.auth\.resetPasswordForEmail\(email\)/);
+    assert.match(html, /authClient\.auth\.verifyOtp\([\s\S]*?type:\s*'recovery'/);
+    assert.match(html, /authClient\.auth\.updateUser\(\{\s*password\s*\}\)/);
 });
