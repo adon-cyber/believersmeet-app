@@ -198,6 +198,7 @@ BEGIN
         IF v_question_key IS NULL
            OR v_question_key !~ '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$'
            OR v_question_key = ANY(v_question_keys)
+           OR v_question_type IS NULL
            OR v_question_type NOT IN ('single_choice', 'true_false')
            OR pg_catalog.char_length(pg_catalog.btrim(COALESCE(v_question->>'prompt', ''))) NOT BETWEEN 5 AND 1000
            OR pg_catalog.jsonb_typeof(v_question->'options') IS DISTINCT FROM 'array' THEN
@@ -635,7 +636,7 @@ BEGIN
                 'pass_percentage', definition.pass_percentage,
                 'max_attempts', definition.max_attempts,
                 'attempts_used', COALESCE(attempts.attempts_used, 0),
-                'remaining_attempts', pg_catalog.greatest(
+                'remaining_attempts', GREATEST(
                     definition.max_attempts - COALESCE(attempts.attempts_used, 0), 0
                 ),
                 'in_progress_attempt_id', attempts.in_progress_attempt_id,
