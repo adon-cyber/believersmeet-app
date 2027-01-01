@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipleship Pathways | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p44-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p44-progress { height: .55rem; overflow: hidden; border-radius: 999px; background: #e2e8f0; }
+        .bm-p44-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#2563eb,#4f46e5); }
+        .bm-p44-focus:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p44-pathways-v1"></script>
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"></div>
+            <div class="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+                <div class="max-w-3xl space-y-3">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                        <i class="fa-solid fa-route" aria-hidden="true"></i> Grow step by step
+                    </span>
+                    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship Pathways</h1>
+                    <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
+                        Follow a guided journey through related courses. Each milestone builds on the one before it, and your learning progress remains yours.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="discipleship-academy.html" class="bm-p44-focus inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Course library</a>
+                    <a href="discipleship-certificates.html" class="bm-p44-focus inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"><i class="fa-solid fa-award" aria-hidden="true"></i> Certificates</a>
+                    <a id="pathway-admin-link" href="discipleship-pathway-admin.html" class="bm-p44-focus hidden items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Pathway administration</a>
+                    <button id="pathways-refresh" type="button" class="bm-p44-focus inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+                </div>
+            </div>
+        </section>
+
+        <div id="pathways-status" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section class="mt-7 grid gap-4 sm:grid-cols-3">
+            <article class="bm-p44-card p-5">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Available journeys</p>
+                <p id="pathways-stat-available" class="mt-2 text-3xl font-extrabold">—</p>
+                <p class="mt-1 text-xs text-slate-500">Published by this branch</p>
+            </article>
+            <article class="bm-p44-card p-5">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">In progress</p>
+                <p id="pathways-stat-active" class="mt-2 text-3xl font-extrabold">—</p>
+                <p class="mt-1 text-xs text-slate-500">Your active pathways</p>
+            </article>
+            <article class="bm-p44-card p-5">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Achievements</p>
+                <p id="pathways-stat-completed" class="mt-2 text-3xl font-extrabold">—</p>
+                <p class="mt-1 text-xs text-slate-500">Pathways you have completed</p>
+            </article>
+        </section>
+
+        <section class="mt-8">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Your journeys</h2>
+                    <p class="mt-1 text-sm text-slate-600">Only pathways published to your selected active branch appear here.</p>
+                </div>
+                <span id="pathways-branch-label" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+            </div>
+            <div id="pathways-list" class="grid gap-5 xl:grid-cols-2">
+                <div class="bm-p44-card p-6 text-sm text-slate-500">Loading your pathways…</div>
+            </div>
+        </section>
+
+        <section class="mt-9">
+            <div class="mb-4">
+                <h2 class="text-xl font-extrabold text-slate-900">Pathway achievements</h2>
+                <p class="mt-1 text-sm text-slate-600">A record of completed learning journeys, separate from your individual course certificates.</p>
+            </div>
+            <div id="pathways-achievements" class="grid gap-4 md:grid-cols-2">
+                <div class="bm-p44-card p-5 text-sm text-slate-500">Your completed pathways will appear here.</div>
+            </div>
+        </section>
+
+        <p class="mt-9 text-center text-xs leading-5 text-slate-500">
+            Pathway progress reflects completion of the published course milestones. It does not score spiritual maturity or rank members.
+        </p>
+    </main>
+    <script src="js/discipleship-pathways.js?v=20270101-p44-pathways-v1"></script>
+</body>
+</html>
