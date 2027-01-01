@@ -2387,4 +2387,110 @@ BEGIN
 END;
 $function$;
 
+
+-- Serialize guarded P4.3 writes against concurrent adult-eligibility revocation.
+-- Revocation locks this same eligibility row FOR UPDATE. A write must acquire
+-- FOR SHARE while its transaction is open, so either the write commits before
+-- revocation, or it observes the revoked state and fails closed.
+CREATE OR REPLACE FUNCTION private.assert_discipleship_user_verified_adult(
+    p_user_id uuid,
+    p_organization_id uuid,
+    p_church_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_eligibility_id uuid;
+BEGIN
+    IF p_user_id IS NULL
+       OR NOT private.discipleship_user_is_eligible_branch_member(
+            p_user_id, p_organization_id, p_church_id
+       ) THEN
+        RAISE EXCEPTION 'P4.3 requires a current eligible member of the exact branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT eligibility.id
+      INTO v_eligibility_id
+      FROM private.discipleship_adult_eligibility AS eligibility
+     WHERE eligibility.organization_id = p_organization_id
+       AND eligibility.church_id = p_church_id
+       AND eligibility.user_id = p_user_id
+       AND eligibility.verification_status = 'verified'
+       AND eligibility.first_attested_by <> p_user_id
+       AND eligibility.second_attested_by IS NOT NULL
+       AND eligibility.second_attested_by <> eligibility.first_attested_by
+       AND eligibility.second_attested_by <> p_user_id
+     FOR SHARE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'P4.3 requires two distinct active Branch Admin attestations for this member in the exact branch.'
+            USING ERRCODE = '42501';
+    END IF;
+END;
+$function$;
+
+ALTER FUNCTION private.assert_discipleship_user_verified_adult(uuid,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.assert_discipleship_user_verified_adult(uuid,uuid,uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.guard_discipleship_adult_mentorship_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    PERFORM private.assert_discipleship_user_verified_adult(
+        NEW.learner_user_id, NEW.organization_id, NEW.church_id
+    );
+    PERFORM private.assert_discipleship_user_verified_adult(
+        NEW.mentor_user_id, NEW.organization_id, NEW.church_id
+    );
+    RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.guard_discipleship_adult_assessment_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    PERFORM private.assert_discipleship_user_verified_adult(
+        NEW.learner_user_id, NEW.organization_id, NEW.church_id
+    );
+    RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.guard_discipleship_adult_certificate_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    PERFORM private.assert_discipleship_user_verified_adult(
+        NEW.learner_user_id, NEW.organization_id, NEW.church_id
+    );
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION private.guard_discipleship_adult_mentorship_insert() OWNER TO postgres;
+ALTER FUNCTION private.guard_discipleship_adult_assessment_insert() OWNER TO postgres;
+ALTER FUNCTION private.guard_discipleship_adult_certificate_insert() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.guard_discipleship_adult_mentorship_insert()
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.guard_discipleship_adult_assessment_insert()
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.guard_discipleship_adult_certificate_insert()
+    FROM PUBLIC, anon, authenticated, service_role;
+
 COMMIT;
