@@ -67,7 +67,10 @@ test('Pastoral Care uses selected-branch RPCs and keeps authorization server-sid
   assert.match(pastoral, /get_pastoral_care_route_roster', \{\s*p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_admin_policy'[\s\S]*?p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_routes'[\s\S]*?p_church_id:\s*state\.churchId/);
-  assert.match(pastoral, /state\.branchContext && state\.churchId !== profile\.church_id/);
+  assert.match(pastoral, /rosterResult\.error && isUnavailableRpc\(rosterResult\.error\)/);
+  assert.match(pastoral, /state\.branchScopeMode === 'branch'[\s\S]*?state\.profile\.role === 'church_admin'/);
+  assert.match(pastoral, /state\.churchId === state\.profile\.church_id/);
+  assert.match(pastoral, /primary-branch fallback is safe only when the selected/);
   assert.match(pastoral, /state\.branchScopeMode = 'legacy-primary'/);
 
   // The branch RPCs enforce the exact selected branch on the server.
