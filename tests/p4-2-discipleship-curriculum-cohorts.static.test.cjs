@@ -180,7 +180,7 @@ test('Academy Administration page exposes curriculum, branch publishing and coho
   for (const required of [
     'Curriculum Library',
     'Branch Publishing',
-    'Cohorts &amp; Facilitators',
+    'Cohorts & Facilitators',
     'admin-create-curriculum-form',
     'admin-create-version-form',
     'admin-create-publication-form',
