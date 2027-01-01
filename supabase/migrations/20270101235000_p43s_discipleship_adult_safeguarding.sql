@@ -337,6 +337,7 @@ DECLARE
 BEGIN
     IF v_actor_id IS NULL OR p_church_id IS NULL OR p_user_id IS NULL
        OR p_user_id = v_actor_id
+       OR p_revocation_code IS NULL
        OR p_revocation_code NOT IN (
            'incorrect_attestation', 'member_ineligible', 'administrative_correction'
        ) THEN
@@ -488,12 +489,17 @@ BEGIN
 END;
 $function$;
 
+
+ALTER FUNCTION public.record_my_discipleship_adult_attestation(uuid,uuid) OWNER TO postgres;
+ALTER FUNCTION public.revoke_my_discipleship_adult_verification(uuid,uuid,text) OWNER TO postgres;
+ALTER FUNCTION public.list_my_discipleship_adult_verification_workspace(uuid) OWNER TO postgres;
+
 REVOKE ALL ON FUNCTION public.record_my_discipleship_adult_attestation(uuid,uuid)
     FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.revoke_my_discipleship_adult_verification(uuid,uuid,text)
     FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.list_my_discipleship_adult_verification_workspace(uuid)
-    FROM PUBLIC, anon, authenticated;
+    FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.record_my_discipleship_adult_attestation(uuid,uuid)
     TO authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_my_discipleship_adult_verification(uuid,uuid,text)
