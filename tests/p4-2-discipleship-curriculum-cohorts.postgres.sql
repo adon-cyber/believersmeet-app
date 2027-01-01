@@ -160,8 +160,10 @@ BEGIN
     v_options := public.list_my_discipleship_admin_options();
     IF pg_catalog.jsonb_array_length(v_options->'branches') <> 1
        OR v_options->'branches'->0->>'branch_id' <> '10000000-0000-4000-8000-000000000001'
-       OR pg_catalog.jsonb_array_length(v_options->'facilitators') = 0 THEN
-        RAISE EXCEPTION 'P4.2 coordinator did not receive only their managed branch and eligible facilitator list: %', v_options;
+       OR pg_catalog.jsonb_array_length(v_options->'facilitators') = 0
+       OR pg_catalog.jsonb_array_length(v_options->'branches'->0->'curricula') <> 1
+       OR v_options->'branches'->0->'curricula'->0->>'curriculum_id' <> v_curriculum_id::text THEN
+        RAISE EXCEPTION 'P4.2 coordinator did not receive only their managed branch, eligible facilitators and shared active curriculum versions: %', v_options;
     END IF;
 
     v_rejected := false;
