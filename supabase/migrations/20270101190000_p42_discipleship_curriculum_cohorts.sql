@@ -1282,6 +1282,9 @@ BEGIN
        AND enrolment.enrolment_status IN ('active', 'completed')
        AND profile.status = 'active'
        AND COALESCE(profile.is_blocked, false) IS FALSE
+       AND private.discipleship_user_is_eligible_branch_member(
+            enrolment.learner_user_id, v_cohort.organization_id, v_cohort.church_id
+       )
        AND NOT EXISTS (
             SELECT 1
             FROM private.discipleship_cohort_enrolments AS current_link
@@ -1365,7 +1368,21 @@ BEGIN
                   added_at = pg_catalog.statement_timestamp(),
                   removed_by = NULL,
                   removed_at = NULL
+        WHERE private.discipleship_cohort_enrolments.membership_status = 'removed'
     RETURNING id INTO v_link_id;
+
+    IF v_link_id IS NULL THEN
+        SELECT link.id INTO v_link_id
+          FROM private.discipleship_cohort_enrolments AS link
+         WHERE link.cohort_id = p_cohort_id
+           AND link.enrolment_id = p_enrolment_id
+           AND link.membership_status = 'active';
+
+        RETURN pg_catalog.jsonb_build_object(
+            'status', 'already_added',
+            'cohort_enrolment_id', v_link_id
+        );
+    END IF;
 
     INSERT INTO private.discipleship_audit_events (
         organization_id, church_id, actor_user_id, target_user_id,
