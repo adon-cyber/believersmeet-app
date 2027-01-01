@@ -1248,6 +1248,68 @@ BEGIN
 END;
 $function$;
 
+-- Self-only participation history lets a learner leave an active cohort even
+-- after linked Small Group membership is removed. It never returns another
+-- participant's identity or progress.
+CREATE OR REPLACE FUNCTION public.get_my_discipleship_cohort_participations(p_church_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_participations jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and select the branch for your cohort history.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'participation_id', participant.id,
+                'cohort_id', cohort.id,
+                'cohort_title', cohort.title,
+                'course_title', course_version.course_title,
+                'cohort_status', cohort.cohort_status,
+                'participant_status', participant.participant_status,
+                'joined_at', participant.joined_at,
+                'left_at', participant.left_at,
+                'has_current_access', (
+                    participant.participant_status = 'active'
+                    AND private.discipleship_user_is_eligible_cohort_participant(
+                        v_actor_id, cohort.id
+                    )
+                )
+            )
+            ORDER BY participant.joined_at DESC, participant.id
+        ),
+        '[]'::jsonb
+    )
+      INTO v_participations
+      FROM private.discipleship_cohort_participants AS participant
+      JOIN private.discipleship_cohorts AS cohort
+        ON cohort.id = participant.cohort_id
+       AND cohort.organization_id = participant.organization_id
+       AND cohort.church_id = participant.church_id
+      JOIN private.discipleship_branch_publications AS publication
+        ON publication.id = cohort.publication_id
+       AND publication.organization_id = cohort.organization_id
+       AND publication.church_id = cohort.church_id
+      JOIN private.discipleship_course_versions AS course_version
+        ON course_version.id = publication.course_version_id
+       AND course_version.organization_id = publication.organization_id
+       AND course_version.curriculum_id = publication.curriculum_id
+     WHERE participant.participant_user_id = v_actor_id
+       AND participant.church_id = p_church_id;
+
+    RETURN v_participations;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.join_my_discipleship_cohort(p_cohort_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1514,6 +1576,7 @@ REVOKE ALL ON FUNCTION public.revoke_my_discipleship_cohort_facilitator(uuid,tex
 REVOKE ALL ON FUNCTION public.close_my_discipleship_cohort(uuid,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.list_my_discipleship_cohort_admin_workspace(uuid,uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.list_my_discipleship_cohorts(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_my_discipleship_cohort_participations(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.join_my_discipleship_cohort(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.leave_my_discipleship_cohort(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.list_my_discipleship_facilitated_cohorts(uuid) FROM PUBLIC, anon;
@@ -1526,6 +1589,7 @@ GRANT EXECUTE ON FUNCTION public.revoke_my_discipleship_cohort_facilitator(uuid,
 GRANT EXECUTE ON FUNCTION public.close_my_discipleship_cohort(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.list_my_discipleship_cohort_admin_workspace(uuid,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.list_my_discipleship_cohorts(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_discipleship_cohort_participations(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.join_my_discipleship_cohort(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.leave_my_discipleship_cohort(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.list_my_discipleship_facilitated_cohorts(uuid) TO authenticated;
