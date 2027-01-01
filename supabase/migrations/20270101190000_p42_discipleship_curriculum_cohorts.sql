@@ -362,6 +362,9 @@ BEGIN
                       AND organization_membership.profile_is_blocked_snapshot IS FALSE
                       AND profile.status = 'active'
                       AND COALESCE(profile.is_blocked, false) IS FALSE
+                      AND private.discipleship_user_is_eligible_branch_member(
+                            profile.id, branch.organization_id, branch.church_id
+                      )
                 ), '[]'::jsonb)
             )
             ORDER BY church.name, branch.church_id
@@ -597,6 +600,7 @@ DECLARE
 BEGIN
     IF v_actor_id IS NULL
        OR p_curriculum_id IS NULL
+       OR p_curriculum_status IS NULL
        OR p_curriculum_status NOT IN ('draft', 'active', 'archived') THEN
         RAISE EXCEPTION 'Choose a curriculum and a supported status.'
             USING ERRCODE = '22023';
@@ -966,14 +970,19 @@ BEGIN
     END IF;
 
     SELECT publication.id, publication.organization_id, publication.church_id,
-           publication.curriculum_id, publication.publication_status
+           publication.curriculum_id, publication.publication_status,
+           curriculum.curriculum_status
       INTO v_publication
       FROM private.discipleship_branch_publications AS publication
+      JOIN private.discipleship_curricula AS curriculum
+        ON curriculum.organization_id = publication.organization_id
+       AND curriculum.id = publication.curriculum_id
      WHERE publication.id = p_publication_id
-     FOR SHARE;
+     FOR SHARE OF publication;
 
     IF NOT FOUND
        OR v_publication.publication_status <> 'published'
+       OR v_publication.curriculum_status <> 'active'
        OR NOT private.discipleship_user_can_manage_branch(
             v_actor_id, v_publication.organization_id, v_publication.church_id
        ) THEN
@@ -1022,6 +1031,7 @@ DECLARE
 BEGIN
     IF v_actor_id IS NULL
        OR p_cohort_id IS NULL
+       OR p_cohort_status IS NULL
        OR p_cohort_status NOT IN ('draft', 'open', 'closed', 'archived') THEN
         RAISE EXCEPTION 'Choose a cohort and supported status.'
             USING ERRCODE = '22023';
@@ -1671,6 +1681,9 @@ BEGIN
               AND enrolment.enrolment_status IN ('active', 'completed')
               AND profile.status = 'active'
               AND COALESCE(profile.is_blocked, false) IS FALSE
+              AND private.discipleship_user_is_eligible_branch_member(
+                    facilitator.facilitator_user_id, v_cohort.organization_id, v_cohort.church_id
+              )
         ), '[]'::jsonb)
     )
       INTO v_result;
