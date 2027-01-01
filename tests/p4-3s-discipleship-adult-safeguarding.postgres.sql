@@ -118,6 +118,13 @@ BEGIN
         RAISE EXCEPTION 'P4.3-S allowed a private mentorship insert without verified adult eligibility.';
     END IF;
 
+    -- User 3 is the legacy fixture's active pastor profile but begins
+    -- blocked. Clear only this disposable test profile's block so it becomes
+    -- a valid third member for independent Branch Admin review coverage.
+    UPDATE public.profiles
+       SET is_blocked = false
+     WHERE id = '20000000-0000-4000-8000-000000000003';
+
     -- Create exact-branch Branch Admin test authority. User 1 is the
     -- organization owner; the P3.1 lifecycle RPC delegates Branch Admin to
     -- users 2 and 3 after their current branch eligibility is checked.
