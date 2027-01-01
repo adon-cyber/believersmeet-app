@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipleship Mentorship | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20270101-p43a-mentorship-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p43a-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p43a-field { width: 100%; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; padding: .7rem .85rem; color: #0f172a; font-size: .875rem; }
+        .bm-p43a-field:focus { outline: 3px solid rgba(59,130,246,.18); border-color: #2563eb; }
+        .bm-p43a-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p43a-mentorship-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <a href="discipleship-academy.html" class="bm-p43a-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Member Academy
+            </a>
+            <span id="mentorship-branch-label" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-indigo-900/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-indigo-400/10 blur-3xl"></div>
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-indigo-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-indigo-100">
+                    <i class="fa-solid fa-handshake-angle" aria-hidden="true"></i> Consent-led support
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship Mentorship</h1>
+                <p class="max-w-2xl text-sm leading-6 text-indigo-100 sm:text-base">
+                    Mentorship is voluntary. A proposed mentor must accept, then you decide exactly which learning summaries for the selected course to share. You can revoke consent or end the relationship at any time.
+                </p>
+            </div>
+        </section>
+
+        <div id="mentorship-status" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+        <section id="mentorship-my-section" class="mt-8 space-y-4">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Your relationships</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">My mentorships and invitations</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">A relationship becomes active only after mentor acceptance and your separate consent. Before then, no course or progress data is visible to the proposed mentor.</p>
+            </div>
+            <div id="mentorship-my-list" class="grid gap-4 md:grid-cols-2">
+                <div class="bm-p43a-card p-5 text-sm text-slate-500">Loading your mentorship history…</div>
+            </div>
+        </section>
+
+        <section id="mentorship-mentor-section" class="mt-8 hidden space-y-4">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Mentor workspace</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Consented learner summaries</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Only learners who have accepted the relationship and explicitly consented are shown. This view contains course summaries and only the progress detail each learner selected.</p>
+            </div>
+            <div id="mentorship-mentor-list" class="grid gap-4 md:grid-cols-2">
+                <div class="bm-p43a-card p-5 text-sm text-slate-500">No active consented mentorships.</div>
+            </div>
+        </section>
+
+        <section id="mentorship-admin-section" class="mt-10 hidden space-y-6">
+            <div class="border-t border-slate-200 pt-8">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Church administration</p>
+                <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Propose a mentorship</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Only current members of this branch are available. The mentor must accept the proposal, and the learner must separately consent before information about the selected course is shared.</p>
+            </div>
+
+            <section class="bm-p43a-card p-5 sm:p-7">
+                <form id="mentorship-propose-form" class="grid gap-4 lg:grid-cols-2">
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Specific Academy course / publication</span>
+                        <select id="mentorship-publication" class="bm-p43a-field" required></select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Learner enrolled in this course</span>
+                        <select id="mentorship-learner" class="bm-p43a-field" required></select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Proposed mentor</span>
+                        <select id="mentorship-mentor" class="bm-p43a-field" required></select>
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Administrative reason</span>
+                        <textarea id="mentorship-reason" class="bm-p43a-field" rows="3" minlength="10" maxlength="500" required placeholder="Explain the purpose of this proposed support arrangement. Do not include private pastoral or counselling notes."></textarea>
+                    </label>
+                    <div class="lg:col-span-2 flex flex-wrap items-center gap-3">
+                        <button id="mentorship-propose-submit" type="submit" class="bm-p43a-button rounded-xl bg-indigo-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-800">
+                            <i class="fa-solid fa-paper-plane mr-1" aria-hidden="true"></i> Send mentor proposal
+                        </button>
+                        <span class="text-xs leading-5 text-slate-500">This action does not activate mentorship or grant access to learner information.</span>
+                    </div>
+                </form>
+            </section>
+
+            <section class="space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Branch mentorship administration</h3>
+                    <p class="mt-1 text-sm text-slate-600">Review proposal and consent states. This is assignment metadata only, not a learner progress dashboard.</p>
+                </div>
+                <div id="mentorship-admin-list" class="space-y-3">
+                    <div class="bm-p43a-card p-5 text-sm text-slate-500">Loading branch mentorships…</div>
+                </div>
+            </section>
+        </section>
+
+        <section class="mt-10 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <h2 class="text-sm font-extrabold text-amber-950">Your privacy comes first</h2>
+            <p class="mt-2 text-sm leading-6 text-amber-900">
+                Mentors do not receive private reflections, prayer requests, pastoral-care or counselling information, private conversations, financial data, or full assessment answers. Course summary and lesson-progress summary are separate consent choices. Revoking consent immediately removes the mentor's data view.
+            </p>
+        </section>
+    </main>
+
+    <script src="js/discipleship-mentorship.js?v=20270101-p43a-mentorship-v1"></script>
+</body>
+</html>
