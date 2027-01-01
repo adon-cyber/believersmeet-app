@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academy Administration | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p42-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p42-field { width: 100%; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; padding: .7rem .85rem; color: #0f172a; font-size: .875rem; }
+        .bm-p42-field:focus { outline: 3px solid rgba(59,130,246,.18); border-color: #2563eb; }
+        .bm-p42-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+        .bm-p42-code { min-height: 16rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; line-height: 1.5; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p42-academy-admin-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <a href="discipleship-academy.html" class="bm-p42-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Member Academy
+            </a>
+            <span id="discipleship-admin-branch" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"></div>
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                    <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Church learning governance
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship Academy Administration</h1>
+                <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
+                    Build reusable curriculum templates, keep every course edition immutable, and decide which approved branch receives each learning pathway.
+                </p>
+            </div>
+        </section>
+
+        <div id="discipleship-admin-status" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+        <section id="discipleship-admin-dashboard" class="mt-7 hidden space-y-7">
+            <div id="discipleship-admin-stats" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"></div>
+
+            <section id="curriculum-editor" class="bm-p42-card hidden p-5 sm:p-7">
+                <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Organization-owned templates</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-900">Create a curriculum</h2>
+                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">A curriculum starts as a draft. Add its first validated course version, review it, then activate it before a branch can prepare a publication.</p>
+                    </div>
+                </div>
+                <form id="curriculum-create-form" class="grid gap-4 lg:grid-cols-2">
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Curriculum title</span>
+                        <input id="curriculum-title" class="bm-p42-field" maxlength="160" minlength="2" required placeholder="Foundations of Faith">
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Curriculum summary</span>
+                        <input id="curriculum-summary" class="bm-p42-field" maxlength="2000" placeholder="A short description of this learning pathway">
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">First course title</span>
+                        <input id="first-course-title" class="bm-p42-field" maxlength="160" minlength="2" required placeholder="First Steps">
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">First course summary</span>
+                        <input id="first-course-summary" class="bm-p42-field" maxlength="4000" placeholder="What learners will explore">
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Course modules and lessons (JSON)</span>
+                        <textarea id="curriculum-content" class="bm-p42-field bm-p42-code" required spellcheck="false">{
+  "modules": [
+    {
+      "id": "module-1",
+      "title": "Start here",
+      "lessons": [
+        {
+          "id": "lesson-1",
+          "title": "The Gospel",
+          "body": "Introduce the good news and the foundations of Christian faith."
+        }
+      ]
+    }
+  ]
+}</textarea>
+                        <span class="mt-1 block text-xs leading-5 text-slate-500">Each course needs 1–100 modules and 1–100 lessons per module; lesson IDs must be unique, and lesson body content is plain text.</span>
+                    </label>
+                    <div class="lg:col-span-2">
+                        <button type="submit" class="bm-p42-button inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-blue-800">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Create draft curriculum
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="version-editor" class="bm-p42-card hidden p-5 sm:p-7">
+                <div class="mb-5">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Immutable course editions</p>
+                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">Create a new course version</h2>
+                    <p class="mt-2 text-sm leading-6 text-slate-600">A new version never overwrites an existing lesson or changes a learner's current course. Branches decide when to publish it.</p>
+                </div>
+                <form id="course-version-form" class="grid gap-4 lg:grid-cols-2">
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Curriculum</span>
+                        <select id="version-curriculum" class="bm-p42-field" required></select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Course title</span>
+                        <input id="version-course-title" class="bm-p42-field" maxlength="160" minlength="2" required>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Course summary</span>
+                        <input id="version-course-summary" class="bm-p42-field" maxlength="4000">
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">New version content (JSON)</span>
+                        <textarea id="version-content" class="bm-p42-field bm-p42-code" required spellcheck="false"></textarea>
+                    </label>
+                    <div class="lg:col-span-2">
+                        <button type="submit" class="bm-p42-button inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-800">
+                            <i class="fa-solid fa-code-branch" aria-hidden="true"></i> Append new version
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="space-y-4">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Branch publication and learning report</p>
+                        <h2 class="mt-1 text-xl font-extrabold text-slate-900">Curriculum library</h2>
+                    </div>
+                    <button id="discipleship-admin-refresh" type="button" class="bm-p42-button rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                        <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh
+                    </button>
+                </div>
+                <div id="discipleship-admin-curricula" class="grid gap-4 xl:grid-cols-2"></div>
+            </section>
+        </section>
+    </main>
+
+    <script src="js/discipleship-admin.js?v=20270101-p42-curriculum-admin-v1"></script>
+</body>
+</html>
