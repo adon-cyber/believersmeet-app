@@ -23,9 +23,15 @@ BEGIN
     END IF;
 
     IF to_regprocedure('private.discipleship_user_is_eligible_branch_member(uuid,uuid,uuid)') IS NULL
-       OR to_regprocedure('private.discipleship_course_versions_immutable') IS NOT NULL
-       OR to_regprocedure('public.manage_my_branch_role_assignment(uuid,uuid,uuid,text,text,text)') IS NULL THEN
-        RAISE EXCEPTION 'P4.1 requires the P4.0 membership and audited role prerequisites.';
+       OR to_regprocedure('public.manage_my_branch_role_assignment(uuid,uuid,uuid,text,text,text)') IS NULL
+       OR NOT EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_trigger
+            WHERE tgrelid = 'private.discipleship_course_versions'::regclass
+              AND tgname = 'discipleship_course_versions_immutable'
+              AND NOT tgisinternal
+       ) THEN
+        RAISE EXCEPTION 'P4.1 requires the P4.0 membership, immutable course version and audited role prerequisites.';
     END IF;
 
     IF NOT EXISTS (
@@ -690,10 +696,14 @@ BEGIN
 
     SELECT
         private.discipleship_course_lesson_count(v_enrolment.content),
-        pg_catalog.count(*) FILTER (WHERE progress.progress_status = 'completed')::integer
-      INTO v_lesson_count, v_completed_count
-      FROM private.discipleship_lesson_progress AS progress
-     WHERE progress.enrolment_id = v_enrolment.id;
+        (
+            SELECT pg_catalog.count(*) FILTER (
+                WHERE progress.progress_status = 'completed'
+            )::integer
+            FROM private.discipleship_lesson_progress AS progress
+            WHERE progress.enrolment_id = v_enrolment.id
+        )
+      INTO v_lesson_count, v_completed_count;
 
     v_completed_count := COALESCE(v_completed_count, 0);
     v_enrolment_status := v_enrolment.enrolment_status;
