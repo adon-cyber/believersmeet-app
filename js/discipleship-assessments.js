@@ -245,7 +245,7 @@
                         await refresh();
                     }));
             status('Your assessment was submitted and the result was recorded.', 'success');
-            await refresh();
+            await loadPage();
         } catch (error) {
             console.error('Assessment submission failed:', error);
             status(error?.message || 'Your answers could not be submitted. Refresh and try again.', 'error');
