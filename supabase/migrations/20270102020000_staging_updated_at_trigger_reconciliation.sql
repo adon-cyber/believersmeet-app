@@ -1,5 +1,5 @@
 -- Restore the shared updated_at trigger contract for core Staging tables.
--- This is an additive forward migration: it does not rewrite existing data.
+-- This is an additive forward migration. It adds missing timestamp columns and fills legacy NULLs.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';
@@ -24,17 +24,6 @@ BEGIN
         IF to_regclass(format('public.%I', v_table)) IS NULL THEN
             RAISE EXCEPTION
                 'Updated-at reconciliation requires public.% table.', v_table;
-        END IF;
-
-        IF NOT EXISTS (
-            SELECT 1
-              FROM information_schema.columns
-             WHERE table_schema = 'public'
-               AND table_name = v_table
-               AND column_name = 'updated_at'
-        ) THEN
-            RAISE EXCEPTION
-                'Updated-at reconciliation requires public.%.updated_at.', v_table;
         END IF;
     END LOOP;
 END;
@@ -61,6 +50,21 @@ UPDATE public.business_directory
 ALTER TABLE public.business_directory
     ALTER COLUMN updated_at SET DEFAULT pg_catalog.now(),
     ALTER COLUMN updated_at SET NOT NULL;
+
+DO $assert_columns$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+          FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND table_name IN ('churches','events','prayer_requests','business_directory')
+           AND column_name = 'updated_at'
+           AND is_nullable <> 'NO'
+    ) THEN
+        RAISE EXCEPTION 'Every core Staging table must have a non-null updated_at column.';
+    END IF;
+END;
+$assert_columns$;
 
 DROP TRIGGER IF EXISTS trg_churches_updated_at ON public.churches;
 CREATE TRIGGER trg_churches_updated_at
