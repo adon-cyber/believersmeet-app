@@ -262,7 +262,7 @@ BEGIN
     END LOOP;
 
     IF v_result->>'status' <> 'rate_limited'
-       OR pg_catalog.jsonb_object_length(v_result) <> 1 THEN
+       OR (SELECT pg_catalog.count(*)::integer FROM pg_catalog.jsonb_object_keys(v_result)) <> 1 THEN
         RAISE EXCEPTION 'P4.3-C public certificate verification did not enforce its rate limit.';
     END IF;
 END;
@@ -429,7 +429,7 @@ BEGIN
 
     v_result := public.verify_discipleship_certificate(v_old_token);
     IF v_result->>'status' <> 'replaced'
-       OR pg_catalog.jsonb_object_length(v_result) <> 1 THEN
+       OR (SELECT pg_catalog.count(*)::integer FROM pg_catalog.jsonb_object_keys(v_result)) <> 1 THEN
         RAISE EXCEPTION 'P4.3-C old certificate token was not invalidated with a minimal replaced response.';
     END IF;
 
@@ -473,13 +473,13 @@ BEGIN
 
     v_result := public.verify_discipleship_certificate(v_new_token);
     IF v_result->>'status' <> 'revoked'
-       OR pg_catalog.jsonb_object_length(v_result) <> 1 THEN
+       OR (SELECT pg_catalog.count(*)::integer FROM pg_catalog.jsonb_object_keys(v_result)) <> 1 THEN
         RAISE EXCEPTION 'P4.3-C revoked certificate verifier returned more than minimal status.';
     END IF;
 
     v_result := public.verify_discipleship_certificate(gen_random_uuid());
     IF v_result->>'status' <> 'not_found'
-       OR pg_catalog.jsonb_object_length(v_result) <> 1 THEN
+       OR (SELECT pg_catalog.count(*)::integer FROM pg_catalog.jsonb_object_keys(v_result)) <> 1 THEN
         RAISE EXCEPTION 'P4.3-C unknown token did not receive a minimal not-found response.';
     END IF;
 
