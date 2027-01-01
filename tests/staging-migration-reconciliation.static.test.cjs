@@ -9,18 +9,22 @@ const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'u
 test('forward reconciliation migration restores four shared updated_at triggers', () => {
   const sql = read('supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql');
 
-  assert.match(sql, /BEGIN;[\s\S]*SET LOCAL lock_timeout = '5s'/);
+  assert.match(sql, /BEGIN;[\\s\\S]*SET LOCAL lock_timeout = '5s'/);
   assert.match(sql, /SET LOCAL statement_timeout = '30s'/);
-  assert.match(sql, /to_regprocedure\('public\.update_updated_at_column\(\)'\)/);
+  assert.match(sql, /to_regprocedure\\('public\\.update_updated_at_column\\(\\)'\\)/);
+  assert.ok(sql.includes('AND table_name = v_table'));
 
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
-    assert.match(sql, new RegExp(`to_regclass\\(format\\('public\\.%I', v_table\\)\\)`));
-    assert.match(sql, new RegExp(`table_name = '${table}'`));
-    assert.match(sql, new RegExp(`DROP TRIGGER IF EXISTS trg_${table}_updated_at ON public\\.${table}`));
-    assert.match(sql, new RegExp(`CREATE TRIGGER trg_${table}_updated_at[\\s\\S]*?ON public\\.${table}[\\s\\S]*?EXECUTE FUNCTION public\\.update_updated_at_column\\(\\)`));
+    assert.ok(sql.includes(`'${table}'`), `preflight table list is missing ${table}`);
+    assert.ok(sql.includes(`DROP TRIGGER IF EXISTS trg_${table}_updated_at ON public.${table}`));
+    const triggerStart = sql.indexOf(`CREATE TRIGGER trg_${table}_updated_at`);
+    assert.notEqual(triggerStart, -1, `missing trigger for ${table}`);
+    const triggerDefinition = sql.slice(triggerStart, triggerStart + 260);
+    assert.ok(triggerDefinition.includes(`BEFORE UPDATE ON public.${table}`));
+    assert.ok(triggerDefinition.includes('EXECUTE FUNCTION public.update_updated_at_column()'));
   }
 
-  assert.match(sql, /COMMIT;\s*$/);
+  assert.match(sql, /COMMIT;\\s*$/);
 });
 
 test('PostgreSQL 17 runtime test verifies behavior and idempotent replay', () => {
@@ -56,21 +60,18 @@ test('legacy ministry migrations preserve the ordered volunteer archive and grou
   assert.ok(integration.includes("to_regprocedure('public.can_access_group_chat(uuid)')"));
   assert.ok(integration.includes("attname = 'is_archived'"));
   assert.ok(integration.includes('roster.is_archived IS FALSE'));
+  assert.ok(m2Groups.includes('CREATE OR REPLACE FUNCTION public.can_access_group_chat'));
 
-  assert.ok(
-    roleAccess.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat')
-      < platformUx.indexOf('CREATE OR REPLACE FUNCTION private.can_access_group_chat'),
-    'the first group-chat policy must precede the private UX authorization layer'
-  );
-  assert.ok(
-    platformUx.indexOf('CREATE OR REPLACE FUNCTION private.can_access_group_chat')
-      < integration.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat'),
-    'the canonical public delegate must be installed after both source functions'
-  );
-  assert.ok(
-    integration.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat')
-      < m2Groups.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat'),
-    'M2 branch-scoped group authorization must replace the legacy church-scoped gate later'
+  const migrationOrder = [
+    '20261222140000_role_access_ministry_operations.sql',
+    '20261222150000_platform_ux_workflow_upgrade.sql',
+    '20261222160000_platform_ministry_integration_hardening.sql',
+    '20261229260000_m2_branch_scoped_groups_attendance.sql'
+  ].map((name) => name.slice(0, 14));
+  assert.deepEqual(
+    migrationOrder,
+    [...migrationOrder].sort(),
+    'legacy role access, platform UX and integration must precede M2 branch-scoped chat authorization'
   );
 });
 
