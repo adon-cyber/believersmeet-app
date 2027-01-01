@@ -304,6 +304,15 @@ BEGIN
         RAISE EXCEPTION 'Removing Small Group membership did not immediately revoke cohort access.';
     END IF;
 
+    v_cohorts := public.get_my_discipleship_cohort_participations(
+        '10000000-0000-4000-8000-000000000001'
+    );
+    IF pg_catalog.jsonb_array_length(v_cohorts) <> 1
+       OR v_cohorts->0->>'participant_status' <> 'active'
+       OR v_cohorts->0->>'has_current_access' <> 'false' THEN
+        RAISE EXCEPTION 'The learner could not see their own active participation with access revoked after group removal.';
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1
           FROM private.discipleship_cohort_participants AS participant
@@ -370,6 +379,11 @@ BEGIN
 
     -- A cohort without a group link can be created, and archiving the branch
     -- publication closes it while preserving the learner's P4.1 course.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
     v_result := public.create_my_discipleship_cohort(
         v_org_id,
         '10000000-0000-4000-8000-000000000001',
