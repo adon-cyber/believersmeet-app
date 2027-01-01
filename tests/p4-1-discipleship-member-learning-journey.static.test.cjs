@@ -106,7 +106,7 @@ test('all P4.1 public RPCs revoke public and anon execution and grant authentica
 
 test('Discipleship Academy page is branch-context aware and linked from member navigation', () => {
   assert.match(page, /data-bm-active-branch-workspace="true"/);
-  assert.match(page, /BelieversMeetBranchContextReady/);
+  assert.match(script, /BelieversMeetBranchContextReady/);
   assert.match(page, /academy-courses/);
   assert.match(page, /academy-enrolments/);
   assert.match(page, /academy-detail/);
