@@ -662,23 +662,39 @@ BEGIN
        AND definition.curriculum_id = version.curriculum_id
        AND definition.course_version_id = version.id
       LEFT JOIN LATERAL (
-          SELECT pg_catalog.count(*)::integer AS attempts_used,
-                 pg_catalog.max(attempt.id) FILTER (
-                     WHERE attempt.attempt_status = 'in_progress'
+          SELECT (
+                     SELECT pg_catalog.count(*)::integer
+                       FROM private.discipleship_assessment_attempts AS counted
+                      WHERE counted.assessment_definition_id = definition.id
+                        AND counted.enrolment_id = enrolment.id
+                 ) AS attempts_used,
+                 (
+                     SELECT in_progress.id
+                       FROM private.discipleship_assessment_attempts AS in_progress
+                      WHERE in_progress.assessment_definition_id = definition.id
+                        AND in_progress.enrolment_id = enrolment.id
+                        AND in_progress.attempt_status = 'in_progress'
+                      ORDER BY in_progress.attempt_number DESC
+                      LIMIT 1
                  ) AS in_progress_attempt_id,
-                 (pg_catalog.array_agg(
-                     attempt.score_percentage
-                     ORDER BY attempt.attempt_number DESC
-                 ) FILTER (WHERE attempt.attempt_status = 'submitted'))[1]
-                     AS latest_score_percentage,
-                 (pg_catalog.array_agg(
-                     attempt.passed
-                     ORDER BY attempt.attempt_number DESC
-                 ) FILTER (WHERE attempt.attempt_status = 'submitted'))[1]
-                     AS latest_passed
-            FROM private.discipleship_assessment_attempts AS attempt
-           WHERE attempt.assessment_definition_id = definition.id
-             AND attempt.enrolment_id = enrolment.id
+                 (
+                     SELECT submitted.score_percentage
+                       FROM private.discipleship_assessment_attempts AS submitted
+                      WHERE submitted.assessment_definition_id = definition.id
+                        AND submitted.enrolment_id = enrolment.id
+                        AND submitted.attempt_status = 'submitted'
+                      ORDER BY submitted.attempt_number DESC
+                      LIMIT 1
+                 ) AS latest_score_percentage,
+                 (
+                     SELECT submitted.passed
+                       FROM private.discipleship_assessment_attempts AS submitted
+                      WHERE submitted.assessment_definition_id = definition.id
+                        AND submitted.enrolment_id = enrolment.id
+                        AND submitted.attempt_status = 'submitted'
+                      ORDER BY submitted.attempt_number DESC
+                      LIMIT 1
+                 ) AS latest_passed
       ) AS attempts ON true
      WHERE enrolment.organization_id = v_organization_id
        AND enrolment.church_id = p_church_id
