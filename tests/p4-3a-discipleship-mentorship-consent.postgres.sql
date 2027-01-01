@@ -7,6 +7,7 @@
 DO $p43a_runtime$
 DECLARE
     v_org_id uuid;
+    v_publication_id uuid := '64200000-0000-4000-8000-000000000001';
     v_first_assignment uuid;
     v_second_assignment uuid;
     v_result jsonb;
@@ -38,11 +39,29 @@ BEGIN
         RAISE EXCEPTION 'Eligible exact-branch mentor was not returned to the Academy manager.';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1 FROM public.list_my_discipleship_mentor_course_options(
+            '10000000-0000-4000-8000-000000000001'
+        ) course
+        WHERE course.publication_id = v_publication_id
+          AND course.course_title = 'Learning Together'
+    ) THEN
+        RAISE EXCEPTION 'Mentor manager course options omitted the learner-enrolled publication.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.list_my_discipleship_mentor_learner_candidates(v_publication_id) candidate
+        WHERE candidate.user_id = '20000000-0000-4000-8000-000000000002'
+    ) THEN
+        RAISE EXCEPTION 'Course-scoped learner candidates omitted the active course learner.';
+    END IF;
+
     v_result := public.propose_my_discipleship_mentorship(
         '10000000-0000-4000-8000-000000000001',
+        v_publication_id,
         '20000000-0000-4000-8000-000000000002',
         '20000000-0000-4000-8000-000000000001',
-        'The learner requested structured support during an active Academy course.'
+        'The learner requested structured support during this exact Academy course.'
     );
     v_first_assignment := (v_result->>'assignment_id')::uuid;
     IF v_result->>'status' <> 'proposed' OR v_first_assignment IS NULL THEN
@@ -231,6 +250,7 @@ BEGIN
         '20000000-0000-4000-8000-000000000002', false);
     v_result := public.propose_my_discipleship_mentorship(
         '10000000-0000-4000-8000-000000000001',
+        v_publication_id,
         '20000000-0000-4000-8000-000000000002',
         '20000000-0000-4000-8000-000000000001',
         'A new proposal after the learner revoked the earlier consent.'
