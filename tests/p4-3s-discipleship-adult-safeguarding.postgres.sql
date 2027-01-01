@@ -189,6 +189,50 @@ BEGIN
         RAISE EXCEPTION 'P4.3-S first active Branch Admin attestation did not remain pending.';
     END IF;
 
+    -- A first reviewer who loses their Branch Admin assignment before
+    -- approval must not count as one of the two active reviewers.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
+    PERFORM public.manage_my_branch_role_assignment(
+        v_org_id, '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002',
+        'branch_admin', 'revoke',
+        'P4.3-S test removal of the first reviewer before the second approval.'
+    );
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000003',
+        false
+    );
+    v_rejected := false;
+    BEGIN
+        PERFORM public.record_my_discipleship_adult_attestation(
+            '10000000-0000-4000-8000-000000000001',
+            '20000000-0000-4000-8000-000000000001'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'P4.3-S accepted a first attestation from a reviewer who no longer holds active Branch Admin authority.';
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
+    PERFORM public.manage_my_branch_role_assignment(
+        v_org_id, '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002',
+        'branch_admin', 'grant',
+        'P4.3-S test restore of a currently active first reviewer.'
+    );
+
     PERFORM pg_catalog.set_config(
         'request.jwt.claim.sub',
         '20000000-0000-4000-8000-000000000003',
@@ -199,7 +243,7 @@ BEGIN
         '20000000-0000-4000-8000-000000000001'
     );
     IF v_result->>'status' <> 'verified' THEN
-        RAISE EXCEPTION 'P4.3-S second, different Branch Admin attestation did not verify the adult member.';
+        RAISE EXCEPTION 'P4.3-S second, different currently active Branch Admin attestation did not verify the adult member.';
     END IF;
 
     -- A second learner is verified by owner 1 and reviewer 3; a learner
