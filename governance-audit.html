@@ -20,9 +20,14 @@
         .audit-load { border:1px solid #1d4ed8; background:#1d4ed8; color:#fff; border-radius:.8rem; padding:.7rem 1.05rem; font-size:.85rem; font-weight:800; }
         .audit-load:disabled { opacity:.55; cursor:not-allowed; }
     </style>
-    <link rel="stylesheet" href="css/organization-workspace.css?v=20270101-org-workspace-v1">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <link rel="stylesheet" href="css/organization-workspace.css?v=20270101-org-workspace-v2">
 </head>
-<body class="min-h-screen text-slate-900">
+<body class="min-h-screen text-slate-900 bm-org-workspace bm-org-page-history">
     <div id="navbar"></div>
     <script src="js/workspace-nav.js?v=20270101-governance-navigation-history-v1"></script>
 
@@ -38,10 +43,7 @@
             </a>
         </header>
 
-        <nav aria-label="Organization Governance sections" class="mb-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-            <a id="audit-overview-link" href="organization-governance.html" hidden class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-building-shield" aria-hidden="true"></i> Governance overview</a>
-            <a href="governance-audit.html" aria-current="page" class="inline-flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-sm font-extrabold text-blue-800"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Governance history</a>
-        </nav>
+        
 
         <section id="audit-loading" class="audit-card mb-5 p-5" aria-live="polite">
             <div class="flex items-center gap-3 text-sm font-semibold text-slate-600">
@@ -350,7 +352,6 @@
             const selected = state.options.find((option) => option.organization_id === state.selectedOrganizationId);
             const roles = Array.isArray(selected?.role_codes) ? selected.role_codes : [];
             const canOpenOverview = roles.some((role) => role === 'owner' || role === 'administrator');
-            el('audit-overview-link').hidden = !canOpenOverview;
             el('audit-back-link').hidden = !canOpenOverview;
         }
 
@@ -413,6 +414,5 @@
         void initialize();
     })();
     </script>
-    <script src="js/organization-workspace-nav.js?v=20270101-org-workspace-v1"></script>
-</body>
+    </body>
 </html>
