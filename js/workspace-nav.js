@@ -207,6 +207,7 @@
         const canAccessBranchCollaborations = profile?.__bmCanAccessBranchCollaborations === true;
         const canAccessNetworkIntelligence = profile?.__bmCanAccessNetworkIntelligence === true;
         const canAccessOrganizationAffiliations = profile?.__bmCanAccessOrganizationAffiliations === true;
+        const canAccessDiscipleshipAdmin = profile?.__bmCanAccessDiscipleshipAdmin === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -245,6 +246,7 @@
                 items: [
                     { href: 'sermons.html', label: 'Sermons & Media', icon: 'fa-book-bible' },
                     ...(active ? [{ href: 'discipleship-academy.html', label: 'Discipleship Academy', icon: 'fa-graduation-cap' }] : []),
+                    ...(canAccessDiscipleshipAdmin ? [{ href: 'discipleship-admin.html', label: 'Academy Administration', icon: 'fa-chalkboard-user' }] : []),
                     { href: 'programmes.html', label: 'Programmes', icon: 'fa-calendar-check' },
                     ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
                     ...(active ? [{ href: 'visitors.html', label: 'Visitors & Follow-Up', icon: 'fa-handshake-angle' }] : []),
@@ -719,6 +721,7 @@
         let canAccessBranchCollaborations = false;
         let canAccessNetworkIntelligence = false;
         let canAccessOrganizationAffiliations = false;
+        let canAccessDiscipleshipAdmin = false;
         let branchContext = null;
 
         try {
@@ -824,6 +827,31 @@
                     }
 
 
+                    if (isActiveProfile(profile) && !isPlatformAdmin) {
+                        try {
+                            const { data: academyOptions, error: academyOptionsError } =
+                                await client.rpc('list_my_discipleship_admin_options');
+                            if (academyOptionsError) throw academyOptionsError;
+                            const hasCurriculumScope = Array.isArray(academyOptions?.organizations)
+                                && academyOptions.organizations.length > 0;
+                            const hasBranchScope = Array.isArray(academyOptions?.branches)
+                                && academyOptions.branches.length > 0;
+                            let hasAssignedCohort = false;
+                            if (navigationChurchId) {
+                                const { error: cohortAccessError } = await client.rpc(
+                                    'list_my_discipleship_cohorts',
+                                    { p_church_id: navigationChurchId }
+                                );
+                                hasAssignedCohort = !cohortAccessError;
+                            }
+                            canAccessDiscipleshipAdmin =
+                                hasCurriculumScope || hasBranchScope || hasAssignedCohort;
+                        } catch (academyOptionsError) {
+                            console.warn('Discipleship Academy administration navigation check failed closed:', academyOptionsError);
+                            canAccessDiscipleshipAdmin = false;
+                        }
+                    }
+
                     if (navigationChurchId && isActiveProfile(profile) && !isPlatformAdmin) {
                         const [
                             { data: managerResult, error: managerError },
@@ -903,6 +931,7 @@
             profile.__bmCanAccessBranchCollaborations = canAccessBranchCollaborations;
             profile.__bmCanAccessNetworkIntelligence = canAccessNetworkIntelligence;
             profile.__bmCanAccessOrganizationAffiliations = canAccessOrganizationAffiliations;
+            profile.__bmCanAccessDiscipleshipAdmin = canAccessDiscipleshipAdmin;
         }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
