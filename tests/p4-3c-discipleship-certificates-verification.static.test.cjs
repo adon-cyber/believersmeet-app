@@ -174,7 +174,8 @@ test('learner wallet and admin links use the shared exact-branch context and saf
   assert.match(walletScript, /textContent/);
   assert.doesNotMatch(walletScript, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
   assert.match(walletPage, /Your certificate wallet/);
-  assert.match(walletPage, /Printable certificate|Print certificate/i);
+  assert.match(walletPage, /Print wallet/i);
+  assert.match(walletScript, /Print certificate/);
   assert.doesNotMatch(walletScript, /list_all_certificates|search.*member/i);
   assert.doesNotThrow(() => new vm.Script(walletScript, { filename: 'discipleship-certificates.js' }));
 });
