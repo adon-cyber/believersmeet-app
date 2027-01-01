@@ -333,6 +333,19 @@ BEGIN
         RAISE EXCEPTION 'P4.3-C duplicate replacement request created another pending request.';
     END IF;
 
+    v_rejected := false;
+    BEGIN
+        PERFORM public.review_my_discipleship_certificate_replacement(
+            v_request_id, NULL,
+            'A missing review decision must never default to approval.'
+        );
+    EXCEPTION WHEN invalid_parameter_value THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'P4.3-C accepted a missing replacement review decision.';
+    END IF;
+
     -- Branch manager sees only certificate administration fields and the
     -- pending replacement request, never the public verification token.
     v_admin := public.list_my_discipleship_certificate_admin_workspace(
