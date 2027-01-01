@@ -660,7 +660,8 @@ BEGIN
     IF NOT FOUND OR auth.uid() IS NULL OR NOT private.benevolence_can_work_case(auth.uid(),v_church_id,p_case_id) THEN
         RAISE EXCEPTION 'Only an assigned caseworker or Branch Admin/Pastor may assess this case.' USING ERRCODE = '42501';
     END IF;
-    IF p_recommendation NOT IN ('eligible','needs_more_information','not_eligible')
+    IF p_recommendation IS NULL OR p_recommendation NOT IN ('eligible','needs_more_information','not_eligible')
+       OR p_eligibility_basis IS NULL
        OR p_eligibility_basis NOT IN ('income_pressure','temporary_crisis','displacement','family_support','community_outreach','other')
        OR pg_catalog.length(COALESCE(p_assessment_notes,'')) > 2000 THEN
         RAISE EXCEPTION 'Provide a valid assessment recommendation, eligibility basis and concise notes.' USING ERRCODE = '22023';
@@ -715,6 +716,13 @@ BEGIN
     IF p_support_type='financial' THEN
         SELECT s.functional_currency INTO v_currency
           FROM public.accounting_settings AS s WHERE s.church_id=v_church_id;
+        IF NOT public.has_church_financial_permission(v_church_id,'accounting.funds.read') THEN
+            RAISE EXCEPTION 'A Finance role with accounting fund read permission is required to prepare financial assistance.' USING ERRCODE = '42501';
+        END IF;
+        IF p_department_id IS NOT NULL
+           AND NOT public.has_church_financial_permission(v_church_id,'accounting.departments.read') THEN
+            RAISE EXCEPTION 'A Finance role with accounting department read permission is required to select a department.' USING ERRCODE = '42501';
+        END IF;
         IF v_currency IS NULL OR p_currency IS DISTINCT FROM v_currency
            OR p_amount IS NULL OR p_amount<=0
            OR p_amount::text IN ('NaN','Infinity','-Infinity')
@@ -779,7 +787,7 @@ BEGIN
     IF NOT FOUND OR auth.uid() IS NULL OR NOT private.benevolence_can_manage_branch(auth.uid(),v_church_id) THEN
         RAISE EXCEPTION 'Only a Branch Admin or Pastor may approve or decline a case.' USING ERRCODE = '42501';
     END IF;
-    IF p_decision NOT IN ('approve','decline')
+    IF p_decision IS NULL OR p_decision NOT IN ('approve','decline')
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_reason,''))) NOT BETWEEN 10 AND 500 THEN
         RAISE EXCEPTION 'Provide an approval or decline decision and a 10–500 character reason.' USING ERRCODE = '22023';
     END IF;
@@ -1057,8 +1065,7 @@ AS $function$
 BEGIN
     IF auth.uid() IS NULL
        OR NOT private.benevolence_can_manage_branch(auth.uid(),p_church_id)
-       OR NOT public.has_church_financial_permission(p_church_id,'accounting.funds.read')
-       OR NOT public.has_church_financial_permission(p_church_id,'accounting.departments.read') THEN
+       OR NOT public.has_church_financial_permission(p_church_id,'accounting.funds.read') THEN
         RAISE EXCEPTION 'Branch administration and Finance fund/department read permissions are required.' USING ERRCODE = '42501';
     END IF;
     RETURN QUERY
@@ -1067,6 +1074,7 @@ BEGIN
       JOIN public.accounting_funds AS fund ON fund.church_id=settings.church_id AND fund.is_active IS TRUE
       LEFT JOIN public.accounting_departments AS department
         ON department.church_id=settings.church_id AND department.is_active IS TRUE
+       AND public.has_church_financial_permission(p_church_id,'accounting.departments.read')
      WHERE settings.church_id=p_church_id
      ORDER BY fund.fund_name,department.department_name;
 END;
