@@ -211,10 +211,10 @@ $function$;
 
 -- The first run adds the columns, archives expired rows, installs enforcement,
 -- and schedules the daily Kampala-midnight archive job.
-\\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql
+\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql
 
 -- The second run must preserve the same policy/trigger set and one cron job.
-\\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql
+\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql
 
 DO $assert_volunteer_archive$
 DECLARE
