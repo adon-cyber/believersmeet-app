@@ -102,6 +102,47 @@ BEGIN
         RAISE EXCEPTION 'P4.1 allowed course access in a branch without current explicit membership.';
     END IF;
 
+    -- Even if an organization-to-branch mapping remains marked approved, the
+    -- underlying church itself must still be approved. Disable only the two
+    -- M2 status-sync triggers in this disposable fixture to simulate stale
+    -- mapping state and test the helper's independent church-status check.
+    ALTER TABLE public.churches DISABLE TRIGGER m2_organization_branch_lifecycle_after_status;
+    ALTER TABLE public.churches DISABLE TRIGGER m2_organization_registration_application_status_after_update;
+    UPDATE public.churches
+       SET status = 'suspended'
+     WHERE id = '10000000-0000-4000-8000-000000000001';
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.church_organization_branches
+        WHERE church_id = '10000000-0000-4000-8000-000000000001'
+          AND branch_status = 'approved'
+    ) OR private.discipleship_user_is_eligible_branch_member(
+        '20000000-0000-4000-8000-000000000002',
+        v_org_id,
+        '10000000-0000-4000-8000-000000000001'
+    ) THEN
+        RAISE EXCEPTION 'P4.1 allowed learning access when the underlying church was suspended but the branch mapping remained approved.';
+    END IF;
+
+    v_rejected := false;
+    BEGIN
+        PERFORM public.list_my_discipleship_courses(
+            '10000000-0000-4000-8000-000000000001'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'P4.1 catalogue remained available after the underlying church was suspended.';
+    END IF;
+
+    UPDATE public.churches
+       SET status = 'approved'
+     WHERE id = '10000000-0000-4000-8000-000000000001';
+    ALTER TABLE public.churches ENABLE TRIGGER m2_organization_branch_lifecycle_after_status;
+    ALTER TABLE public.churches ENABLE TRIGGER m2_organization_registration_application_status_after_update;
+
     -- Enrolment is voluntary and idempotent while the member has an active
     -- attempt. It must not create a duplicate active/completed attempt.
     v_result := public.enrol_myself_in_discipleship_course(v_publication_id);
