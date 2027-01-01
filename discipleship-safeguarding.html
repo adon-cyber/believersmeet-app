@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipleship Safeguarding | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-safeguarding-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-safeguarding-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p43-s-safeguarding-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+                <a href="discipleship-admin.html" class="bm-safeguarding-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Academy Administration
+                </a>
+                <a href="discipleship-mentorship.html" class="bm-safeguarding-button inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-800 hover:bg-indigo-100">
+                    <i class="fa-solid fa-handshake-angle" aria-hidden="true"></i> Mentorship
+                </a>
+            </div>
+            <span id="safeguarding-branch" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                    <i class="fa-solid fa-shield-heart" aria-hidden="true"></i> Adult eligibility and safeguarding
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Adult Eligibility Verification</h1>
+                <p class="max-w-3xl text-sm leading-6 text-blue-100 sm:text-base">
+                    P4.3 mentorship, knowledge assessments and new certificates are limited to members whose adult eligibility has been independently attested by two different active Branch Admins.
+                </p>
+            </div>
+        </section>
+
+        <div id="safeguarding-status" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+        <section class="mt-6 grid gap-4 lg:grid-cols-[1.25fr_.75fr]">
+            <article class="bm-safeguarding-card p-5 sm:p-6">
+                <h2 class="text-lg font-extrabold text-slate-900">Verification workflow</h2>
+                <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
+                    <li>The first Branch Admin records an attestation that the member is at least 18 under the church's approved safeguarding process.</li>
+                    <li>A second, different Branch Admin independently reviews and confirms the attestation.</li>
+                    <li>Only after the second approval can the member use P4.3 mentorship, assessments or request a new certificate.</li>
+                </ol>
+            </article>
+            <aside class="bm-safeguarding-card border-amber-200 bg-amber-50 p-5 sm:p-6">
+                <h2 class="text-sm font-extrabold text-amber-950">Privacy rule</h2>
+                <p class="mt-2 text-sm leading-6 text-amber-900">
+                    Do not enter or upload dates of birth, identity numbers, identity-document images or evidence files here. Verify eligibility using your church's approved process; BelieversMeet stores only the branch-scoped decision, approvers and audit history.
+                </p>
+            </aside>
+        </section>
+
+        <section class="mt-8">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Selected branch</p>
+                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">Member verification register</h2>
+                    <p class="mt-1 text-sm text-slate-600">Only active members of this branch are listed. Only Branch Admins can view or update this register.</p>
+                </div>
+                <button id="safeguarding-refresh" type="button" class="bm-safeguarding-button rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                    <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh
+                </button>
+            </div>
+            <div id="safeguarding-members" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div class="bm-safeguarding-card p-5 text-sm text-slate-500">Loading verification register…</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/discipleship-safeguarding.js?v=20270101-p43-s-two-admin-adult-v1"></script>
+</body>
+</html>
