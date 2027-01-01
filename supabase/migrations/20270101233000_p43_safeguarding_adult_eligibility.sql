@@ -45,6 +45,8 @@ CREATE TABLE private.discipleship_adult_verification_requests (
     closed_by uuid REFERENCES public.profiles(id) ON DELETE RESTRICT,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
+    CONSTRAINT discipleship_adult_verification_id_org_branch_key
+        UNIQUE (organization_id, church_id, id),
     CONSTRAINT discipleship_adult_verification_branch_fkey
         FOREIGN KEY (organization_id, church_id)
         REFERENCES public.church_organization_branches (organization_id, church_id)
@@ -401,7 +403,6 @@ BEGIN
         pg_catalog.jsonb_agg(
             pg_catalog.jsonb_build_object(
                 'request_id', verification.id,
-                'subject_user_id', verification.subject_user_id,
                 'display_name', COALESCE(
                     NULLIF(profile.display_name, ''),
                     NULLIF(profile.full_name, ''),
