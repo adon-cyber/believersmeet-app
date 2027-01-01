@@ -100,7 +100,13 @@ test('Branch publication and cohort administration require explicit branch deleg
     assert.ok(body.includes('SECURITY DEFINER'), name);
     assert.ok(body.includes("SET search_path = ''"), name);
   }
-  assert.ok(migration.includes('discipleship_branch_publications_one_published_version_idx'));
+  const p40Foundation = fs.readFileSync(
+    path.join(__dirname, '../supabase/migrations/20270101170000_p40_discipleship_academy_foundation.sql'),
+    'utf8'
+  );
+  assert.ok(p40Foundation.includes('discipleship_branch_publications_one_published_version_idx'));
+  assert.ok(functionSection('public.publish_my_discipleship_branch_course')
+    .includes('WHEN unique_violation')); 
   assert.ok(migration.includes('This branch already has a published version'));
   assert.ok(functionSection('public.create_my_discipleship_cohort')
     .includes("v_publication.curriculum_status <> 'active'"));
