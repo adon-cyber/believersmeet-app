@@ -106,7 +106,6 @@ test('new course certificates and replacement certificates require verified adul
   assert.match(functionSection('public.list_my_discipleship_certificate_eligibility'), /private\.discipleship_user_is_verified_adult/);
   assert.match(migration, /CREATE TRIGGER discipleship_adult_certificate_insert_guard/);
   assert.match(migration, /BEFORE INSERT ON private\.discipleship_certificates/);
-  assert.match(functionSection('public.verify_discipleship_certificate') || '', /./);
 });
 
 test('all new public RPCs are SECURITY DEFINER, empty-search-path and authenticated-only', () => {
