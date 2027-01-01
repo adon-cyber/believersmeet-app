@@ -160,3 +160,23 @@ test('safeguarding workspace uses the shared branch context and safe DOM text re
   assert.doesNotMatch(script, /date_of_birth|birth_date|identity_document|passport|id_number/i);
   assert.doesNotThrow(() => new vm.Script(script, { filename: 'discipleship-safeguarding.js' }));
 });
+
+
+test('P4.3 feature writes hold the verified-adult row lock against concurrent revocation', () => {
+    const helper = functionSection('private.assert_discipleship_user_verified_adult');
+    assert.ok(helper.includes('FOR SHARE'));
+    assert.ok(helper.includes('private.discipleship_user_is_eligible_branch_member'));
+    assert.ok(helper.includes("eligibility.verification_status = 'verified'"));
+    assert.ok(helper.includes('eligibility.second_attested_by <> eligibility.first_attested_by'));
+    assert.ok(helper.includes('eligibility.second_attested_by <> p_user_id'));
+
+    for (const name of [
+        'private.guard_discipleship_adult_mentorship_insert',
+        'private.guard_discipleship_adult_assessment_insert',
+        'private.guard_discipleship_adult_certificate_insert'
+    ]) {
+        assert.ok(functionSection(name).includes('private.assert_discipleship_user_verified_adult'));
+        assert.ok(!functionSection(name).includes('private.discipleship_user_is_verified_adult('),
+            'Trigger must use the row-locking assertion helper: ' + name);
+    }
+});
