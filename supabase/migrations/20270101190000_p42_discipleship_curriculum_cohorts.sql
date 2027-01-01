@@ -1631,6 +1631,9 @@ BEGIN
             WHERE facilitator.cohort_id = v_cohort.id
               AND facilitator.assignment_status = 'active'
               AND facilitator.revoked_at IS NULL
+              AND private.discipleship_user_is_eligible_branch_member(
+                    facilitator.facilitator_user_id, v_cohort.organization_id, v_cohort.church_id
+              )
         ), '[]'::jsonb),
         'learners', COALESCE((
             SELECT pg_catalog.jsonb_agg(
@@ -1682,7 +1685,7 @@ BEGIN
               AND profile.status = 'active'
               AND COALESCE(profile.is_blocked, false) IS FALSE
               AND private.discipleship_user_is_eligible_branch_member(
-                    facilitator.facilitator_user_id, v_cohort.organization_id, v_cohort.church_id
+                    enrolment.learner_user_id, v_cohort.organization_id, v_cohort.church_id
               )
         ), '[]'::jsonb)
     )
