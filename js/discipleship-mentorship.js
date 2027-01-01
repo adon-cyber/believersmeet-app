@@ -78,6 +78,7 @@
             card.appendChild(make('p', 'text-xs font-bold uppercase tracking-wide text-indigo-700',
                 learner ? 'You are the learner' : 'You are the proposed mentor'));
             card.appendChild(make('h3', 'mt-1 text-lg font-extrabold text-slate-900', item.other_person_name || 'Branch member'));
+            card.appendChild(make('p', 'mt-1 text-xs font-semibold text-indigo-700', item.course_title || 'Academy course'));
             card.appendChild(make('span', 'mt-3 w-fit rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold capitalize text-slate-700',
                 String(item.assignment_status).replace(/_/g, ' ')));
             card.appendChild(make('p', 'mt-3 text-xs text-slate-500', 'Proposed ' + fmt(item.proposed_at)));
