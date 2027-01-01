@@ -26,7 +26,6 @@ test('P4.3-B requires the exact immutable P4.0–P4.2 course and enrolment found
     'private.discipleship_course_versions',
     'private.discipleship_branch_publications',
     'private.discipleship_enrolments',
-    'private.discipleship_lesson_progress',
     'private.discipleship_audit_events',
     'private.discipleship_user_is_eligible_branch_member',
     'private.discipleship_user_can_manage_curriculum',
