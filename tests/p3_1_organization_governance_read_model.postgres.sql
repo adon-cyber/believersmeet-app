@@ -221,7 +221,7 @@ INSERT INTO public.organization_memberships (
 ('30000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000007', 'active', 'administrator_assignment', 'inactive', false),
 ('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000008', 'active', 'administrator_assignment', 'active', true),
 ('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'active', 'administrator_assignment', 'active', false),
-('30000000-0000-0000-0000-000000000010', '10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'active', 'administrator_assignment', 'active', false);
+('30000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'active', 'administrator_assignment', 'active', false);
 
 INSERT INTO public.branch_memberships (
     id, organization_id, church_id, user_id, membership_status, membership_source,
