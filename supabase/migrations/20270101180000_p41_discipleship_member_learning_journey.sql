@@ -607,8 +607,12 @@ BEGIN
      WHERE publication.id = p_publication_id
      FOR SHARE OF publication;
 
-    IF NOT FOUND
-       OR v_publication.publication_status IS DISTINCT FROM 'published'
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'This course is not available for enrolment in your active branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_publication.publication_status IS DISTINCT FROM 'published'
        OR v_publication.curriculum_status IS DISTINCT FROM 'active'
        OR NOT private.discipleship_user_is_eligible_branch_member(
             v_actor_id, v_publication.organization_id, v_publication.church_id
@@ -684,7 +688,280 @@ BEGIN
     END IF;
     IF p_enrolment_id IS NULL
        OR p_lesson_key IS NULL
-       OR p_lesson_key !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
+       OR p_lesson_key !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}
+        RAISE EXCEPTION 'Choose a valid enrolment, lesson and progress state.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT enrolment.*
+      INTO v_enrolment
+      FROM private.discipleship_enrolments AS enrolment
+     WHERE enrolment.id = p_enrolment_id
+       AND enrolment.learner_user_id = v_actor_id
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR NOT private.discipleship_user_is_eligible_branch_member(
+            v_actor_id, v_enrolment.organization_id, v_enrolment.church_id
+       ) THEN
+        RAISE EXCEPTION 'This learning record is unavailable in your active branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_enrolment.enrolment_status = 'withdrawn' THEN
+        RAISE EXCEPTION 'Withdrawn enrolments cannot receive further lesson progress.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT version.content
+      INTO v_content
+      FROM private.discipleship_branch_publications AS publication
+      JOIN private.discipleship_course_versions AS version
+        ON version.organization_id = publication.organization_id
+       AND version.curriculum_id = publication.curriculum_id
+       AND version.id = publication.course_version_id
+     WHERE publication.id = v_enrolment.publication_id
+       AND publication.organization_id = v_enrolment.organization_id
+       AND publication.church_id = v_enrolment.church_id;
+
+    IF v_content IS NULL OR NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.jsonb_array_elements(v_content->'modules') AS module(value)
+        CROSS JOIN LATERAL pg_catalog.jsonb_array_elements(module.value->'lessons') AS lesson(value)
+        WHERE lesson.value->>'id' = p_lesson_key
+    ) THEN
+        RAISE EXCEPTION 'The selected lesson does not belong to this course version.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT progress.progress_status
+      INTO v_existing_status
+      FROM private.discipleship_lesson_progress AS progress
+     WHERE progress.enrolment_id = p_enrolment_id
+       AND progress.lesson_key = p_lesson_key
+     FOR UPDATE;
+
+    IF v_enrolment.enrolment_status = 'completed'
+       AND (v_existing_status IS DISTINCT FROM 'completed' OR p_progress_status <> 'completed') THEN
+        RAISE EXCEPTION 'A completed course cannot have its lesson progress changed.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    IF v_existing_status IS NULL THEN
+        INSERT INTO private.discipleship_lesson_progress (
+            enrolment_id, lesson_key, progress_status, completed_at
+        )
+        VALUES (
+            p_enrolment_id,
+            p_lesson_key,
+            p_progress_status,
+            CASE WHEN p_progress_status = 'completed'
+                 THEN pg_catalog.statement_timestamp() ELSE NULL END
+        );
+        v_newly_completed := p_progress_status = 'completed';
+    ELSE
+        UPDATE private.discipleship_lesson_progress AS progress
+           SET progress_status = CASE
+                   WHEN progress.progress_status = 'completed' OR p_progress_status = 'completed'
+                       THEN 'completed'
+                   ELSE 'in_progress'
+               END,
+               completed_at = CASE
+                   WHEN progress.progress_status = 'completed'
+                     OR p_progress_status = 'completed'
+                       THEN COALESCE(progress.completed_at, pg_catalog.statement_timestamp())
+                   ELSE NULL
+               END,
+               updated_at = pg_catalog.statement_timestamp()
+         WHERE progress.enrolment_id = p_enrolment_id
+           AND progress.lesson_key = p_lesson_key;
+        v_newly_completed :=
+            v_existing_status IS DISTINCT FROM 'completed'
+            AND p_progress_status = 'completed';
+    END IF;
+
+    IF v_newly_completed THEN
+        SELECT NOT EXISTS (
+            SELECT 1
+            FROM pg_catalog.jsonb_array_elements(v_content->'modules') AS module(value)
+            CROSS JOIN LATERAL pg_catalog.jsonb_array_elements(module.value->'lessons') AS lesson(value)
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM private.discipleship_lesson_progress AS progress
+                WHERE progress.enrolment_id = p_enrolment_id
+                  AND progress.lesson_key = lesson.value->>'id'
+                  AND progress.progress_status = 'completed'
+            )
+        )
+          INTO v_course_completed;
+
+        IF v_course_completed THEN
+            UPDATE private.discipleship_enrolments
+               SET enrolment_status = 'completed',
+                   completed_at = COALESCE(completed_at, pg_catalog.statement_timestamp()),
+                   updated_at = pg_catalog.statement_timestamp()
+             WHERE id = p_enrolment_id
+               AND enrolment_status = 'active';
+        ELSE
+            UPDATE private.discipleship_enrolments
+               SET updated_at = pg_catalog.statement_timestamp()
+             WHERE id = p_enrolment_id;
+        END IF;
+
+        INSERT INTO private.discipleship_audit_events (
+            organization_id, church_id, actor_user_id, target_user_id,
+            publication_id, enrolment_id, action, details
+        )
+        VALUES (
+            v_enrolment.organization_id, v_enrolment.church_id, v_actor_id, v_actor_id,
+            v_enrolment.publication_id, p_enrolment_id, 'lesson_completed',
+            pg_catalog.jsonb_build_object(
+                'lesson_key', p_lesson_key,
+                'course_completed', v_course_completed
+            )
+        );
+    ELSE
+        UPDATE private.discipleship_enrolments
+           SET updated_at = pg_catalog.statement_timestamp()
+         WHERE id = p_enrolment_id
+           AND enrolment_status = 'active';
+    END IF;
+
+    SELECT enrolment.completed_at
+      INTO v_completed_at
+      FROM private.discipleship_enrolments AS enrolment
+     WHERE enrolment.id = p_enrolment_id;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'enrolment_id', p_enrolment_id,
+        'lesson_key', p_lesson_key,
+        'lesson_status', CASE
+            WHEN v_existing_status = 'completed' OR p_progress_status = 'completed'
+                THEN 'completed'
+            ELSE 'in_progress'
+        END,
+        'course_completed', v_completed_at IS NOT NULL
+    );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.withdraw_my_discipleship_enrolment(
+    p_enrolment_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_enrolment private.discipleship_enrolments%ROWTYPE;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to manage your course enrolment.'
+            USING ERRCODE = '42501';
+    END IF;
+    IF p_enrolment_id IS NULL THEN
+        RAISE EXCEPTION 'Choose an enrolment to withdraw.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT enrolment.*
+      INTO v_enrolment
+      FROM private.discipleship_enrolments AS enrolment
+     WHERE enrolment.id = p_enrolment_id
+       AND enrolment.learner_user_id = v_actor_id
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR NOT private.discipleship_user_is_eligible_branch_member(
+            v_actor_id, v_enrolment.organization_id, v_enrolment.church_id
+       ) THEN
+        RAISE EXCEPTION 'This learning record is unavailable in your active branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_enrolment.enrolment_status = 'withdrawn' THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'status', 'already_withdrawn',
+            'enrolment_id', p_enrolment_id
+        );
+    END IF;
+
+    IF v_enrolment.enrolment_status = 'completed' THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'status', 'already_completed',
+            'enrolment_id', p_enrolment_id
+        );
+    END IF;
+
+    UPDATE private.discipleship_enrolments
+       SET enrolment_status = 'withdrawn',
+           withdrawn_at = pg_catalog.statement_timestamp(),
+           updated_at = pg_catalog.statement_timestamp()
+     WHERE id = p_enrolment_id;
+
+    INSERT INTO private.discipleship_audit_events (
+        organization_id, church_id, actor_user_id, target_user_id,
+        publication_id, enrolment_id, action, details
+    )
+    VALUES (
+        v_enrolment.organization_id, v_enrolment.church_id, v_actor_id, v_actor_id,
+        v_enrolment.publication_id, p_enrolment_id, 'enrolment_withdrawn', '{}'::jsonb
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'status', 'withdrawn',
+        'enrolment_id', p_enrolment_id
+    );
+END;
+$function$;
+
+-- No public/anonymous direct execution. Every API function is an authenticated
+-- endpoint which rechecks ownership and exact branch eligibility internally.
+ALTER FUNCTION public.list_my_available_discipleship_courses(uuid,text) OWNER TO postgres;
+ALTER FUNCTION public.get_my_discipleship_course(uuid) OWNER TO postgres;
+ALTER FUNCTION public.get_my_discipleship_learning(uuid) OWNER TO postgres;
+ALTER FUNCTION public.enrol_myself_in_discipleship_course(uuid) OWNER TO postgres;
+ALTER FUNCTION public.record_my_discipleship_lesson_progress(uuid,text,text) OWNER TO postgres;
+ALTER FUNCTION public.withdraw_my_discipleship_enrolment(uuid) OWNER TO postgres;
+
+REVOKE ALL ON FUNCTION public.list_my_available_discipleship_courses(uuid,text)
+    FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.get_my_discipleship_course(uuid)
+    FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.get_my_discipleship_learning(uuid)
+    FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.enrol_myself_in_discipleship_course(uuid)
+    FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.record_my_discipleship_lesson_progress(uuid,text,text)
+    FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.withdraw_my_discipleship_enrolment(uuid)
+    FROM PUBLIC, anon, service_role;
+
+GRANT EXECUTE ON FUNCTION public.list_my_available_discipleship_courses(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_discipleship_course(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_discipleship_learning(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.enrol_myself_in_discipleship_course(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.record_my_discipleship_lesson_progress(uuid,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.withdraw_my_discipleship_enrolment(uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.list_my_available_discipleship_courses(uuid,text) IS
+    'P4.1 member course catalogue, limited to the caller''s exact active branch and subscription entitlement; includes only public course metadata and the caller''s own enrolment state.';
+COMMENT ON FUNCTION public.get_my_discipleship_course(uuid) IS
+    'P4.1 returns a published course or the caller''s existing active/completed course in their current eligible branch, including only their own lesson progress.';
+COMMENT ON FUNCTION public.get_my_discipleship_learning(uuid) IS
+    'P4.1 returns only the caller''s own enrolments and progress for one exact eligible branch.';
+COMMENT ON FUNCTION public.enrol_myself_in_discipleship_course(uuid) IS
+    'P4.1 voluntary self-enrolment into a published course in the caller''s exact active and entitled branch. Idempotent per publication and learner.';
+COMMENT ON FUNCTION public.record_my_discipleship_lesson_progress(uuid,text,text) IS
+    'P4.1 idempotent learner-owned lesson start/completion. Validates the lesson key against the immutable course version and automatically completes the enrolment when every lesson is complete.';
+COMMENT ON FUNCTION public.withdraw_my_discipleship_enrolment(uuid) IS
+    'P4.1 allows a learner to withdraw only their own active enrolment; course completions remain intact.';
+
+COMMIT;
+
+       OR p_progress_status IS NULL
        OR p_progress_status NOT IN ('in_progress', 'completed') THEN
         RAISE EXCEPTION 'Choose a valid enrolment, lesson and progress state.'
             USING ERRCODE = '22023';
