@@ -56,7 +56,7 @@ test('the PostgreSQL fixture covers directory access and denial cases', () => {
     '$cross_org_denied$', '$stale_snapshot_denied$', '$blocked_profile_denied$',
     'P3.1-A: direct client table SELECT access must remain revoked.'
   ]) assert.ok(runtime.includes(scenario), 'missing directory scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230150000_p31_organization_governance_read_model\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20270101120000_p31_organization_governance_read_model\.sql/);
 });
 
 test('the organization selector exposes only eligible Owner and Administrator options', () => {
@@ -160,7 +160,7 @@ test('P3.1-B runtime fixtures cover role actions, escalation denial, owner conti
     '$blocked_owner_transfer_denied$',
     '$owner_transfer_visibility$'
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-B runtime scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230160000_p31_organization_role_lifecycle\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20270101130000_p31_organization_role_lifecycle\.sql/);
 });
 
 
@@ -191,7 +191,7 @@ test('P3.1-D PostgreSQL fixture proves Owner scope, Administrator branch delegat
     '$ordinary_member_branch_denied$',
     '$owner_branch_role_lifecycle$'
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-D runtime scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230170000_p31_branch_role_lifecycle\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20270101140000_p31_branch_role_lifecycle\.sql/);
   assert.match(runtime, /v_branch_audit_count <> 7/);
 });
 
@@ -248,7 +248,7 @@ test('P3.1-E runtime fixtures cover role redaction, cursor pagination and access
     '$other_organization_audit_denied$',
     '$branch_admin_audit_denied$'
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-E runtime scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230180000_p31_governance_audit_read_model\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20270101150000_p31_governance_audit_read_model\.sql/);
   assert.match(runtime, /jsonb_array_length\(v_second->'items'\) <> 3/);
 });
 
@@ -288,7 +288,7 @@ test('P3.1-F runtime fixture covers invite scopes, email verification, one-use t
     '$p31f_auditor_redaction$',
     '$p31f_privileged_final_assertions$'
   ]) assert.ok(runtime.includes(scenario), 'missing P3.1-F runtime scenario: ' + scenario);
-  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261230190000_p31_organization_member_invitations\.sql/);
+  assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20270101160000_p31_organization_member_invitations\.sql/);
   assert.match(runtime, /CREATE TABLE auth\.users/);
   assert.match(runtime, /CREATE ROLE service_role NOLOGIN/);
   assert.match(runtime, /branch_membership_created' <> 'false'/);
