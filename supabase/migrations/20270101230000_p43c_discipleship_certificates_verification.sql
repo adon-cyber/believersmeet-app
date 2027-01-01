@@ -299,6 +299,7 @@ BEGIN
        OR v_original.curriculum_id IS DISTINCT FROM NEW.curriculum_id
        OR v_original.course_version_id IS DISTINCT FROM NEW.course_version_id
        OR v_original.assessment_definition_id IS DISTINCT FROM NEW.assessment_definition_id
+       OR v_original.assessment_attempt_id IS DISTINCT FROM NEW.assessment_attempt_id
        OR NEW.certificate_status <> 'issued' THEN
         RAISE EXCEPTION 'A replacement certificate must preserve the original learner, branch, course version and assessment basis.'
             USING ERRCODE = '23514';
@@ -391,6 +392,31 @@ BEGIN
        OR (NEW.request_status = 'declined' AND NEW.replacement_certificate_id IS NOT NULL) THEN
         RAISE EXCEPTION 'A certificate replacement request can only move once from pending to an audited decision.'
             USING ERRCODE = '55000';
+    END IF;
+
+    IF NEW.request_status = 'approved'
+       AND NOT EXISTS (
+            SELECT 1
+              FROM private.discipleship_certificates AS original
+              JOIN private.discipleship_certificates AS replacement
+                ON replacement.id = NEW.replacement_certificate_id
+             WHERE original.id = NEW.certificate_id
+               AND original.organization_id = NEW.organization_id
+               AND original.church_id = NEW.church_id
+               AND original.learner_user_id = NEW.learner_user_id
+               AND original.certificate_status = 'replaced'
+               AND replacement.organization_id = NEW.organization_id
+               AND replacement.church_id = NEW.church_id
+               AND replacement.learner_user_id = NEW.learner_user_id
+               AND replacement.enrolment_id = original.enrolment_id
+               AND replacement.course_version_id = original.course_version_id
+               AND replacement.assessment_definition_id IS NOT DISTINCT FROM original.assessment_definition_id
+               AND replacement.assessment_attempt_id IS NOT DISTINCT FROM original.assessment_attempt_id
+               AND replacement.replaces_certificate_id = original.id
+               AND replacement.certificate_status = 'issued'
+       ) THEN
+        RAISE EXCEPTION 'An approved request must point to the matching issued replacement certificate.'
+            USING ERRCODE = '23514';
     END IF;
 
     RETURN NEW;
@@ -1018,6 +1044,7 @@ DECLARE
     v_learner_name text;
 BEGIN
     IF v_actor_id IS NULL OR p_request_id IS NULL
+       OR p_decision IS NULL
        OR p_decision NOT IN ('approve', 'decline')
        OR p_reason IS NULL
        OR pg_catalog.char_length(pg_catalog.btrim(p_reason)) NOT BETWEEN 5 AND 500 THEN
@@ -1136,14 +1163,16 @@ BEGIN
         SELECT attempt.id, attempt.passed
           INTO v_assessment_attempt_id, v_assessment_passed
           FROM private.discipleship_assessment_attempts AS attempt
-         WHERE attempt.assessment_definition_id = v_certificate.assessment_definition_id
+         WHERE attempt.id = v_certificate.assessment_attempt_id
+           AND attempt.assessment_definition_id = v_certificate.assessment_definition_id
            AND attempt.enrolment_id = v_enrolment.id
-           AND attempt.attempt_status = 'submitted'
-         ORDER BY attempt.attempt_number DESC, attempt.submitted_at DESC
-         LIMIT 1;
+           AND attempt.learner_user_id = v_certificate.learner_user_id
+           AND attempt.attempt_status = 'submitted';
 
-        IF NOT FOUND OR v_assessment_passed IS NOT TRUE THEN
-            RAISE EXCEPTION 'The learner must still have a passing latest assessment result.'
+        IF NOT FOUND
+           OR v_assessment_passed IS NOT TRUE
+           OR v_assessment_attempt_id IS DISTINCT FROM v_certificate.assessment_attempt_id THEN
+            RAISE EXCEPTION 'The original certificate assessment attempt must remain a passing submitted result.'
                 USING ERRCODE = '55000';
         END IF;
     END IF;
@@ -1202,6 +1231,14 @@ BEGIN
     (
         v_certificate.id, v_certificate.organization_id, v_certificate.church_id,
         v_actor_id, 'replaced', pg_catalog.btrim(p_reason),
+        pg_catalog.jsonb_build_object(
+            'request_id', p_request_id,
+            'replacement_certificate_id', v_new_certificate_id
+        )
+    ),
+    (
+        v_certificate.id, v_certificate.organization_id, v_certificate.church_id,
+        v_actor_id, 'replacement_approved', pg_catalog.btrim(p_reason),
         pg_catalog.jsonb_build_object(
             'request_id', p_request_id,
             'replacement_certificate_id', v_new_certificate_id
