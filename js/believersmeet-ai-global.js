@@ -17,7 +17,7 @@
         if (document.querySelector('link[data-bm-ai-global-styles]')) return;
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'css/believersmeet-ai-global.css?v=20261223-global-ai-v2';
+        link.href = 'css/believersmeet-ai-global.css?v=20270101-profile-ai-dock-v3';
         link.dataset.bmAiGlobalStyles = 'true';
         document.head.appendChild(link);
     }
@@ -167,7 +167,7 @@
 
             const { data: profile, error: profileError } = await client
                 .from('profiles')
-                .select('status,is_blocked')
+                .select('status,is_blocked,display_name,full_name,avatar_url,profile_picture')
                 .eq('id', user.id)
                 .maybeSingle();
             if (profileError || !profile || profile.status !== 'active' || profile.is_blocked === true) return;
@@ -186,7 +186,12 @@
         const root = document.createElement('div');
         root.id = ROOT_ID;
         root.innerHTML =
-            '<button type="button" class="bm-ai-global-launcher" id="bm-ai-global-launcher" aria-label="Ask BelieversMeet AI" title="Ask BelieversMeet AI" aria-haspopup="dialog" aria-expanded="false"><span class="bm-ai-global-launcher-glyph" aria-hidden="true">AI</span><span class="bm-ai-global-launcher-pulse" aria-hidden="true"></span></button>' +
+            '<div class="bm-ai-global-tools" id="bm-ai-global-tools">' +
+                '<a href="profile.html" class="bm-ai-global-profile-launcher" id="bm-ai-global-profile-launcher" aria-label="Open your profile" title="Open your profile">' +
+                    '<span class="bm-ai-global-profile-initial" id="bm-ai-global-profile-initial" aria-hidden="true">U</span>' +
+                '</a>' +
+                '<button type="button" class="bm-ai-global-launcher" id="bm-ai-global-launcher" aria-label="Ask BelieversMeet AI" title="Ask BelieversMeet AI" aria-haspopup="dialog" aria-expanded="false"><span class="bm-ai-global-launcher-glyph" aria-hidden="true">AI</span><span class="bm-ai-global-launcher-pulse" aria-hidden="true"></span></button>' +
+            '</div>' +
             '<section class="bm-ai-global-panel" id="bm-ai-global-panel" role="dialog" aria-modal="false" aria-labelledby="bm-ai-global-title" hidden>' +
                 '<header class="bm-ai-global-header"><div class="bm-ai-global-brand"><span class="bm-ai-global-brand-icon" aria-hidden="true">AI</span><div><h2 id="bm-ai-global-title">BelieversMeet AI</h2><p>Your church workspace assistant</p></div></div><button type="button" class="bm-ai-global-close" id="bm-ai-global-close" aria-label="Close assistant"><i class="fas fa-xmark" aria-hidden="true"></i></button></header>' +
                 '<div class="bm-ai-global-page-context" id="bm-ai-global-page-context"></div>' +
@@ -196,6 +201,28 @@
                 '<p class="bm-ai-global-privacy">Only approved search fields are used. Short conversation turns stay in this browser tab session for continuity; they are not saved to your account.</p>' +
             '</section>';
         document.body.appendChild(root);
+
+        // Reuse only the signed-in user's own safe profile image; otherwise show an initial.
+        const profileLauncher = root.querySelector('#bm-ai-global-profile-launcher');
+        const profileInitial = root.querySelector('#bm-ai-global-profile-initial');
+        const displayName = String(profile.display_name || profile.full_name || 'My Account').trim();
+        profileInitial.textContent = (displayName.charAt(0) || 'U').toUpperCase();
+        const avatarValue = String(profile.avatar_url || profile.profile_picture || '').trim();
+        if (avatarValue) {
+            try {
+                const avatarUrl = new URL(avatarValue, window.location.href);
+                if (['https:', 'http:'].includes(avatarUrl.protocol) && !avatarUrl.username && !avatarUrl.password) {
+                    const avatarImage = document.createElement('img');
+                    avatarImage.src = avatarUrl.href;
+                    avatarImage.alt = '';
+                    avatarImage.referrerPolicy = 'no-referrer';
+                    avatarImage.addEventListener('error', () => avatarImage.remove(), { once: true });
+                    profileLauncher.appendChild(avatarImage);
+                }
+            } catch (_) {
+                // Keep the accessible initial when a stored avatar URL is invalid.
+            }
+        }
 
         const launcher = root.querySelector('#bm-ai-global-launcher');
         const panel = root.querySelector('#bm-ai-global-panel');
