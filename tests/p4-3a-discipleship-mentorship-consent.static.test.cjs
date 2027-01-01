@@ -133,3 +133,38 @@ test('P4.3-A preserves existing P4.0–P4.2-B audit actions and adds an explicit
     'certificate_revoked'
   ]) assert.ok(migration.includes("'" + action + "'"), 'Missing audit action: ' + action);
 });
+
+
+test('mentorship UI is linked from the member Academy and authorized admin workspace', () => {
+  const academy = read('discipleship-academy.html');
+  const admin = read('discipleship-admin.html');
+  const page = read('discipleship-mentorship.html');
+  const script = read('js/discipleship-mentorship.js');
+
+  assert.match(academy, /href="discipleship-mentorship\.html"/);
+  assert.match(admin, /href="discipleship-mentorship\.html"/);
+  assert.match(page, /data-bm-active-branch-workspace="true"/);
+  assert.match(script, /BelieversMeetBranchContextReady/);
+  assert.match(script, /getSelectedBranch/);
+  for (const rpc of [
+    'list_my_discipleship_mentorships',
+    'list_my_discipleship_mentored_learners',
+    'can_manage_my_discipleship_workspace',
+    'list_my_discipleship_mentor_candidates',
+    'list_my_discipleship_mentor_admin_workspace',
+    'propose_my_discipleship_mentorship',
+    'accept_my_discipleship_mentorship',
+    'decline_my_discipleship_mentorship',
+    'grant_my_discipleship_mentorship_consent',
+    'revoke_my_discipleship_mentorship_consent',
+    'end_my_discipleship_mentorship',
+    'end_my_discipleship_mentor_assignment'
+  ]) assert.ok(script.includes(rpc), 'Missing UI RPC: ' + rpc);
+  assert.match(script, /textContent/);
+  assert.doesNotMatch(script, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
+  assert.match(page, /A proposed mentor must accept, then you decide exactly which learning summaries to share/);
+  assert.match(page, /private reflections|pastoral-care or counselling/i);
+  assert.match(script, /course_summary/);
+  assert.match(script, /lesson_progress_summary/);
+  assert.doesNotThrow(() => new (require('node:vm').Script)(script, { filename: 'discipleship-mentorship.js' }));
+});
