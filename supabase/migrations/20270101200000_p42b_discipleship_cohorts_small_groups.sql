@@ -1104,6 +1104,9 @@ BEGIN
                                        NULLIF(profile.display_name, ''),
                                        NULLIF(profile.full_name, ''),
                                        'Facilitator'
+                                   ),
+                                   'access_current', private.discipleship_user_is_eligible_cohort_facilitator(
+                                       assignment.facilitator_user_id, cohort.id
                                    )
                                )
                                ORDER BY COALESCE(profile.display_name, profile.full_name),
@@ -1114,9 +1117,6 @@ BEGIN
                                ON profile.id = assignment.facilitator_user_id
                             WHERE assignment.cohort_id = cohort.id
                               AND assignment.assignment_status = 'active'
-                              AND private.discipleship_user_is_eligible_cohort_facilitator(
-                                    assignment.facilitator_user_id, cohort.id
-                              )
                        ), '[]'::jsonb)
                    ) AS cohort_data
               FROM private.discipleship_cohorts AS cohort
