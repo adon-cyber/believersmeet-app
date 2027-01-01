@@ -18,32 +18,30 @@ $function$;
 
 CREATE TABLE public.churches (
     id integer PRIMARY KEY,
-    name text NOT NULL,
-    updated_at timestamptz NOT NULL
+    name text NOT NULL
 );
 
 CREATE TABLE public.events (
     id integer PRIMARY KEY,
-    name text NOT NULL,
-    updated_at timestamptz NOT NULL
+    name text NOT NULL
 );
 
 CREATE TABLE public.prayer_requests (
     id integer PRIMARY KEY,
-    body text NOT NULL,
-    updated_at timestamptz NOT NULL
+    body text NOT NULL
 );
 
 CREATE TABLE public.business_directory (
     id integer PRIMARY KEY,
     name text NOT NULL,
-    updated_at timestamptz NOT NULL
+    -- Match Staging: column exists but is nullable and may contain legacy NULLs.
+    updated_at timestamptz DEFAULT pg_catalog.now()
 );
 
-INSERT INTO public.churches VALUES (1, 'Church', '2000-01-01T00:00:00Z');
-INSERT INTO public.events VALUES (1, 'Event', '2000-01-01T00:00:00Z');
-INSERT INTO public.prayer_requests VALUES (1, 'Prayer', '2000-01-01T00:00:00Z');
-INSERT INTO public.business_directory VALUES (1, 'Business', '2000-01-01T00:00:00Z');
+INSERT INTO public.churches VALUES (1, 'Church');
+INSERT INTO public.events VALUES (1, 'Event');
+INSERT INTO public.prayer_requests VALUES (1, 'Prayer');
+INSERT INTO public.business_directory VALUES (1, 'Business', NULL);
 
 -- First application creates the missing triggers.
 \ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql
@@ -161,6 +159,28 @@ BEGIN
     END IF;
 END;
 $assert_volunteer_archive$;
+
+DO $assert_updated_at_columns$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+          FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND table_name IN ('churches','events','prayer_requests','business_directory')
+           AND column_name = 'updated_at'
+           AND is_nullable <> 'NO'
+    ) THEN
+        RAISE EXCEPTION 'All four core tables must expose a non-null updated_at column.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.business_directory
+         WHERE id = 1 AND updated_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Legacy NULL business_directory.updated_at was not normalized.';
+    END IF;
+END;
+$assert_updated_at_columns$;
 
 DO $assert_updated_at$
 DECLARE
