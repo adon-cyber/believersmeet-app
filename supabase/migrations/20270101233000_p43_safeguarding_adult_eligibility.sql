@@ -222,14 +222,33 @@ CREATE OR REPLACE FUNCTION private.assert_discipleship_verified_adult_member(
 )
 RETURNS void
 LANGUAGE plpgsql
-STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
+DECLARE
+    v_verification_id uuid;
 BEGIN
-    IF NOT private.discipleship_user_is_verified_adult_member(
+    IF NOT private.discipleship_user_is_eligible_branch_member(
         p_user_id, p_organization_id, p_church_id
     ) THEN
+        RAISE EXCEPTION 'This P4.3 feature is available only to current eligible members of the selected branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- Serialize feature writes against a concurrent adult-verification
+    -- revocation. The verification row lock is held until the caller commits.
+    SELECT verification.id
+      INTO v_verification_id
+      FROM private.discipleship_adult_verification_requests AS verification
+     WHERE verification.subject_user_id = p_user_id
+       AND verification.organization_id = p_organization_id
+       AND verification.church_id = p_church_id
+       AND verification.request_status = 'verified'
+     ORDER BY verification.verified_at DESC, verification.id DESC
+     LIMIT 1
+     FOR SHARE;
+
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'This P4.3 feature is available only to members whose adult eligibility has been verified by two distinct Branch Admins in this branch.'
             USING ERRCODE = '42501';
     END IF;
@@ -276,6 +295,14 @@ BEGIN
         RAISE EXCEPTION 'Only a current approved member of this exact branch can request adult verification.'
             USING ERRCODE = '42501';
     END IF;
+
+    -- Serialize concurrent requests for this member/branch so the
+    -- partial unique index remains a deterministic idempotency backstop.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtext(
+            v_organization_id::text || ':' || p_church_id::text || ':' || v_actor_id::text
+        )::bigint
+    );
 
     SELECT verification.* INTO v_request
       FROM private.discipleship_adult_verification_requests AS verification
