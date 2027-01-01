@@ -439,6 +439,8 @@ BEGIN
                 'display_name', COALESCE(NULLIF(profile.display_name, ''),
                                          NULLIF(profile.full_name, ''), 'Member'),
                 'verification_status', COALESCE(eligibility.verification_status, 'not_verified'),
+                'first_attestor_user_id', eligibility.first_attested_by,
+                'second_attestor_user_id', eligibility.second_attested_by,
                 'first_attested_at', eligibility.first_attested_at,
                 'first_attestor_name', COALESCE(NULLIF(first_attestor.display_name, ''),
                                                 NULLIF(first_attestor.full_name, '')),
