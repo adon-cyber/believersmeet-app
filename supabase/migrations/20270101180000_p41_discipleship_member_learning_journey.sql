@@ -13,7 +13,8 @@ SET LOCAL statement_timeout = '90s';
 
 DO $p41_preflight$
 BEGIN
-    IF to_regclass('private.discipleship_curricula') IS NULL
+    IF to_regclass('public.churches') IS NULL
+       OR to_regclass('private.discipleship_curricula') IS NULL
        OR to_regclass('private.discipleship_course_versions') IS NULL
        OR to_regclass('private.discipleship_branch_publications') IS NULL
        OR to_regclass('private.discipleship_enrolments') IS NULL
@@ -43,6 +44,58 @@ BEGIN
     END IF;
 END;
 $p41_preflight$;
+
+-- Tighten the P4.0 branch-member helper: an approved mapping alone must not
+-- preserve access when the underlying church record is suspended or rejected.
+CREATE OR REPLACE FUNCTION private.discipleship_user_is_eligible_branch_member(
+    p_user_id uuid,
+    p_organization_id uuid,
+    p_church_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT p_user_id IS NOT NULL
+       AND p_organization_id IS NOT NULL
+       AND p_church_id IS NOT NULL
+       AND EXISTS (
+            SELECT 1
+            FROM public.profiles AS profile
+            JOIN public.organization_memberships AS organization_membership
+              ON organization_membership.user_id = profile.id
+             AND organization_membership.organization_id = p_organization_id
+            JOIN public.branch_memberships AS branch_membership
+              ON branch_membership.organization_id = p_organization_id
+             AND branch_membership.church_id = p_church_id
+             AND branch_membership.user_id = profile.id
+            JOIN public.church_organization_branches AS organization_branch
+              ON organization_branch.organization_id = p_organization_id
+             AND organization_branch.church_id = p_church_id
+            JOIN public.church_organizations AS organization
+              ON organization.id = organization_branch.organization_id
+            JOIN public.churches AS branch_church
+              ON branch_church.id = organization_branch.church_id
+            WHERE profile.id = p_user_id
+              AND profile.status = 'active'
+              AND COALESCE(profile.is_blocked, false) IS FALSE
+              AND organization.status = 'active'
+              AND organization_branch.branch_status = 'approved'
+              AND branch_church.status = 'approved'
+              AND organization_membership.membership_status = 'active'
+              AND organization_membership.profile_status_snapshot = 'active'
+              AND organization_membership.profile_is_blocked_snapshot IS FALSE
+              AND branch_membership.membership_status = 'active'
+              AND branch_membership.is_approved IS TRUE
+              AND branch_membership.profile_status_snapshot = 'active'
+              AND branch_membership.profile_is_blocked_snapshot IS FALSE
+       );
+$function$;
+
+REVOKE ALL ON FUNCTION private.discipleship_user_is_eligible_branch_member(uuid,uuid,uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
 
 -- A withdrawn learner may voluntarily enrol again. Keep each attempt as its
 -- own immutable history row and allow only one active/completed attempt per
