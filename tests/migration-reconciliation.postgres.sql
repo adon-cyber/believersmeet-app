@@ -391,6 +391,13 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Legacy NULL business_directory.updated_at was not normalized.';
     END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.business_directory
+         WHERE id = 1 AND updated_at = created_at
+    ) THEN
+        RAISE EXCEPTION 'business_directory.updated_at backfill did not preserve created_at.';
+    END IF;
 END;
 $assert_updated_at_columns$;
 
