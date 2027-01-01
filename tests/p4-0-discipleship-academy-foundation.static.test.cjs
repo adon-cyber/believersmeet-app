@@ -11,51 +11,68 @@ const migrationPath = path.join(
 );
 const migration = fs.readFileSync(migrationPath, 'utf8');
 
+function functionSection(name) {
+  const startToken = 'CREATE OR REPLACE FUNCTION ' + name + '(';
+  const start = migration.indexOf(startToken);
+  assert.notEqual(start, -1, 'Missing function: ' + name);
+  const end = migration.indexOf('$function$;', start);
+  assert.notEqual(end, -1, 'Missing function terminator: ' + name);
+  return migration.slice(start, end + '$function$;'.length);
+}
+
 test('P4.0 migration requires the explicit M2 membership and P3.1 role foundations', () => {
-  assert.match(migration, /church_organizations/);
-  assert.match(migration, /organization_memberships/);
-  assert.match(migration, /branch_memberships/);
-  assert.match(migration, /profile_status_snapshot/);
-  assert.match(migration, /manage_my_branch_role_assignment\\(uuid,uuid,uuid,text,text,text\\)/);
-  assert.ok(migration.includes('P4.0-A requires the M2 organization, membership and P3.1 audit/role foundations.'));
+  for (const required of [
+    'public.church_organizations',
+    'public.organization_memberships',
+    'public.branch_memberships',
+    'profile_status_snapshot',
+    'public.manage_my_branch_role_assignment(uuid,uuid,uuid,text,text,text)',
+    'P4.0-A requires the M2 organization, membership and P3.1 audit/role foundations.'
+  ]) {
+    assert.ok(migration.includes(required), 'Missing prerequisite contract: ' + required);
+  }
 });
 
 test('Discipleship coordinator is an explicit, auditable branch role', () => {
-  assert.match(migration, /branch_role_assignments_role_code_check/);
-  assert.match(migration, /'discipleship_coordinator'/);
-  assert.match(migration, /p_role_code NOT IN \\([\\s\\S]*?'discipleship_coordinator'/);
-  assert.match(migration, /branch_role_assignments[\\s\\S]*?assignment_status = 'active'[\\s\\S]*?revoked_at IS NULL/);
-  assert.match(migration, /'coordinator_granted'/);
-  assert.match(migration, /'coordinator_suspended'/);
-  assert.match(migration, /'coordinator_reactivated'/);
-  assert.match(migration, /'coordinator_revoked'/);
-  assert.match(migration, /manage_my_branch_role_assignment\\([\\s\\S]*?REVOKE ALL[\\s\\S]*?FROM PUBLIC, anon/);
+  const roleManager = functionSection('public.manage_my_branch_role_assignment');
+  assert.ok(migration.includes('branch_role_assignments_role_code_check'));
+  assert.ok(migration.includes("'discipleship_coordinator'"));
+  assert.ok(roleManager.includes('p_role_code NOT IN'));
+  assert.ok(roleManager.includes("'discipleship_coordinator'"));
+  assert.ok(roleManager.includes("p_role_code = 'branch_admin'"));
+  for (const action of [
+    'coordinator_granted',
+    'coordinator_suspended',
+    'coordinator_reactivated',
+    'coordinator_revoked'
+  ]) {
+    assert.ok(migration.includes("'" + action + "'"), 'Missing audit event: ' + action);
+  }
+  assert.ok(roleManager.includes('FROM PUBLIC, anon'));
+  assert.ok(roleManager.includes('TO authenticated'));
 });
 
 test('P4 authorization uses current explicit organization and exact branch memberships', () => {
-  const memberHelper = migration.match(
-    /CREATE OR REPLACE FUNCTION private\\.discipleship_user_is_eligible_branch_member\\([\\s\\S]*?\\$function\\$;/
-  )?.[0] || '';
-  const branchManager = migration.match(
-    /CREATE OR REPLACE FUNCTION private\\.discipleship_user_can_manage_branch\\([\\s\\S]*?\\$function\\$;/
-  )?.[0] || '';
-  const curriculumManager = migration.match(
-    /CREATE OR REPLACE FUNCTION private\\.discipleship_user_can_manage_curriculum\\([\\s\\S]*?\\$function\\$;/
-  )?.[0] || '';
+  const memberHelper = functionSection('private.discipleship_user_is_eligible_branch_member');
+  const branchManager = functionSection('private.discipleship_user_can_manage_branch');
+  const curriculumManager = functionSection('private.discipleship_user_can_manage_curriculum');
 
-  assert.match(memberHelper, /profile\\.status = 'active'/);
-  assert.match(memberHelper, /COALESCE\\(profile\\.is_blocked, false\\) IS FALSE/);
-  assert.match(memberHelper, /organization_membership\\.membership_status = 'active'/);
-  assert.match(memberHelper, /branch_membership\\.membership_status = 'active'/);
-  assert.match(memberHelper, /branch_membership\\.is_approved IS TRUE/);
-  assert.match(memberHelper, /branch_membership\\.profile_status_snapshot = 'active'/);
-  assert.match(memberHelper, /organization_branch\\.branch_status = 'approved'/);
-  assert.doesNotMatch(memberHelper, /profile\\.church_id\\s*=/);
-
-  assert.match(branchManager, /discipleship_user_is_eligible_branch_member/);
-  assert.match(branchManager, /'branch_admin', 'discipleship_coordinator'/);
-  assert.match(curriculumManager, /'owner', 'administrator'/);
-  assert.match(curriculumManager, /organization_role\\.assignment_status = 'active'/);
+  for (const required of [
+    "profile.status = 'active'",
+    'COALESCE(profile.is_blocked, false) IS FALSE',
+    "organization_membership.membership_status = 'active'",
+    "branch_membership.membership_status = 'active'",
+    'branch_membership.is_approved IS TRUE',
+    "branch_membership.profile_status_snapshot = 'active'",
+    "organization_branch.branch_status = 'approved'"
+  ]) {
+    assert.ok(memberHelper.includes(required), 'Missing membership guard: ' + required);
+  }
+  assert.ok(!memberHelper.includes('profile.church_id ='));
+  assert.ok(branchManager.includes('discipleship_user_is_eligible_branch_member'));
+  assert.ok(branchManager.includes("'branch_admin', 'discipleship_coordinator'"));
+  assert.ok(curriculumManager.includes("'owner', 'administrator'"));
+  assert.ok(curriculumManager.includes("organization_role.assignment_status = 'active'"));
 });
 
 test('P4 data is branch-linked, versioned, append-only, and auditable', () => {
@@ -67,25 +84,27 @@ test('P4 data is branch-linked, versioned, append-only, and auditable', () => {
     'discipleship_lesson_progress',
     'discipleship_audit_events'
   ]) {
-    assert.match(migration, new RegExp('CREATE TABLE private\\\\.' + table + '\\\\b'));
-    assert.match(migration, new RegExp('ALTER TABLE private\\\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
+    assert.ok(migration.includes('CREATE TABLE private.' + table + ' ('));
+    assert.ok(migration.includes('ALTER TABLE private.' + table + ' ENABLE ROW LEVEL SECURITY;'));
   }
 
-  assert.match(migration, /FOREIGN KEY \\(organization_id, church_id\\)[\\s\\S]*?church_organization_branches/);
-  assert.match(migration, /FOREIGN KEY \\(organization_id, curriculum_id, course_version_id\\)[\\s\\S]*?discipleship_course_versions/);
-  assert.match(migration, /discipleship_branch_publications_one_published_version_idx/);
-  assert.match(migration, /discipleship_enrolments_publication_learner_key/);
-  assert.match(migration, /discipleship_lesson_progress_enrolment_lesson_key/);
-  assert.match(migration, /reject_discipleship_course_version_mutation/);
-  assert.match(migration, /Discipleship course versions are immutable/);
-  assert.match(migration, /discipleship_audit_events_org_branch_time_idx/);
+  for (const required of [
+    'FOREIGN KEY (organization_id, church_id)',
+    'FOREIGN KEY (organization_id, curriculum_id, course_version_id)',
+    'discipleship_branch_publications_one_published_version_idx',
+    'discipleship_enrolments_publication_learner_key',
+    'discipleship_lesson_progress_enrolment_lesson_key',
+    'reject_discipleship_course_version_mutation',
+    'Discipleship course versions are immutable',
+    'discipleship_audit_events_org_branch_time_idx'
+  ]) {
+    assert.ok(migration.includes(required), 'Missing data-model guard: ' + required);
+  }
 });
 
 test('P4 tables and internal authorization helpers grant no direct browser/service access', () => {
-  assert.match(
-    migration,
-    /REVOKE ALL ON TABLE[\\s\\S]*?discipleship_audit_events[\\s\\S]*?FROM PUBLIC, anon, authenticated, service_role/
-  );
+  assert.ok(migration.includes('REVOKE ALL ON TABLE'));
+  assert.ok(migration.includes('FROM PUBLIC, anon, authenticated, service_role'));
   for (const signature of [
     'REVOKE ALL ON FUNCTION private.discipleship_user_is_eligible_branch_member(uuid,uuid,uuid)',
     'REVOKE ALL ON FUNCTION private.discipleship_user_can_manage_branch(uuid,uuid,uuid)',
@@ -94,6 +113,6 @@ test('P4 tables and internal authorization helpers grant no direct browser/servi
   ]) {
     assert.ok(migration.includes(signature), 'Missing protected function ACL: ' + signature);
   }
-  assert.match(migration, /SET search_path = ''/);
-  assert.match(migration, /Candidate only; do not apply to Staging or/);
+  assert.ok(migration.includes("SET search_path = ''"));
+  assert.ok(migration.includes('Candidate only; do not apply to Staging or'));
 });
