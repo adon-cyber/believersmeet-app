@@ -280,6 +280,7 @@
 
         // Keep Organization Governance and its History together as one
         // workspace. The server-backed flags still control each destination.
+        const organizationSections = [];
         const governanceItems = [];
         if (canManageOrganizationGovernance) {
             governanceItems.push({ href: 'organization-governance.html', label: 'Governance Overview', icon: 'fa-building-shield' });
@@ -288,7 +289,7 @@
             governanceItems.push({ href: 'governance-audit.html', label: 'Governance History', icon: 'fa-clipboard-list' });
         }
         if (governanceItems.length) {
-            sections.push({ label: 'Organization Governance', icon: 'fa-building-shield', open: false, items: governanceItems });
+            organizationSections.push({ label: 'Organization Governance', icon: 'fa-building-shield', open: true, items: governanceItems });
         }
 
         // Network-level tools are grouped separately from day-to-day church
@@ -304,8 +305,11 @@
             networkItems.push({ href: 'organization-affiliations.html', label: 'Network Affiliations', icon: 'fa-handshake' });
         }
         if (networkItems.length) {
-            sections.push({ label: 'Organization Network', icon: 'fa-diagram-project', open: false, items: networkItems });
+            organizationSections.push({ label: 'Organization Network', icon: 'fa-diagram-project', open: true, items: networkItems });
         }
+
+        // Put organization workspaces immediately below the main Workspace section.
+        if (organizationSections.length) sections.splice(1, 0, ...organizationSections);
 
         // Administration contains operational setup, not organization-level
         // governance or network oversight.
@@ -320,7 +324,10 @@
             adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
         }
         if (adminItems.length) {
-            sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
+            const adminSection = { label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems };
+            const resourcesIndex = sections.findIndex(section => section.label === 'Resources');
+            if (resourcesIndex >= 0) sections.splice(resourcesIndex, 0, adminSection);
+            else sections.push(adminSection);
         }
 
         // Platform-only section links replace the old second Super Admin navbar.
