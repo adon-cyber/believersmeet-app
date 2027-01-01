@@ -172,6 +172,61 @@ test('Cohort removal locks the learner context and appends an audit event', () =
   assert.ok(!remove.includes('RETURNING enrolment.learner_user_id'));
 });
 
+
+test('Academy Administration page exposes curriculum, branch publishing and cohort workflows without direct private-table access', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../discipleship-admin.html'), 'utf8');
+  const client = fs.readFileSync(path.join(__dirname, '../js/discipleship-admin.js'), 'utf8');
+  const nav = fs.readFileSync(path.join(__dirname, '../js/workspace-nav.js'), 'utf8');
+  for (const required of [
+    'Curriculum Library',
+    'Branch Publishing',
+    'Cohorts &amp; Facilitators',
+    'admin-create-curriculum-form',
+    'admin-create-version-form',
+    'admin-create-publication-form',
+    'admin-create-cohort-form',
+    'admin-cohort-detail'
+  ]) {
+    assert.ok(html.includes(required), 'Missing Academy Administration UI element: ' + required);
+  }
+  for (const rpcName of [
+    'list_my_discipleship_admin_options',
+    'list_my_discipleship_curricula',
+    'create_my_discipleship_curriculum',
+    'create_my_discipleship_course_version',
+    'set_my_discipleship_curriculum_status',
+    'list_my_branch_discipleship_courses',
+    'create_my_discipleship_branch_publication',
+    'publish_my_discipleship_branch_course',
+    'archive_my_discipleship_branch_course',
+    'create_my_discipleship_cohort',
+    'set_my_discipleship_cohort_status',
+    'assign_my_discipleship_cohort_facilitator',
+    'revoke_my_discipleship_cohort_facilitator',
+    'list_my_branch_discipleship_enrolment_candidates',
+    'add_my_discipleship_cohort_enrolment',
+    'remove_my_discipleship_cohort_enrolment',
+    'list_my_discipleship_cohorts',
+    'get_my_discipleship_cohort'
+  ]) {
+    assert.ok(client.includes("'" + rpcName + "'"), 'Missing admin RPC call: ' + rpcName);
+  }
+  assert.ok(client.includes('function escapeHtml'));
+  assert.ok(client.includes('escapeHtml(cohort.name)'));
+  assert.ok(!client.includes(".from('discipleship_"), 'Browser must not read private Academy tables directly.');
+  assert.ok(!client.includes(".from(\"discipleship_"), 'Browser must not read private Academy tables directly.');
+  assert.ok(nav.includes('list_my_discipleship_admin_options'));
+  assert.ok(nav.includes('list_my_discipleship_cohorts'));
+  assert.ok(nav.includes('canAccessDiscipleshipAdmin'));
+  assert.ok(nav.includes("href: 'discipleship-admin.html'"));
+});
+
+test('Academy Administration browser script parses without syntax errors', () => {
+  const client = fs.readFileSync(path.join(__dirname, '../js/discipleship-admin.js'), 'utf8');
+  const vm = require('node:vm');
+  assert.doesNotThrow(() => new vm.Script(client, { filename: 'discipleship-admin.js' }));
+});
+
 test('All P4.2 public RPCs are authenticated-only and private helper execution is revoked', () => {
   const signatures = [
     'public.list_my_discipleship_admin_options()',
