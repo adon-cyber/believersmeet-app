@@ -185,6 +185,7 @@ CREATE TABLE private.benevolence_awards (
         FOREIGN KEY (case_id, church_id)
         REFERENCES private.benevolence_cases(id, church_id) ON DELETE RESTRICT,
     CONSTRAINT benevolence_awards_case_link_uk UNIQUE (id, case_id, church_id),
+    CONSTRAINT benevolence_awards_id_church_key UNIQUE (id, church_id),
     CONSTRAINT benevolence_awards_fund_fkey
         FOREIGN KEY (church_id, fund_id)
         REFERENCES public.accounting_funds(church_id, id) ON DELETE RESTRICT,
