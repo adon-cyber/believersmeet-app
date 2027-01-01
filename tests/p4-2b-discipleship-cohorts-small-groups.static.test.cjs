@@ -57,9 +57,10 @@ test('cohort participation is voluntary, requires an existing P4.1 enrolment, an
   const join = functionSection('public.join_my_discipleship_cohort');
   const leave = functionSection('public.leave_my_discipleship_cohort');
 
-  for (const section of [eligible, list, join]) {
+  for (const section of [eligible, list]) {
     assert.match(section, /private\.discipleship_user_is_eligible_branch_member/);
   }
+  assert.match(join, /private\.discipleship_user_is_eligible_cohort_participant/);
   assert.match(eligible, /group_member\.status = 'approved'/);
   assert.match(list, /has_course_enrolment/);
   assert.match(join, /private\.discipleship_enrolments/);
