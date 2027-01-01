@@ -1,6 +1,7 @@
 name: M2 full PostgreSQL 17 acceptance matrix
 
 on:
+  workflow_call:
   push:
     branches:
       - 'work/m2-organization-branch-foundation-20261229'
