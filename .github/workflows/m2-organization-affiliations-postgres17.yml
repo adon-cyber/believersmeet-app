@@ -1,6 +1,7 @@
 name: M2 Organisation Affiliations PostgreSQL 17
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - work/m2-organization-registration-20261231
