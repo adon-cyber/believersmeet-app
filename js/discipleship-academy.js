@@ -6,6 +6,7 @@
         client,
         userId: null,
         branchId: null,
+        organizationId: null,
         courses: [],
         enrolments: [],
         currentEnrolment: null,
@@ -456,7 +457,18 @@
                 await window.BelieversMeetBranchContextReady;
             }
             const branchContext = window.BelieversMeetBranchContext;
-            state.branchId = branchContext?.getSelectedBranchId?.() || profile.church_id || null;
+            const selectedBranch = branchContext?.getSelectedBranch?.() || null;
+            state.organizationId = selectedBranch?.organization_id || null;
+            state.branchId = selectedBranch?.branch_id || branchContext?.getSelectedBranchId?.() || profile.church_id || null;
+            if (state.organizationId && state.branchId) {
+                const access = await state.client.rpc('can_manage_my_discipleship_workspace', {
+                    p_organization_id: state.organizationId,
+                    p_church_id: state.branchId
+                });
+                if (!access.error && access.data?.can_manage === true) {
+                    byId('academy-admin-link')?.classList.remove('hidden');
+                }
+            }
             if (!state.branchId) {
                 throw new Error('Your account does not currently have an active church branch. Contact your church administrator for help.');
             }
@@ -498,7 +510,19 @@
 
     window.addEventListener('bm:active-branch-changed', () => {
         if (!state.userId) return;
-        state.branchId = window.BelieversMeetBranchContext?.getSelectedBranchId?.() || null;
+        const selectedBranch = window.BelieversMeetBranchContext?.getSelectedBranch?.() || null;
+        state.branchId = selectedBranch?.branch_id || null;
+        state.organizationId = selectedBranch?.organization_id || null;
+        if (state.organizationId && state.branchId) {
+            void state.client.rpc('can_manage_my_discipleship_workspace', {
+                p_organization_id: state.organizationId,
+                p_church_id: state.branchId
+            }).then(({ data, error }) => {
+                byId('academy-admin-link')?.classList.toggle('hidden', !!error || data?.can_manage !== true);
+            }).catch(() => byId('academy-admin-link')?.classList.add('hidden'));
+        } else {
+            byId('academy-admin-link')?.classList.add('hidden');
+        }
         void loadAcademy(true).catch(error =>
             setStatus(error?.message || 'The selected branch could not be loaded.', 'error')
         );
