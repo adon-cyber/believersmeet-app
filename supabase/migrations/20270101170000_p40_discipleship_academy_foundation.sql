@@ -248,7 +248,11 @@ CREATE TABLE private.discipleship_audit_events (
         FOREIGN KEY (enrolment_id, organization_id, church_id)
         REFERENCES private.discipleship_enrolments
             (id, organization_id, church_id)
-        ON DELETE RESTRICT
+        ON DELETE RESTRICT,
+    CONSTRAINT discipleship_audit_events_publication_requires_branch_chk
+        CHECK (publication_id IS NULL OR church_id IS NOT NULL),
+    CONSTRAINT discipleship_audit_events_enrolment_requires_branch_chk
+        CHECK (enrolment_id IS NULL OR church_id IS NOT NULL)
 );
 
 CREATE INDEX discipleship_curricula_org_status_idx
@@ -302,6 +306,27 @@ REVOKE ALL ON FUNCTION private.reject_discipleship_course_version_mutation()
 CREATE TRIGGER discipleship_course_versions_immutable
 BEFORE UPDATE OR DELETE ON private.discipleship_course_versions
 FOR EACH ROW EXECUTE FUNCTION private.reject_discipleship_course_version_mutation();
+
+-- Administrative and learner audit events are append-only. Future correction
+-- workflows must add compensating events rather than edit historical evidence.
+CREATE OR REPLACE FUNCTION private.reject_discipleship_audit_event_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    RAISE EXCEPTION 'Discipleship audit events are immutable; append a compensating event.'
+        USING ERRCODE = '55000';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.reject_discipleship_audit_event_mutation()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER discipleship_audit_events_immutable
+BEFORE UPDATE OR DELETE ON private.discipleship_audit_events
+FOR EACH ROW EXECUTE FUNCTION private.reject_discipleship_audit_event_mutation();
 
 -- Shared authorization primitive: never use profiles.church_id as the
 -- tenancy boundary. Both explicit organization and exact branch membership,
