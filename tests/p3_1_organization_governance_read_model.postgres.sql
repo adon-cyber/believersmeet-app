@@ -9,6 +9,11 @@ CREATE ROLE service_role NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
 
+CREATE TABLE private.organization_registration_applications (
+    organization_id uuid PRIMARY KEY,
+    application_status text NOT NULL
+);
+
 CREATE TABLE auth.users (
     id uuid PRIMARY KEY,
     email text,
@@ -164,11 +169,11 @@ REVOKE ALL ON TABLE
     public.branch_role_assignments
 FROM PUBLIC, anon, authenticated;
 
-\ir ../supabase/migrations/20261230150000_p31_organization_governance_read_model.sql
-\ir ../supabase/migrations/20261230160000_p31_organization_role_lifecycle.sql
-\ir ../supabase/migrations/20261230170000_p31_branch_role_lifecycle.sql
-\ir ../supabase/migrations/20261230180000_p31_governance_audit_read_model.sql
-\ir ../supabase/migrations/20261230190000_p31_organization_member_invitations.sql
+\ir ../supabase/migrations/20270101120000_p31_organization_governance_read_model.sql
+\ir ../supabase/migrations/20270101130000_p31_organization_role_lifecycle.sql
+\ir ../supabase/migrations/20270101140000_p31_branch_role_lifecycle.sql
+\ir ../supabase/migrations/20270101150000_p31_governance_audit_read_model.sql
+\ir ../supabase/migrations/20270101160000_p31_organization_member_invitations.sql
 
 INSERT INTO public.profiles (id, username, full_name, display_name, email, status, is_blocked) VALUES
 ('00000000-0000-0000-0000-000000000001', 'owner-a', 'Owner A Full', 'Owner A', 'owner-a@example.test', 'active', false),
@@ -179,21 +184,29 @@ INSERT INTO public.profiles (id, username, full_name, display_name, email, statu
 ('00000000-0000-0000-0000-000000000006', 'member-a', 'Member A Full', 'Member A', 'member-a@example.test', 'active', false),
 ('00000000-0000-0000-0000-000000000007', 'stale-owner-a', 'Stale Owner A', 'Stale Owner A', 'stale-owner-a@example.test', 'active', false),
 ('00000000-0000-0000-0000-000000000008', 'blocked-owner-a', 'Blocked Owner A', 'Blocked Owner A', 'blocked-owner-a@example.test', 'active', true),
-('00000000-0000-0000-0000-000000000009', 'owner-b', 'Owner B Full', 'Owner B', 'owner-b@example.test', 'active', false);
+('00000000-0000-0000-0000-000000000009', 'owner-b', 'Owner B Full', 'Owner B', 'owner-b@example.test', 'active', false),
+('00000000-0000-0000-0000-000000000013', 'legacy-owner', 'Legacy Owner Full', 'Legacy Owner', 'legacy-owner@example.test', 'active', false);
 
 INSERT INTO public.churches (id, name) VALUES
 ('20000000-0000-0000-0000-000000000001', 'Amen Miracle Primary'),
 ('20000000-0000-0000-0000-000000000002', 'Amen Miracle East'),
-('20000000-0000-0000-0000-000000000003', 'Other Organization Primary');
+('20000000-0000-0000-0000-000000000003', 'Other Organization Primary'),
+('20000000-0000-0000-0000-000000000004', 'Legacy Independent Primary');
 
 INSERT INTO public.church_organizations (id, name, primary_church_id, billing_currency, status) VALUES
 ('10000000-0000-0000-0000-000000000001', 'Amen Miracle Organization', '20000000-0000-0000-0000-000000000001', 'UGX', 'active'),
-('10000000-0000-0000-0000-000000000002', 'Other Organization', '20000000-0000-0000-0000-000000000003', 'UGX', 'active');
+('10000000-0000-0000-0000-000000000002', 'Other Organization', '20000000-0000-0000-0000-000000000003', 'UGX', 'active'),
+('10000000-0000-0000-0000-000000000003', 'Legacy Independent Church', '20000000-0000-0000-0000-000000000004', 'UGX', 'active');
 
 INSERT INTO public.church_organization_branches (organization_id, church_id, branch_code, branch_status) VALUES
 ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'HQ', 'approved'),
 ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'EAST', 'approved'),
-('10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 'HQ', 'approved');
+('10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 'HQ', 'approved'),
+('10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000004', 'HQ', 'approved');
+
+INSERT INTO private.organization_registration_applications (organization_id, application_status)
+VALUES ('10000000-0000-0000-0000-000000000002', 'approved');
+
 
 INSERT INTO public.organization_memberships (
     id, organization_id, user_id, membership_status, membership_source,
@@ -207,7 +220,8 @@ INSERT INTO public.organization_memberships (
 ('30000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'active', 'administrator_assignment', 'active', false),
 ('30000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000007', 'active', 'administrator_assignment', 'inactive', false),
 ('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000008', 'active', 'administrator_assignment', 'active', true),
-('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'active', 'administrator_assignment', 'active', false);
+('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'active', 'administrator_assignment', 'active', false),
+('30000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'active', 'administrator_assignment', 'active', false);
 
 INSERT INTO public.branch_memberships (
     id, organization_id, church_id, user_id, membership_status, membership_source,
@@ -228,7 +242,8 @@ INSERT INTO public.organization_role_assignments (
 ('50000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 'finance_viewer', 'active', 'administrator_assignment', 'Aggregate finance role'),
 ('50000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000007', 'owner', 'active', 'administrator_assignment', 'Stale global eligibility snapshot'),
 ('50000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000008', 'owner', 'active', 'administrator_assignment', 'Blocked profile'),
-('50000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'owner', 'active', 'administrator_assignment', 'Other organization owner');
+('50000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000009', 'owner', 'active', 'administrator_assignment', 'Other organization owner'),
+('50000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'owner', 'active', 'administrator_assignment', 'Legacy independent church owner');
 
 INSERT INTO public.branch_role_assignments (
     id, organization_id, church_id, user_id, role_code, assignment_status, assignment_source, grant_reason
@@ -458,19 +473,30 @@ BEGIN
 END;
 $owner_options$;
 
--- An Owner of a single-branch organization receives no new organization
--- governance navigation; the legacy church-admin experience remains available.
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
-DO $single_branch_owner_options_denied$
+DO $registered_parent_single_branch_options$
+DECLARE
+    v_options jsonb;
+BEGIN
+    v_options := public.list_my_organization_governance_options();
+    IF jsonb_array_length(v_options) <> 1
+       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000002' THEN
+        RAISE EXCEPTION 'P3.1-A: registered parent organization Owner received governance navigation from its first branch.';
+    END IF;
+END;
+$registered_parent_single_branch_options$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000013', false);
+DO $single_branch_independent_owner_options_denied$
 DECLARE
     v_options jsonb;
 BEGIN
     v_options := public.list_my_organization_governance_options();
     IF jsonb_array_length(v_options) <> 0 THEN
-        RAISE EXCEPTION 'P3.1-A: single-branch Owner received new organization governance navigation.';
+        RAISE EXCEPTION 'P3.1-A: independent single-branch church Owner received new organization governance navigation.';
     END IF;
 END;
-$single_branch_owner_options_denied$;
+$single_branch_independent_owner_options_denied$;
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 DO $admin_options$
@@ -997,18 +1023,17 @@ BEGIN
 END;
 $owner_audit_history$;
 
--- Governance History is also hidden from single-branch organizations.
-SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
-DO $single_branch_owner_audit_options_denied$
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000013', false);
+DO $single_branch_independent_owner_audit_options_denied$
 DECLARE
     v_options jsonb;
 BEGIN
     v_options := public.list_my_organization_audit_options();
     IF jsonb_array_length(v_options) <> 0 THEN
-        RAISE EXCEPTION 'P3.1-E: single-branch Owner received new organization audit navigation.';
+        RAISE EXCEPTION 'P3.1-E: independent single-branch church Owner received new organization audit navigation.';
     END IF;
 END;
-$single_branch_owner_audit_options_denied$;
+$single_branch_independent_owner_audit_options_denied$;
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
 DO $auditor_audit_history$
@@ -1583,16 +1608,16 @@ DECLARE
     v_options jsonb;
 BEGIN
     v_options := public.list_my_organization_audit_options();
-    IF jsonb_array_length(v_options) <> 0 THEN
-        RAISE EXCEPTION 'P3.1-E: single-branch organization Owner received new audit navigation.';
+    IF jsonb_array_length(v_options) <> 1
+       OR v_options #>> '{0,organization_id}' <> '10000000-0000-0000-0000-000000000002' THEN
+        RAISE EXCEPTION 'P3.1-E: registered parent organization Owner received governance audit navigation from its first branch.';
     END IF;
     BEGIN
         PERFORM public.get_my_organization_governance_audit(
             '10000000-0000-0000-0000-000000000001', NULL, NULL, 25
         );
         RAISE EXCEPTION 'P3.1-E: another organization Owner crossed organization audit boundaries.';
-    EXCEPTION WHEN insufficient_privilege THEN
-        NULL;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 END;
 $other_organization_audit_denied$;
