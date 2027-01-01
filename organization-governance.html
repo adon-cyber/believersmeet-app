@@ -37,9 +37,14 @@
         .bm-gov-invite-link { width:100%; border:1px solid #cbd5e1; border-radius:.75rem; background:#f8fafc; padding:.75rem; font-size:.78rem; color:#334155; }
         @media (max-width: 640px) { .bm-gov-table-wrap { overflow-x:auto; } }
     </style>
-    <link rel="stylesheet" href="css/organization-workspace.css?v=20270101-org-workspace-v1">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <link rel="stylesheet" href="css/organization-workspace.css?v=20270101-org-workspace-v2">
 </head>
-<body class="min-h-screen text-slate-900">
+<body class="min-h-screen text-slate-900 bm-org-workspace bm-org-page-governance">
     <div id="navbar"></div>
     <script src="js/workspace-nav.js?v=20270101-governance-navigation-history-v1"></script>
 
@@ -63,7 +68,7 @@
             <a href="#gov-branches-section" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-code-branch" aria-hidden="true"></i> Branches</a>
             <a href="#gov-members-section" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-users" aria-hidden="true"></i> People &amp; roles</a>
             <a href="#gov-invitations-card" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Invitations</a>
-            <a href="governance-audit.html" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Governance history</a>
+            
         </nav>
 
         <section id="gov-loading" class="bm-gov-card mb-6 p-5" aria-live="polite">
@@ -1280,8 +1285,7 @@
         void initialize();
     })();
     </script>
-    <script src="js/organization-workspace-nav.js?v=20270101-org-workspace-v1"></script>
-</body>
+    </body>
 </html>
     </script>
 </body>
