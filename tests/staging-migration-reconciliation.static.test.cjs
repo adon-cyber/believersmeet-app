@@ -34,6 +34,7 @@ test('PostgreSQL 17 runtime test applies both real Staging migrations twice', ()
 
   assert.equal(sql.split(String.fromCharCode(10)).filter((line) => line.trim() === '\\ir ../supabase/migrations/20270102020000_staging_updated_at_trigger_reconciliation.sql').length, 2);
   assert.equal(sql.split(String.fromCharCode(10)).filter((line) => line.trim() === '\\ir ../supabase/migrations/20270102030000_staging_volunteer_archive_reconciliation.sql').length, 2);
+  assert.equal(sql.split(String.fromCharCode(10)).filter((line) => line.trim() === '\\ir ../supabase/migrations/20270102040000_staging_business_directory_status_reconciliation.sql').length, 2);
   for (const table of ['churches', 'events', 'prayer_requests', 'business_directory']) {
     assert.ok(sql.includes(`UPDATE public.${table} SET`));
   }
@@ -54,6 +55,19 @@ test('forward volunteer archive migration restores the Kampala archive and signu
   assert.ok(sql.includes("AT TIME ZONE 'Africa/Kampala'"));
   assert.ok(sql.includes('bm-archive-past-volunteer-slots'));
   assert.ok(sql.includes('get_volunteer_slot_summaries(uuid[])'));
+  assert.ok(sql.trimEnd().endsWith('COMMIT;'));
+});
+
+
+test('business directory status reconciliation restores NOT NULL without changing authorization', () => {
+  const sql = read('supabase/migrations/20270102040000_staging_business_directory_status_reconciliation.sql');
+  assert.ok(sql.includes("ALTER COLUMN status SET DEFAULT 'pending'"));
+  assert.ok(sql.includes('ALTER COLUMN status SET NOT NULL'));
+  assert.ok(sql.includes("WHEN is_approved IS TRUE THEN 'approved'"));
+  assert.ok(sql.includes('WHERE status IS NULL'));
+  assert.ok(sql.includes('must run as postgres'));
+  assert.ok(!sql.includes('CREATE POLICY'));
+  assert.ok(!sql.includes('GRANT UPDATE'));
   assert.ok(sql.trimEnd().endsWith('COMMIT;'));
 });
 
