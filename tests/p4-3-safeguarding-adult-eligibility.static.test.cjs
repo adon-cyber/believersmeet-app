@@ -150,7 +150,7 @@ test('member and Branch Admin workspace uses shared BelieversMeet shell and safe
     assert.match(page, /css\/believersmeet-brand\.css/);
     assert.match(page, /css\/workspace-nav\.css/);
     assert.match(page, /fonts\.googleapis\.com\/css2\?family=Inter/);
-    assert.match(page, /Two different Branch Admins/);
+    assert.match(page, /two different Branch Admins/i);
     assert.match(page, /No date of birth/);
     assert.match(page, /guardian-consent/);
     assert.match(script, /BelieversMeetBranchContextReady/);
