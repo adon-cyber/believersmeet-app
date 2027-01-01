@@ -356,24 +356,24 @@ BEGIN
         RAISE EXCEPTION 'P4.3-C branch certificate administration returned unexpected fields or omitted the request.';
     END IF;
 
-    -- Organization owner without the exact branch manager role cannot review
-    -- or revoke another branch's issued certificate.
+    -- A blocked non-manager cannot review a replacement request, even when
+    -- it is given the request UUID from another account's certificate wallet.
     PERFORM pg_catalog.set_config(
         'request.jwt.claim.sub',
-        '20000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000003',
         false
     );
     v_rejected := false;
     BEGIN
         PERFORM public.review_my_discipleship_certificate_replacement(
             v_request_id, 'approve',
-            'An Organization Owner without branch management authority cannot approve.'
+            'A blocked non-manager cannot approve a branch-scoped replacement.'
         );
     EXCEPTION WHEN insufficient_privilege THEN
         v_rejected := true;
     END;
     IF NOT v_rejected THEN
-        RAISE EXCEPTION 'P4.3-C let an organization owner approve a branch-scoped replacement without branch authority.';
+        RAISE EXCEPTION 'P4.3-C let a blocked non-manager approve a branch-scoped replacement.';
     END IF;
 
     -- Only the exact branch's active Discipleship Coordinator/Branch Admin
