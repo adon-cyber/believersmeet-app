@@ -128,7 +128,8 @@ test('P4.2 admin interface is branch-context aware and renders all database text
     'create_my_discipleship_branch_publication',
     'publish_my_discipleship_branch_course',
     'archive_my_discipleship_branch_course'
-  ]) assert.ok(script.includes("rpc('" + rpc + "'"), 'Missing admin RPC: ' + rpc);
+  ]) assert.ok(script.includes(rpc), 'Missing admin action RPC: ' + rpc);
+  assert.ok(script.includes("state.client.rpc(rpc, args)"), 'Admin action buttons must call the shared authenticated RPC dispatcher.');
   assert.match(script, /textContent/);
   assert.doesNotMatch(script, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
   assert.doesNotMatch(academyScript, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
