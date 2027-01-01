@@ -296,6 +296,13 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
+    IF NOT private.discipleship_user_is_branch_admin(
+        v_eligibility.first_attested_by, v_organization_id, p_church_id
+    ) THEN
+        RAISE EXCEPTION 'The first reviewer is no longer an active Branch Admin; revoke the pending record and restart with a current reviewer.'
+            USING ERRCODE = '42501';
+    END IF;
+
     UPDATE private.discipleship_adult_eligibility
        SET verification_status = 'verified',
            second_attested_by = v_actor_id,
