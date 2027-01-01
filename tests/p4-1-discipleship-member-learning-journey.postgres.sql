@@ -73,10 +73,52 @@ BEGIN
         RAISE EXCEPTION 'A revoked branch membership was allowed to read another branch catalogue.';
     END IF;
 
-    -- User 2 is an explicit active member of the primary branch. A Branch Admin
-    -- role is not required to enrol or track personal learning.
+    -- Create a fresh ordinary member with explicit organization and primary
+    -- branch membership. No Branch Admin or Discipleship Coordinator role is added.
+    INSERT INTO public.profiles (
+        id, church_id, role, status, is_blocked, is_approved
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000010',
+        NULL,
+        'member',
+        'active',
+        false,
+        true
+    );
+
+    INSERT INTO public.organization_memberships (
+        organization_id, user_id, membership_status, membership_source,
+        profile_status_snapshot, profile_is_blocked_snapshot
+    )
+    SELECT branch.organization_id,
+           '20000000-0000-4000-8000-000000000010',
+           'active',
+           'administrator_assignment',
+           'active',
+           false
+      FROM public.church_organization_branches AS branch
+     WHERE branch.church_id = '10000000-0000-4000-8000-000000000001';
+
+    INSERT INTO public.branch_memberships (
+        organization_id, church_id, user_id, membership_status, membership_source,
+        is_approved, is_billable_member, profile_status_snapshot, profile_is_blocked_snapshot
+    )
+    SELECT branch.organization_id,
+           branch.church_id,
+           '20000000-0000-4000-8000-000000000010',
+           'active',
+           'administrator_assignment',
+           true,
+           false,
+           'active',
+           false
+      FROM public.church_organization_branches AS branch
+     WHERE branch.church_id = '10000000-0000-4000-8000-000000000001';
+
+    -- A fresh ordinary member, without a ministry role, can enrol and track
+    -- their own personal learning journey in the explicit primary branch.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub',
-        '20000000-0000-4000-8000-000000000002', false);
+        '20000000-0000-4000-8000-000000000010', false);
 
     v_catalog := public.list_my_available_discipleship_courses(
         '10000000-0000-4000-8000-000000000001', NULL
@@ -209,7 +251,7 @@ BEGIN
 
     SELECT count(*)::integer INTO v_audit_count
       FROM private.discipleship_audit_events
-     WHERE target_user_id = '20000000-0000-4000-8000-000000000002'
+     WHERE target_user_id = '20000000-0000-4000-8000-000000000010'
        AND action IN ('learner_enrolled', 'lesson_completed', 'enrolment_withdrawn');
     IF v_audit_count < 4 THEN
         RAISE EXCEPTION 'P4.1 learner lifecycle actions were not recorded in the immutable audit trail.';
