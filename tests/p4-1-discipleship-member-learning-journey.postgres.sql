@@ -25,6 +25,12 @@ BEGIN
         RAISE EXCEPTION 'P4.1 completion backfill did not recognize already-completed course progress.';
     END IF;
 
+    -- P4.0 sample curriculum is draft by default. Activate this trusted
+    -- test curriculum so P4.1 can exercise the published-course catalogue.
+    UPDATE private.discipleship_curricula
+       SET curriculum_status = 'active'
+     WHERE id = '60000000-0000-4000-8000-000000000001';
+
     -- Existing member 2 is eligible in the primary branch only. The catalogue
     -- returns published course metadata and only that caller's own enrolment.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub',
