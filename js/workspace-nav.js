@@ -246,6 +246,7 @@
                     { href: 'sermons.html', label: 'Sermons & Media', icon: 'fa-book-bible' },
                     { href: 'programmes.html', label: 'Programmes', icon: 'fa-calendar-check' },
                     ...(active ? [{ href: 'discipleship.html', label: 'Discipleship', icon: 'fa-seedling' }] : []),
+                    ...(active ? [{ href: 'benevolence.html', label: 'Benevolence & Outreach', icon: 'fa-hand-holding-heart' }] : []),
                     ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
                     ...(active ? [{ href: 'visitors.html', label: 'Visitors & Follow-Up', icon: 'fa-handshake-angle' }] : []),
                     { href: 'prayer-wall.html', label: 'Prayer Wall', icon: 'fa-hands-praying' },
