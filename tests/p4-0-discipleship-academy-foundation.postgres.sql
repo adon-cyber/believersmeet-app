@@ -16,6 +16,7 @@ DECLARE
     v_enrolment_id uuid := '63000000-0000-4000-8000-000000000001';
     v_rejected boolean;
     v_audit_count integer;
+    v_audit_event_id bigint;
 BEGIN
     SELECT organization_id INTO v_org_id
       FROM public.church_organization_branches
@@ -141,6 +142,29 @@ BEGIN
        );
     IF v_audit_count <> 4 THEN
         RAISE EXCEPTION 'Coordinator lifecycle did not create four scoped audit events; found %.', v_audit_count;
+    END IF;
+
+    SELECT id INTO v_audit_event_id
+      FROM private.discipleship_audit_events
+     WHERE organization_id = v_org_id
+       AND church_id = '10000000-0000-4000-8000-000000000001'
+       AND action = 'coordinator_granted'
+     ORDER BY id
+     LIMIT 1;
+    IF v_audit_event_id IS NULL THEN
+        RAISE EXCEPTION 'The coordinator grant audit event could not be located for immutability testing.';
+    END IF;
+
+    v_rejected := false;
+    BEGIN
+        UPDATE private.discipleship_audit_events
+           SET details = '{}'::jsonb
+         WHERE id = v_audit_event_id;
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'A P4 audit event was mutable instead of append-only.';
     END IF;
 
     -- Current profile state overrides stale membership snapshots immediately.
