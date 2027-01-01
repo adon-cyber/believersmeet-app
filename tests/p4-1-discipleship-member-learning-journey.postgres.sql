@@ -25,6 +25,18 @@ BEGIN
         RAISE EXCEPTION 'P4.1 completion backfill did not recognize already-completed course progress.';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1
+        FROM private.discipleship_audit_events AS audit_event
+        WHERE audit_event.enrolment_id = '63000000-0000-4000-8000-000000000001'
+          AND audit_event.action = 'lesson_completed'
+          AND audit_event.details->>'completion_backfill' = 'true'
+          AND audit_event.actor_user_id IS NULL
+          AND audit_event.target_user_id = '20000000-0000-4000-8000-000000000002'
+    ) THEN
+        RAISE EXCEPTION 'P4.1 completion backfill audit must identify the affected learner without attributing the migration action to them.';
+    END IF;
+
     -- P4.0 sample curriculum is draft by default. Activate this trusted
     -- test curriculum so P4.1 can exercise the published-course catalogue.
     UPDATE private.discipleship_curricula
