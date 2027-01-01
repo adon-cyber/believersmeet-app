@@ -37,7 +37,7 @@ BEGIN
        OR v_catalog->0->>'course_title' <> 'Foundations of Faith'
        OR v_catalog->0->>'enrolment_status' <> 'completed'
        OR v_catalog->0->>'is_enrolled' <> 'true' THEN
-        RAISE EXCEPTION 'P4.1 catalogue did not return the published course and caller-owned enrolment state.';
+        RAISE EXCEPTION 'P4.1 catalogue did not return the published course and caller-owned enrolment state. Actual result: %', v_catalog;
     END IF;
 
     v_course := public.get_my_discipleship_course(
