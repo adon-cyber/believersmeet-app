@@ -270,6 +270,9 @@
             (Array.isArray(cohort.facilitators) ? cohort.facilitators : []).forEach(facilitator => {
                 const chip = makeNode('div', 'inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700');
                 chip.appendChild(makeNode('span', '', facilitator.display_name || 'Facilitator'));
+                if (facilitator.access_current === false) {
+                    chip.appendChild(makeNode('span', 'rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800', 'Access paused'));
+                }
                 if (cohort.cohort_status === 'open') {
                     chip.appendChild(makeButton('Revoke',
                         'rounded-full px-2 py-0.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50',
@@ -602,6 +605,7 @@
         void initialize();
     }
 
+    // Every cohort and facilitator read is re-authorized by its server RPC after branch changes.
     window.addEventListener('bm:active-branch-changed', () => {
         const branch = window.BelieversMeetBranchContext?.getSelectedBranch?.();
         if (!branch?.organization_id || !branch?.branch_id) {
