@@ -24,6 +24,7 @@ BEGIN
 
     IF pg_catalog.to_regprocedure('private.m2_finance_branch_member_is_active(uuid,uuid)') IS NULL
        OR pg_catalog.to_regprocedure('private.m2_finance_user_has_branch_role(uuid,uuid,text)') IS NULL
+       OR pg_catalog.to_regprocedure('private.church_has_subscription_entitlement(uuid,timestamp with time zone)') IS NULL
        OR pg_catalog.to_regprocedure('public.has_church_financial_permission(uuid,text)') IS NULL
        OR pg_catalog.to_regprocedure('public.accounting_currency_minor_unit(text)') IS NULL THEN
         RAISE EXCEPTION 'Benevolence requires the M2 branch and granular Finance permission helpers.';
