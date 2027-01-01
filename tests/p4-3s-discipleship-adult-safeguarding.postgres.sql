@@ -309,6 +309,13 @@ BEGIN
         RAISE EXCEPTION 'P4.3-S did not immediately deactivate the revoked adult eligibility decision.';
     END IF;
 
+    -- Re-run the learner's own read as the revoked account, not as the
+    -- Branch Admin who performed the revocation.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000002',
+        false
+    );
     v_rejected := false;
     BEGIN
         PERFORM public.list_my_discipleship_assessments(
@@ -340,6 +347,11 @@ BEGIN
 
     -- Re-verification requires a new first attestation. The same Branch Admin
     -- cannot complete the second attestation on their own.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000001',
+        false
+    );
     v_result := public.record_my_discipleship_adult_attestation(
         '10000000-0000-4000-8000-000000000001',
         '20000000-0000-4000-8000-000000000002'
@@ -359,6 +371,24 @@ BEGIN
     END;
     IF NOT v_rejected THEN
         RAISE EXCEPTION 'P4.3-S allowed the same Branch Admin to submit both attestations.';
+    END IF;
+
+    -- The second, different Branch Admin can complete the fresh review cycle.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '20000000-0000-4000-8000-000000000003',
+        false
+    );
+    v_result := public.record_my_discipleship_adult_attestation(
+        '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002'
+    );
+    IF v_result->>'status' <> 'verified'
+       OR NOT private.discipleship_user_is_verified_adult(
+            '20000000-0000-4000-8000-000000000002', v_org_id,
+            '10000000-0000-4000-8000-000000000001'
+       ) THEN
+        RAISE EXCEPTION 'P4.3-S did not complete fresh two-person re-verification.';
     END IF;
 
     SELECT pg_catalog.count(*)::integer
