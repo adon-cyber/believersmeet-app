@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify a Discipleship Certificate | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-cert-verify-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-cert-verify-field { width: 100%; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; padding: .8rem .9rem; color: #0f172a; font-size: .9rem; }
+        .bm-cert-verify-field:focus { outline: 3px solid rgba(59,130,246,.18); border-color: #2563eb; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900">
+    <main class="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-4 py-10 sm:px-6">
+        <div class="mb-8 flex items-center justify-between gap-3">
+            <a href="index.html" class="inline-flex items-center gap-2 text-sm font-extrabold text-slate-800">
+                <img src="images/BELIEVERS.LOGO.png" alt="" class="h-9 w-9 object-contain">
+                BelieversMeet
+            </a>
+            <span class="text-xs font-bold uppercase tracking-wide text-slate-500">Public verification</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-amber-900/20 bg-gradient-to-br from-slate-950 via-amber-950 to-yellow-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl"></div>
+            <div class="relative z-10 max-w-2xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-amber-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-100">
+                    <i class="fa-solid fa-shield-check" aria-hidden="true"></i> Authenticity check
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Verify a Discipleship Certificate</h1>
+                <p class="text-sm leading-6 text-amber-100 sm:text-base">
+                    Enter the unique verification code printed on a BelieversMeet Discipleship Academy certificate. This page confirms the certificate status; it is not a member search.
+                </p>
+            </div>
+        </section>
+
+        <section class="bm-cert-verify-card mt-7 p-5 sm:p-7">
+            <form id="certificate-verify-form" class="space-y-4">
+                <label for="certificate-verification-token" class="block text-sm font-bold text-slate-800">Certificate verification code</label>
+                <input id="certificate-verification-token" class="bm-cert-verify-field font-mono" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" maxlength="36" required>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button id="certificate-verify-submit" type="submit" class="rounded-xl bg-amber-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50">
+                        Verify certificate
+                    </button>
+                    <button id="certificate-verify-clear" type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">Clear</button>
+                </div>
+            </form>
+        </section>
+
+        <div id="certificate-verify-status" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+        <section id="certificate-verify-result" class="mt-6 hidden"></section>
+
+        <section class="mt-auto pt-10">
+            <div class="rounded-2xl border border-slate-200 bg-white p-5">
+                <h2 class="text-sm font-extrabold text-slate-900">What this verifier reveals</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">
+                    A valid result shows the learner name printed on the certificate, course title and version, issuing church and issue date. It does not reveal contact details, account identifiers, course history, assessment scores, mentor details or internal review reasons.
+                </p>
+                <p class="mt-3 text-xs leading-5 text-slate-500">Verification codes are unique. If a certificate has been replaced or revoked, the verifier returns only that status.</p>
+            </div>
+            <p class="mt-5 text-center text-xs text-slate-500">BelieversMeet Discipleship Academy</p>
+        </section>
+    </main>
+
+    <script src="js/certificate-verify.js?v=20270101-p43c-verify-v1"></script>
+</body>
+</html>
