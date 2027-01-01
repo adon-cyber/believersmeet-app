@@ -183,6 +183,7 @@ CREATE TABLE private.benevolence_awards (
     CONSTRAINT benevolence_awards_case_fkey
         FOREIGN KEY (case_id, church_id)
         REFERENCES private.benevolence_cases(id, church_id) ON DELETE RESTRICT,
+    CONSTRAINT benevolence_awards_case_link_uk UNIQUE (id, case_id, church_id),
     CONSTRAINT benevolence_awards_fund_fkey
         FOREIGN KEY (church_id, fund_id)
         REFERENCES public.accounting_funds(church_id, id) ON DELETE RESTRICT,
@@ -270,11 +271,8 @@ CREATE TABLE private.benevolence_distributions (
     delivered_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
     delivered_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
     CONSTRAINT benevolence_distributions_award_fkey
-        FOREIGN KEY (award_id, church_id)
-        REFERENCES private.benevolence_awards(id, church_id) ON DELETE RESTRICT,
-    CONSTRAINT benevolence_distributions_case_fkey
-        FOREIGN KEY (case_id, church_id)
-        REFERENCES private.benevolence_cases(id, church_id) ON DELETE RESTRICT,
+        FOREIGN KEY (award_id, case_id, church_id)
+        REFERENCES private.benevolence_awards(id, case_id, church_id) ON DELETE RESTRICT,
     CONSTRAINT benevolence_distributions_notes_length
         CHECK (pg_catalog.length(delivery_notes) <= 1000),
     CONSTRAINT benevolence_distributions_witness
@@ -1005,7 +1003,7 @@ BEGIN
      WHERE j.church_id=v_church_id AND j.id=p_journal_id
      FOR SHARE;
     IF NOT FOUND OR v_status<>'posted' OR v_functional_currency<>v_currency
-       OR pg_catalog.position(v_reference IN COALESCE(v_description,''))=0 THEN
+       OR pg_catalog.strpos(COALESCE(v_description,''),v_reference)=0 THEN
         RAISE EXCEPTION 'Choose a posted journal in the branch functional currency whose description includes the anonymous case reference.' USING ERRCODE = '22023';
     END IF;
     SELECT COALESCE(pg_catalog.sum(line.debit_amount),0)
