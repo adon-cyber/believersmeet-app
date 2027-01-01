@@ -46,11 +46,17 @@ jobs:
       - name: Install locked Node dependencies
         run: npm ci
 
-      - name: Check Discipleship browser JavaScript syntax
-        run: node --check js/discipleship.js
+      - name: Check Discipleship and shared navigation JavaScript syntax
+        run: |
+          node --check js/discipleship.js
+          node --check js/workspace-nav.js
 
-      - name: Run Discipleship privacy and UI regression contracts
-        run: node --test tests/discipleship-spiritual-growth.static.test.cjs
+      - name: Run Discipleship privacy, UI and Preview QA regression contracts
+        run: >
+          node --test
+          tests/discipleship-spiritual-growth.static.test.cjs
+          tests/m2-p3-preview-qa-fixes.static.test.cjs
+          tests/p2-pastoral-care-ui.static.test.cjs
 
       - name: Apply candidate migration and run PostgreSQL 17 runtime contract
         env:
