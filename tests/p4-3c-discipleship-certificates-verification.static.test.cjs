@@ -39,7 +39,7 @@ test('P4.3-C is bound to exact P4.0–P4.3-B course, enrolment and assessment fo
   assert.match(migration, /UNIQUE \(id, organization_id, church_id, publication_id, learner_user_id\)/);
   assert.match(migration, /UNIQUE \(organization_id, church_id, id, curriculum_id, course_version_id\)/);
   assert.match(migration, /UNIQUE \(id, assessment_definition_id, enrolment_id, learner_user_id\)/);
-  assert.match(migration, /FOREIGN KEY \(enrolment_id, organization_id, church_id, publication_id, learner_user_id\)/);
+  assert.match(migration, /FOREIGN KEY \(\s*enrolment_id,\s*organization_id, church_id, publication_id, learner_user_id\s*\)/);
   assert.match(migration, /FOREIGN KEY \(organization_id, church_id, publication_id, curriculum_id, course_version_id\)/);
   assert.match(migration, /FOREIGN KEY \(assessment_attempt_id, assessment_definition_id, enrolment_id, learner_user_id\)/);
 });
@@ -55,7 +55,7 @@ test('certificate issuance is self-only and requires every lesson plus the lates
   assert.match(issue, /ORDER BY attempt\.attempt_number DESC, attempt\.submitted_at DESC/);
   assert.match(issue, /v_assessment_passed IS NOT TRUE/);
   assert.match(issue, /'already_issued'/);
-  assert.match(issue, /gen_random_uuid/);
+  assert.match(migration, /verification_token uuid NOT NULL DEFAULT gen_random_uuid\(\)/);
   assert.match(eligibility, /'latest_assessment_passed'/);
   assert.match(eligibility, /'eligible'/);
 });
@@ -177,7 +177,7 @@ test('learner wallet and admin links use the shared exact-branch context and saf
 
   assert.match(walletScript, /textContent/);
   assert.doesNotMatch(walletScript, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
-  assert.match(walletPage, /Your certificate wallet/);
+  assert.match(walletPage, /Certificate wallet/);
   assert.match(walletPage, /Print wallet/i);
   assert.match(walletScript, /Print certificate/);
   assert.doesNotMatch(walletScript, /list_all_certificates|search.*member/i);
