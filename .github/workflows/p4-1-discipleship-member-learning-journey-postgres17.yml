@@ -1,0 +1,51 @@
+name: P4.1 Discipleship Member Learning Journey PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p4-0-discipleship-academy-secure-foundation-20270101
+  push:
+    branches:
+      - work/p4-1-member-learning-journey-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  p4-member-learning-journey:
+    name: p4-1-member-learning-journey-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p41_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p41_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check P4.1 member journey static contracts
+        run: node --test tests/p4-1-discipleship-member-learning-journey.static.test.cjs
+
+      - name: Replay M2, P3, P4.0 and validate P4.1 in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p41_test" \
+              --set ON_ERROR_STOP=1 \
+              --file p4-1-discipleship-member-learning-journey.postgres.sql
