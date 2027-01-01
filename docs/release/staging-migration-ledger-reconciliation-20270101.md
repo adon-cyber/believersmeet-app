@@ -283,7 +283,7 @@ All three are forward migrations. They are **not applied to hosted Staging** by 
 
 1. Complete the remaining per-file semantic mapping of the 63 pre-foundation files against `foundation_v4` and recorded successors. Preserve the two malformed names as unresolved historical aliases until source history provides canonical versions.
 2. Never replay or independently repair the four historical aliases listed above.
-3. Validate and approve the two forward-only gap repairs, then deploy them as normal new migration versions during an explicitly authorized Staging rollout.
+3. Validate and approve the three forward-only gap repairs, then deploy them as normal new migration versions during an explicitly authorized Staging rollout.
 4. Release the 11 M2 migrations in order with their dependency gates; verify the group chat leader/reply authorization path separately before adopting the old ministry group-chat changes.
 5. Release P3 and P4 only after their parent PR chains and release gates are approved.
 6. Only then produce a version-by-version `supabase migration repair --status applied` manifest for genuinely snapshot-covered historical entries. That manifest must be review-only, include source hashes and rationale, and exclude feature migrations that still need to run. No repair command has been issued.
