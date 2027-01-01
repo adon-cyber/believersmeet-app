@@ -85,14 +85,20 @@
             card.appendChild(audit);
 
             if (member.verification_status === 'pending') {
-                if (member.first_attestor_user_id === state.userId) {
+                if (member.first_attestor_active === false) {
                     card.appendChild(node('p', 'mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900',
-                        'You recorded the first attestation. A different Branch Admin must complete the independent review.'));
+                        'The first reviewer no longer has an active Branch Admin assignment. Cancel this pending review and restart with a current reviewer.'));
+                } else if (member.first_attestor_user_id === state.userId) {
+                    card.appendChild(node('p', 'mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900',
+                        'You recorded the first attestation. A different active Branch Admin must complete the independent review.'));
                 } else {
                     card.appendChild(button('Confirm adult eligibility',
                         'bm-safeguarding-button mt-4 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800',
                         () => attest(member.user_id, member.display_name, true)));
                 }
+                card.appendChild(button('Cancel pending review',
+                    'bm-safeguarding-button mt-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100',
+                    () => cancelPending(member.user_id, member.display_name)));
             } else if (member.verification_status === 'not_verified' || member.verification_status === 'revoked') {
                 card.appendChild(button(member.verification_status === 'revoked' ? 'Start re-verification' : 'Record first attestation',
                     'bm-safeguarding-button mt-4 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800',
@@ -153,6 +159,25 @@
             );
         } catch (error) {
             message(error?.message || 'The attestation could not be recorded.', 'error');
+        } finally {
+            state.busy = false;
+        }
+    }
+
+    async function cancelPending(userId, displayName) {
+        if (state.busy) return;
+        if (!window.confirm('Cancel the pending adult eligibility review for ' + displayName + '? A fresh first attestation will be required.')) return;
+        state.busy = true;
+        try {
+            await rpc('revoke_my_discipleship_adult_verification', {
+                p_church_id: state.branchId,
+                p_user_id: userId,
+                p_revocation_code: 'administrative_correction'
+            });
+            await load();
+            message('The pending review was cancelled. Start a fresh two-admin review with currently active Branch Admins.', 'success');
+        } catch (error) {
+            message(error?.message || 'The pending review could not be cancelled.', 'error');
         } finally {
             state.busy = false;
         }
