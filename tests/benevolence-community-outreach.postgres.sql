@@ -164,8 +164,17 @@ BEGIN
         RAISE EXCEPTION 'Expected one Finance-visible fund option.';
     END IF;
 
-    UPDATE public.test_entitlements SET is_entitled=false
-     WHERE church_id='00000000-0000-0000-0000-000000000001';
+END;
+$programme$;
+
+-- Change the fixture entitlement as postgres, then re-enter the authenticated actor.
+RESET ROLE;
+UPDATE public.test_entitlements SET is_entitled=false
+ WHERE church_id='00000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $manager_entitlement_denial$
+BEGIN
     BEGIN
         PERFORM public.benevolence_create_programme(
             '00000000-0000-0000-0000-000000000001','Paused branch programme','This should be denied without an active subscription entitlement.'
@@ -173,11 +182,13 @@ BEGIN
         RAISE EXCEPTION 'Branch manager unexpectedly created a programme without subscription entitlement.';
     EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
     END;
-    UPDATE public.test_entitlements SET is_entitled=true
-     WHERE church_id='00000000-0000-0000-0000-000000000001';
 END;
-$programme$;
+$manager_entitlement_denial$;
 
+RESET ROLE;
+UPDATE public.test_entitlements SET is_entitled=true
+ WHERE church_id='00000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
 DO $member_submit$
