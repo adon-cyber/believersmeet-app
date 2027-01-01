@@ -73,10 +73,10 @@ BEGIN
         RAISE EXCEPTION 'A revoked branch membership was allowed to read another branch catalogue.';
     END IF;
 
-    -- User 5 is an explicit active member of the primary branch. A Branch Admin
+    -- User 2 is an explicit active member of the primary branch. A Branch Admin
     -- role is not required to enrol or track personal learning.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub',
-        '20000000-0000-4000-8000-000000000005', false);
+        '20000000-0000-4000-8000-000000000002', false);
 
     v_catalog := public.list_my_available_discipleship_courses(
         '10000000-0000-4000-8000-000000000001', NULL
@@ -209,7 +209,7 @@ BEGIN
 
     SELECT count(*)::integer INTO v_audit_count
       FROM private.discipleship_audit_events
-     WHERE target_user_id = '20000000-0000-4000-8000-000000000005'
+     WHERE target_user_id = '20000000-0000-4000-8000-000000000002'
        AND action IN ('learner_enrolled', 'lesson_completed', 'enrolment_withdrawn');
     IF v_audit_count < 4 THEN
         RAISE EXCEPTION 'P4.1 learner lifecycle actions were not recorded in the immutable audit trail.';
