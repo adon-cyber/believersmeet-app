@@ -117,56 +117,7 @@ test('database triggers protect mentorship assignments, assessment attempts and 
 
 test('assessment and certificate RPC reads are also fail-closed for unverified adults', () => {
     const submit = functionSection('public.submit_my_discipleship_assessment');
-    assert.equal((submit.match(/\\{0,63\\}\\
-        'public.list_my_discipleship_assessments',
-        'public.get_my_discipleship_assessment',
-        'public.start_my_discipleship_assessment',
-        'public.submit_my_discipleship_assessment',
-        'public.list_my_discipleship_assessment_attempts',
-        'public.get_my_discipleship_assessment_attempt',
-        'public.list_my_discipleship_certificate_eligibility'
-    ]) {
-        const section = functionSection(name);
-        assert.match(section, /private\.discipleship_user_is_verified_adult_member/);
-    }
-    assert.match(functionSection('public.list_my_discipleship_mentor_candidates'), /private\.discipleship_user_is_verified_adult_member/);
-    assert.match(functionSection('public.list_my_discipleship_mentor_learner_candidates'), /private\.discipleship_user_is_verified_adult_member/);
-    const mentorRead = functionSection('private.discipleship_user_can_view_mentored_learner');
-    assert.match(mentorRead, /assignment\.mentor_user_id/);
-    assert.match(mentorRead, /assignment\.learner_user_id/);
-    assert.match(mentorRead, /private\.discipleship_user_is_verified_adult_member/);
-});
-
-test('revoking verification closes active mentorships and revokes previous learner consent', () => {
-    const revoke = functionSection('public.revoke_my_discipleship_adult_verification');
-    assert.match(revoke, /INSERT INTO private\.discipleship_mentor_consent_events/);
-    assert.match(revoke, /UPDATE private\.discipleship_mentor_assignments/);
-    assert.match(revoke, /assignment_status = 'revoked'/);
-    assert.match(revoke, /WITH closed_assignments AS/);
-    assert.match(revoke, /mentor_assignment_ended/);
-    assert.match(revoke, /discipleship_adult_verification_events/);
-});
-
-test('member and Branch Admin workspace uses shared BelieversMeet shell and safe DOM rendering', () => {
-    assert.match(page, /data-bm-active-branch-workspace="true"/);
-    assert.match(page, /css\/believersmeet-brand\.css/);
-    assert.match(page, /css\/workspace-nav\.css/);
-    assert.match(page, /fonts\.googleapis\.com\/css2\?family=Inter/);
-    assert.match(page, /two different Branch Admins/i);
-    assert.match(page, /No date of birth/);
-    assert.match(page, /guardian-consent/);
-    assert.match(script, /BelieversMeetBranchContextReady/);
-    assert.match(script, /getSelectedBranch/);
-    assert.match(script, /request_my_discipleship_adult_verification/);
-    assert.match(script, /review_my_discipleship_adult_verification/);
-    assert.match(script, /revoke_my_discipleship_adult_verification/);
-    assert.match(script, /textContent/);
-    assert.doesNotMatch(script, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
-    assert.doesNotThrow(() => new vm.Script(script, { filename: 'discipleship-safeguarding.js' }));
-    assert.match(academy, /href="discipleship-safeguarding\.html"/);
-    assert.match(admin, /href="discipleship-safeguarding\.html"/);
-});
-/g) || []).length, 2, 'assessment option-key validation patterns must remain complete');
+    assert.equal(submit.split("{0,63}$'").length - 1, 2, 'assessment option-key validation patterns must remain complete');
     for (const name of [
         'public.list_my_discipleship_assessments',
         'public.get_my_discipleship_assessment',
