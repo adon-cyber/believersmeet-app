@@ -34,7 +34,7 @@ test('case details are restricted to the applicant, explicit assignees and branc
     assert.ok(migration.includes('case_record.applicant_profile_id = p_user_id'));
     assert.ok(migration.includes('case_record.beneficiary_profile_id = p_user_id'));
     assert.ok(migration.includes('Only an assigned caseworker or branch manager may view the case queue.'));
-    assert.ok(migration.includes('active branch member'));
+    assert.ok(migration.includes('private.benevolence_can_participate'));
     assert.ok(migration.includes('Only a Branch Admin or Pastor may assign caseworkers.'));
 });
 
