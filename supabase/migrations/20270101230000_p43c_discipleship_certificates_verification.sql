@@ -517,6 +517,7 @@ DECLARE
     v_existing private.discipleship_certificates%ROWTYPE;
     v_certificate_id uuid;
     v_token uuid;
+    v_issued_at timestamptz;
     v_learner_name text;
 BEGIN
     IF v_actor_id IS NULL OR p_enrolment_id IS NULL THEN
@@ -647,7 +648,7 @@ BEGIN
         'issued', v_actor_id
     )
     RETURNING id, verification_token, issued_at
-         INTO v_certificate_id, v_token, v_existing.issued_at;
+         INTO v_certificate_id, v_token, v_issued_at;
 
     INSERT INTO private.discipleship_certificate_events (
         certificate_id, organization_id, church_id, actor_user_id,
@@ -683,7 +684,7 @@ BEGIN
         'status', 'issued',
         'certificate_id', v_certificate_id,
         'verification_token', v_token::text,
-        'issued_at', v_existing.issued_at,
+        'issued_at', v_issued_at,
         'learner_display_name', v_learner_name,
         'course_title', v_enrolment.course_title,
         'course_version_number', v_enrolment.version_number,
