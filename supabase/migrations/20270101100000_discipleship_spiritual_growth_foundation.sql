@@ -465,7 +465,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    INSERT INTO private.discipleship_step_progress (
+    INSERT INTO private.discipleship_step_progress AS existing (
         enrollment_id, pathway_id, step_id, is_completed, completed_at, updated_at
     ) VALUES (
         p_enrollment_id, v_pathway_id, p_step_id, p_is_completed,
@@ -475,7 +475,7 @@ BEGIN
     ON CONFLICT (enrollment_id, step_id) DO UPDATE
        SET is_completed = EXCLUDED.is_completed,
            completed_at = CASE
-                WHEN EXCLUDED.is_completed THEN COALESCE(private.discipleship_step_progress.completed_at, pg_catalog.statement_timestamp())
+                WHEN EXCLUDED.is_completed THEN COALESCE(existing.completed_at, pg_catalog.statement_timestamp())
                 ELSE NULL
            END,
            updated_at = pg_catalog.statement_timestamp();
