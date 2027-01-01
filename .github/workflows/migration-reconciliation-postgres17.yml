@@ -39,10 +39,15 @@ jobs:
       - name: Run static reconciliation contracts
         run: node --test tests/staging-migration-reconciliation.static.test.cjs
 
-      - name: Run timestamp migration twice on PostgreSQL 17
+      - name: Run timestamp and volunteer archive contracts on PostgreSQL 17
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres@127.0.0.1:5432/believersmeet_migration_reconciliation_test" \
-            --set ON_ERROR_STOP=1 \
-            --file tests/migration-reconciliation.postgres.sql
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_migration_reconciliation_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/migration-reconciliation.postgres.sql
