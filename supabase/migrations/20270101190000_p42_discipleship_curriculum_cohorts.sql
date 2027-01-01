@@ -318,6 +318,34 @@ BEGIN
                       AND role_assignment.assignment_status = 'active'
                       AND role_assignment.revoked_at IS NULL
                 ), '[]'::jsonb),
+                'curricula', COALESCE((
+                    SELECT pg_catalog.jsonb_agg(
+                        pg_catalog.jsonb_build_object(
+                            'curriculum_id', curriculum.id,
+                            'title', curriculum.title,
+                            'summary', curriculum.summary,
+                            'status', curriculum.curriculum_status,
+                            'versions', COALESCE((
+                                SELECT pg_catalog.jsonb_agg(
+                                    pg_catalog.jsonb_build_object(
+                                        'course_version_id', version.id,
+                                        'version_number', version.version_number,
+                                        'course_title', version.course_title,
+                                        'course_summary', version.course_summary
+                                    )
+                                    ORDER BY version.version_number DESC
+                                )
+                                FROM private.discipleship_course_versions AS version
+                                WHERE version.organization_id = curriculum.organization_id
+                                  AND version.curriculum_id = curriculum.id
+                            ), '[]'::jsonb)
+                        )
+                        ORDER BY curriculum.title, curriculum.id
+                    )
+                    FROM private.discipleship_curricula AS curriculum
+                    WHERE curriculum.organization_id = branch.organization_id
+                      AND curriculum.curriculum_status = 'active'
+                ), '[]'::jsonb),
                 'groups', COALESCE((
                     SELECT pg_catalog.jsonb_agg(
                         pg_catalog.jsonb_build_object(
