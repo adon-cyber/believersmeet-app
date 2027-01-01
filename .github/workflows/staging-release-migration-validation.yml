@@ -1,0 +1,47 @@
+name: Staging release migration validation
+
+on:
+  pull_request:
+    branches:
+      - work/p4-5-discipleship-leadership-progress-20270101
+  push:
+    branches:
+      - work/staging-migration-reconciliation-20270101
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-release-migration-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  m2-branch-scope:
+    name: M2 core and branch-scope PostgreSQL 17 matrix
+    uses: ./.github/workflows/m2-full-postgres17-acceptance.yml
+
+  m2-organization-affiliations:
+    name: M2 organization affiliations PostgreSQL 17
+    needs: m2-branch-scope
+    uses: ./.github/workflows/m2-organization-affiliations-postgres17.yml
+
+  m2-event-schedule:
+    name: M2 Kampala event schedule PostgreSQL 17
+    needs: m2-organization-affiliations
+    uses: ./.github/workflows/m2-p3-event-eat-schedule-postgres17.yml
+
+  migration-reconciliation:
+    name: Forward migration reconciliation PostgreSQL 17
+    needs: m2-event-schedule
+    uses: ./.github/workflows/migration-reconciliation-postgres17.yml
+
+  p3-integrated:
+    name: Integrated M2 core and P3 PostgreSQL 17 replay
+    needs: migration-reconciliation
+    uses: ./.github/workflows/p3-release-migration-chain-postgres17.yml
+
+  p4-integrated:
+    name: Integrated M2 core, P3 and P4.5 PostgreSQL 17 replay
+    needs: p3-integrated
+    uses: ./.github/workflows/p4-5-discipleship-leadership-progress-postgres17.yml

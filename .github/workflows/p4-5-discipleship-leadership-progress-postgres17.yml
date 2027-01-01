@@ -1,6 +1,7 @@
 name: P4.5 Discipleship Leadership Progress PostgreSQL 17
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - work/p4-4-discipleship-pathways-20270101
