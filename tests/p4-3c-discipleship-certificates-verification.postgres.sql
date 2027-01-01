@@ -689,3 +689,193 @@ END;
 $p43c_replacement_and_revocation$;
 
 SELECT 'P4.3-C Certificates, Verification and Revocation PostgreSQL 17 acceptance passed.' AS result;
+
+
+
+DO $p43_safeguarding_enforcement$
+DECLARE
+    v_org_id uuid;
+    v_assignment_id uuid := gen_random_uuid();
+    v_request_id uuid := pg_catalog.current_setting('test.p43s_user2_request_id')::uuid;
+    v_result jsonb;
+    v_rejected boolean := false;
+    v_rows integer := 0;
+    v_user1 uuid := '20000000-0000-4000-8000-000000000001';
+    v_user2 uuid := '20000000-0000-4000-8000-000000000002';
+    v_user3 uuid := '20000000-0000-4000-8000-000000000003';
+    v_church_id uuid := '10000000-0000-4000-8000-000000000001';
+    v_publication_id uuid := '64200000-0000-4000-8000-000000000001';
+BEGIN
+    SELECT branch.organization_id INTO v_org_id
+      FROM public.church_organization_branches AS branch
+     WHERE branch.church_id = v_church_id;
+
+    IF NOT private.discipleship_user_is_verified_adult_member(v_user2, v_org_id, v_church_id)
+       OR NOT private.discipleship_user_is_verified_adult_member(v_user3, v_org_id, v_church_id)
+       OR private.discipleship_user_is_verified_adult_member(v_user1, v_org_id, v_church_id)
+       OR private.discipleship_user_is_verified_adult_member(v_user2, v_org_id, '10000000-0000-4000-8000-000000000003') THEN
+        RAISE EXCEPTION 'P4.3 safeguarding branch-local adult verification state is incorrect.';
+    END IF;
+
+    -- Unverified members cannot create a mentorship assignment even when the
+    -- other participant is verified and the caller supplies a valid publication.
+    v_rejected := false;
+    BEGIN
+        INSERT INTO private.discipleship_mentor_assignments (
+            organization_id, church_id, publication_id,
+            learner_user_id, mentor_user_id, proposed_by, proposal_reason
+        )
+        VALUES (
+            v_org_id, v_church_id, v_publication_id,
+            v_user1, v_user2, v_user2,
+            'Unverified learner must be denied by the database safeguard.'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'P4.3 safeguarding allowed an unverified learner into mentorship.';
+    END IF;
+
+    -- A verified adult can establish an assignment with another verified
+    -- adult. Both consent and exact branch binding remain separate requirements.
+    INSERT INTO private.discipleship_mentor_assignments (
+        id, organization_id, church_id, publication_id,
+        learner_user_id, mentor_user_id, assignment_status,
+        proposed_by, proposal_reason, accepted_at, consented_at, consent_version
+    )
+    VALUES (
+        v_assignment_id, v_org_id, v_church_id, v_publication_id,
+        v_user3, v_user2, 'active',
+        v_user1, 'Safeguarding positive-path fixture assignment.',
+        pg_catalog.statement_timestamp(), pg_catalog.statement_timestamp(), 1
+    );
+
+    INSERT INTO private.discipleship_mentor_consent_events (
+        organization_id, church_id, assignment_id, actor_user_id,
+        consent_version, event_type, scopes
+    )
+    VALUES (
+        v_org_id, v_church_id, v_assignment_id, v_user3,
+        1, 'granted', ARRAY['course_summary']::text[]
+    );
+
+    IF NOT private.discipleship_user_can_view_mentored_learner(v_user2, v_assignment_id) THEN
+        RAISE EXCEPTION 'P4.3 safeguarding blocked a fully verified, consented mentorship relationship.';
+    END IF;
+
+    -- Assessment attempt writes are guarded independently of the RPC and UI.
+    v_rejected := false;
+    INSERT INTO private.discipleship_assessment_attempts (
+        organization_id, curriculum_id, course_version_id, church_id,
+        publication_id, enrolment_id, assessment_definition_id,
+        learner_user_id, attempt_number, attempt_status, question_count
+    )
+    SELECT attempt.organization_id,
+           attempt.curriculum_id,
+           attempt.course_version_id,
+           attempt.church_id,
+           attempt.publication_id,
+           attempt.enrolment_id,
+           attempt.assessment_definition_id,
+           v_user1,
+           10,
+           'in_progress',
+           attempt.question_count
+      FROM private.discipleship_assessment_attempts AS attempt
+     WHERE attempt.learner_user_id = v_user2
+     ORDER BY attempt.started_at DESC
+     LIMIT 1;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    -- The insert's BEFORE trigger must fail before any row can be inserted.
+    IF v_rows <> 0 THEN
+        RAISE EXCEPTION 'P4.3 safeguarding inserted an assessment attempt for an unverified member.';
+    END IF;
+
+    -- Certificate issuance has its own trigger. Copying a valid adult's
+    -- course snapshot while substituting an unverified learner must be denied.
+    v_rejected := false;
+    BEGIN
+        INSERT INTO private.discipleship_certificates (
+            id, organization_id, church_id, publication_id, enrolment_id,
+            curriculum_id, course_version_id, assessment_definition_id,
+            assessment_attempt_id, learner_user_id, learner_display_name,
+            course_title, course_version_number, issuing_church_name,
+            verification_token, certificate_status, issued_at, issued_by
+        )
+        SELECT gen_random_uuid(),
+               certificate.organization_id,
+               certificate.church_id,
+               certificate.publication_id,
+               certificate.enrolment_id,
+               certificate.curriculum_id,
+               certificate.course_version_id,
+               certificate.assessment_definition_id,
+               certificate.assessment_attempt_id,
+               v_user1,
+               'Unverified Test Member',
+               certificate.course_title,
+               certificate.course_version_number,
+               certificate.issuing_church_name,
+               gen_random_uuid(),
+               'issued',
+               pg_catalog.statement_timestamp(),
+               v_user1
+          FROM private.discipleship_certificates AS certificate
+         WHERE certificate.learner_user_id = v_user2
+         ORDER BY certificate.issued_at
+         LIMIT 1;
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_rejected := true;
+    END;
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'P4.3 safeguarding allowed certificate issuance for an unverified member.';
+    END IF;
+
+    -- Revocation immediately ends the verified member's open mentorship,
+    -- appends consent-revocation evidence, and cannot revive old access later.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user1::text, false);
+    v_result := public.revoke_my_discipleship_adult_verification(v_request_id);
+    IF v_result->>'status' <> 'revoked'
+       OR private.discipleship_user_is_verified_adult_member(v_user2, v_org_id, v_church_id)
+       OR private.discipleship_user_can_view_mentored_learner(v_user2, v_assignment_id) THEN
+        RAISE EXCEPTION 'P4.3 safeguarding revocation did not remove adult eligibility and mentor access.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM private.discipleship_mentor_assignments AS assignment
+         WHERE assignment.id = v_assignment_id
+           AND assignment.assignment_status = 'revoked'
+           AND assignment.closed_by = v_user1
+    ) OR NOT EXISTS (
+        SELECT 1
+          FROM private.discipleship_mentor_consent_events AS consent
+         WHERE consent.assignment_id = v_assignment_id
+           AND consent.event_type = 'revoked'
+    ) OR NOT EXISTS (
+        SELECT 1
+          FROM private.discipleship_adult_verification_events AS event
+         WHERE event.request_id = v_request_id
+           AND event.event_type = 'revoked'
+           AND event.actor_user_id = v_user1
+    ) THEN
+        RAISE EXCEPTION 'P4.3 safeguarding revocation did not close assignments and append every required audit event.';
+    END IF;
+
+    -- Restore the original blocked fixture for all downstream P4.4/P4.5 tests.
+    UPDATE public.profiles SET is_blocked = true WHERE id = v_user3;
+    UPDATE public.organization_memberships
+       SET profile_is_blocked_snapshot = true
+     WHERE organization_id = v_org_id AND user_id = v_user3;
+    UPDATE public.branch_memberships
+       SET profile_is_blocked_snapshot = true
+     WHERE organization_id = v_org_id
+       AND church_id = v_church_id
+       AND user_id = v_user3;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '', false);
+END;
+$p43_safeguarding_enforcement$;
+
+SELECT 'P4.3 safeguarding adult eligibility PostgreSQL 17 acceptance passed.' AS result;
