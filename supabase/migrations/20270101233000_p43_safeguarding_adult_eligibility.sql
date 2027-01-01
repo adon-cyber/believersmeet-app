@@ -421,7 +421,7 @@ BEGIN
      WHERE verification.organization_id = v_organization_id
        AND verification.church_id = p_church_id
        AND verification.request_status IN (
-           'pending_first_review', 'pending_second_review'
+           'pending_first_review', 'pending_second_review', 'verified'
        )
        AND private.discipleship_user_is_eligible_branch_member(
            verification.subject_user_id, v_organization_id, p_church_id
