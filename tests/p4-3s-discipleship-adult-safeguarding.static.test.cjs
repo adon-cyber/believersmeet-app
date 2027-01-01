@@ -170,13 +170,22 @@ test('P4.3 feature writes hold the verified-adult row lock against concurrent re
     assert.ok(helper.includes('eligibility.second_attested_by <> eligibility.first_attested_by'));
     assert.ok(helper.includes('eligibility.second_attested_by <> p_user_id'));
 
+    const finalFunctionSection = name => {
+        const startToken = 'CREATE OR REPLACE FUNCTION ' + name + '(';
+        const start = migration.lastIndexOf(startToken);
+        assert.notEqual(start, -1, 'Missing final trigger function definition: ' + name);
+        const end = migration.indexOf('$function$;', start);
+        assert.notEqual(end, -1, 'Missing final trigger function terminator: ' + name);
+        return migration.slice(start, end + '$function$;'.length);
+    };
     for (const name of [
         'private.guard_discipleship_adult_mentorship_insert',
         'private.guard_discipleship_adult_assessment_insert',
         'private.guard_discipleship_adult_certificate_insert'
     ]) {
-        assert.ok(functionSection(name).includes('private.assert_discipleship_user_verified_adult'));
-        assert.ok(!functionSection(name).includes('private.discipleship_user_is_verified_adult('),
-            'Trigger must use the row-locking assertion helper: ' + name);
+        const trigger = finalFunctionSection(name);
+        assert.ok(trigger.includes('private.assert_discipleship_user_verified_adult'));
+        assert.ok(!trigger.includes('private.discipleship_user_is_verified_adult('),
+            'Final trigger must use the row-locking assertion helper: ' + name);
     }
 });
