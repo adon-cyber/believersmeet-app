@@ -24,6 +24,20 @@ BEGIN
 END;
 $p43c_preflight$;
 
+-- Composite keys prevent a trusted service path from combining an enrolment,
+-- publication, course version or assessment attempt from different records.
+ALTER TABLE private.discipleship_branch_publications
+    ADD CONSTRAINT discipleship_branch_publications_certificate_scope_key
+    UNIQUE (organization_id, church_id, id, curriculum_id, course_version_id);
+
+ALTER TABLE private.discipleship_enrolments
+    ADD CONSTRAINT discipleship_enrolments_certificate_scope_key
+    UNIQUE (id, organization_id, church_id, publication_id, learner_user_id);
+
+ALTER TABLE private.discipleship_assessment_attempts
+    ADD CONSTRAINT discipleship_assessment_attempts_certificate_scope_key
+    UNIQUE (id, assessment_definition_id, enrolment_id, learner_user_id);
+
 CREATE TABLE private.discipleship_certificates (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id uuid NOT NULL,
@@ -86,6 +100,27 @@ CREATE TABLE private.discipleship_certificates (
     CONSTRAINT discipleship_certificates_replaces_fkey
         FOREIGN KEY (replaces_certificate_id)
         REFERENCES private.discipleship_certificates(id)
+        ON DELETE RESTRICT,
+    CONSTRAINT discipleship_certificates_exact_publication_course_fkey
+        FOREIGN KEY (
+            organization_id, church_id, publication_id, curriculum_id, course_version_id
+        )
+        REFERENCES private.discipleship_branch_publications
+            (organization_id, church_id, id, curriculum_id, course_version_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT discipleship_certificates_exact_enrolment_fkey
+        FOREIGN KEY (
+            enrolment_id, organization_id, church_id, publication_id, learner_user_id
+        )
+        REFERENCES private.discipleship_enrolments
+            (id, organization_id, church_id, publication_id, learner_user_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT discipleship_certificates_exact_assessment_attempt_fkey
+        FOREIGN KEY (
+            assessment_attempt_id, assessment_definition_id, enrolment_id, learner_user_id
+        )
+        REFERENCES private.discipleship_assessment_attempts
+            (id, assessment_definition_id, enrolment_id, learner_user_id)
         ON DELETE RESTRICT,
     CONSTRAINT discipleship_certificates_assessment_pair_chk
         CHECK (
@@ -215,7 +250,7 @@ CREATE INDEX discipleship_certificate_replacement_branch_status_idx
         (organization_id, church_id, request_status, requested_at DESC);
 
 -- Rolling per-client request window for the intentionally public verifier.
--- It stores only a one-way client-key digest and a counter, not request tokens.
+-- It stores a pseudonymous client-key digest and a counter, not request tokens.
 CREATE TABLE private.discipleship_certificate_verification_rate_limits (
     client_key text PRIMARY KEY
         CHECK (client_key ~ '^[0-9a-f]{32}$'),
@@ -235,6 +270,43 @@ REVOKE ALL ON TABLE
     private.discipleship_certificate_replacement_requests,
     private.discipleship_certificate_verification_rate_limits
 FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.validate_discipleship_certificate_replacement_link()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_original private.discipleship_certificates%ROWTYPE;
+BEGIN
+    IF NEW.replaces_certificate_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT certificate.*
+      INTO v_original
+      FROM private.discipleship_certificates AS certificate
+     WHERE certificate.id = NEW.replaces_certificate_id
+     FOR SHARE;
+
+    IF NOT FOUND
+       OR v_original.certificate_status <> 'replaced'
+       OR v_original.organization_id IS DISTINCT FROM NEW.organization_id
+       OR v_original.church_id IS DISTINCT FROM NEW.church_id
+       OR v_original.enrolment_id IS DISTINCT FROM NEW.enrolment_id
+       OR v_original.learner_user_id IS DISTINCT FROM NEW.learner_user_id
+       OR v_original.curriculum_id IS DISTINCT FROM NEW.curriculum_id
+       OR v_original.course_version_id IS DISTINCT FROM NEW.course_version_id
+       OR v_original.assessment_definition_id IS DISTINCT FROM NEW.assessment_definition_id
+       OR NEW.certificate_status <> 'issued' THEN
+        RAISE EXCEPTION 'A replacement certificate must preserve the original learner, branch, course version and assessment basis.'
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
 
 CREATE OR REPLACE FUNCTION private.prevent_discipleship_certificate_event_mutation()
 RETURNS trigger
@@ -325,16 +397,23 @@ BEGIN
 END;
 $function$;
 
+ALTER FUNCTION private.validate_discipleship_certificate_replacement_link() OWNER TO postgres;
 ALTER FUNCTION private.prevent_discipleship_certificate_event_mutation() OWNER TO postgres;
 ALTER FUNCTION private.guard_discipleship_certificate_transition() OWNER TO postgres;
 ALTER FUNCTION private.guard_discipleship_certificate_replacement_request() OWNER TO postgres;
 
+REVOKE ALL ON FUNCTION private.validate_discipleship_certificate_replacement_link()
+    FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.prevent_discipleship_certificate_event_mutation()
     FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.guard_discipleship_certificate_transition()
     FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.guard_discipleship_certificate_replacement_request()
     FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER discipleship_certificates_validate_replacement_link
+BEFORE INSERT ON private.discipleship_certificates
+FOR EACH ROW EXECUTE FUNCTION private.validate_discipleship_certificate_replacement_link();
 
 CREATE TRIGGER discipleship_certificate_events_immutable
 BEFORE UPDATE OR DELETE ON private.discipleship_certificate_events
