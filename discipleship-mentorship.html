@@ -42,7 +42,7 @@
                 </span>
                 <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Discipleship Mentorship</h1>
                 <p class="max-w-2xl text-sm leading-6 text-indigo-100 sm:text-base">
-                    Mentorship is voluntary. A proposed mentor must accept, then you decide exactly which learning summaries to share. You can revoke consent or end the relationship at any time.
+                    Mentorship is voluntary. A proposed mentor must accept, then you decide exactly which learning summaries for the selected course to share. You can revoke consent or end the relationship at any time.
                 </p>
             </div>
         </section>
@@ -75,13 +75,17 @@
             <div class="border-t border-slate-200 pt-8">
                 <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Church administration</p>
                 <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Propose a mentorship</h2>
-                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Only current members of this branch are available. The mentor must accept the proposal, and the learner must separately consent before any learning information is shared.</p>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Only current members of this branch are available. The mentor must accept the proposal, and the learner must separately consent before information about the selected course is shared.</p>
             </div>
 
             <section class="bm-p43a-card p-5 sm:p-7">
                 <form id="mentorship-propose-form" class="grid gap-4 lg:grid-cols-2">
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Specific Academy course / publication</span>
+                        <select id="mentorship-publication" class="bm-p43a-field" required></select>
+                    </label>
                     <label class="block">
-                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Learner</span>
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Learner enrolled in this course</span>
                         <select id="mentorship-learner" class="bm-p43a-field" required></select>
                     </label>
                     <label class="block">
