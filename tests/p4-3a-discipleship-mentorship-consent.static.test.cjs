@@ -167,7 +167,7 @@ test('mentorship UI is linked from the member Academy and authorized admin works
   ]) assert.ok(script.includes(rpc), 'Missing UI RPC: ' + rpc);
   assert.match(script, /textContent/);
   assert.doesNotMatch(script, /\.innerHTML\s*=|insertAdjacentHTML|eval\s*\(/);
-  assert.match(page, /A proposed mentor must accept, then you decide exactly which learning summaries to share/);
+  assert.match(page, /A proposed mentor must accept, then you decide exactly which learning summaries for the selected course to share/);
   assert.match(page, /private reflections|pastoral-care or counselling/i);
   assert.match(script, /list_my_discipleship_mentor_course_options/);
   assert.match(script, /list_my_discipleship_mentor_learner_candidates/);
