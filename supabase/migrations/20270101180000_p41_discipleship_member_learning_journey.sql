@@ -236,7 +236,7 @@ INSERT INTO private.discipleship_audit_events (
     publication_id, enrolment_id, action, details
 )
 SELECT newly_completed.organization_id, newly_completed.church_id,
-       newly_completed.learner_user_id, newly_completed.learner_user_id,
+       NULL, newly_completed.learner_user_id,
        newly_completed.publication_id, newly_completed.id,
        'lesson_completed',
        pg_catalog.jsonb_build_object('course_completed', true, 'completion_backfill', true)
