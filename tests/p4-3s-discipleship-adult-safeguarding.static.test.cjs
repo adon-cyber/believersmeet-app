@@ -50,7 +50,8 @@ test('first and second attestation are separate actions; self-attestation and no
     'v_eligibility.first_attested_by = v_actor_id',
     "'verification_completed'",
     "'reverification_started'",
-    'second_attested_by = v_actor_id'
+    'second_attested_by = v_actor_id',
+    'private.discipleship_user_is_branch_admin(\n        v_eligibility.first_attested_by'
   ]) assert.ok(attest.includes(token), 'Missing attestation contract: ' + token);
   const revoke = functionSection('public.revoke_my_discipleship_adult_verification');
   assert.ok(revoke.includes('private.discipleship_user_is_branch_admin'));
