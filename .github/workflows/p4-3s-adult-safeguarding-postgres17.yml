@@ -1,0 +1,51 @@
+name: P4.3-S Adult Safeguarding PostgreSQL 17
+
+on:
+  pull_request:
+    branches:
+      - work/p4-3c-certificates-verification-20270101
+  push:
+    branches:
+      - work/p4-3-s-safeguarding-adult-verification-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  p43s-safeguarding:
+    name: p4-3s-adult-safeguarding-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_p43s_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_p43s_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check P4.3-S safeguarding static contracts and UI syntax
+        run: node --test tests/p4-3s-discipleship-adult-safeguarding.static.test.cjs
+
+      - name: Replay M2 through P4.3-S in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_p43s_test" \
+              --set ON_ERROR_STOP=1 \
+              --file p4-3s-discipleship-adult-safeguarding.postgres.sql
