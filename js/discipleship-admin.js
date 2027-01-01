@@ -766,15 +766,13 @@
             renderCohorts();
             toggleTabs();
         } else {
-            bindEvents();
             toggleTabs();
         }
+        bindEvents();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        initialize().then(() => {
-            if (!state.facilitatorOnly) bindEvents();
-        }).catch(error => {
+        initialize().catch(error => {
             console.error('Discipleship administration initialization failed:', error);
             message(error.message || 'Discipleship administration could not be opened.', 'error');
             byId('admin-no-access').classList.remove('hidden');
