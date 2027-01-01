@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const sidebar = read('js/workspace-nav.js');
@@ -73,4 +74,20 @@ test('History keeps the permission-filtered RPC, reason visibility guard and saf
     assert.match(history, /escapeHtml\(item\.actor_name/);
     assert.match(history, /p_limit: 25/);
     assert.match(history, /p_before_id:/);
+});
+
+
+test('Governance Overview and History inline scripts remain syntactically valid', () => {
+    for (const [file, html] of [
+        ['organization-governance.html', governance],
+        ['governance-audit.html', history]
+    ]) {
+        const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map((match) => match[1].trim())
+            .filter(Boolean);
+        assert.ok(scripts.length > 0, file + ' should include its page logic');
+        scripts.forEach((script, index) => {
+            assert.doesNotThrow(() => new vm.Script(script, { filename: file + '#inline-' + index }));
+        });
+    }
 });
