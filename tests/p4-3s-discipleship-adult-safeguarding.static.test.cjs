@@ -178,14 +178,23 @@ test('P4.3 feature writes hold the verified-adult row lock against concurrent re
         assert.notEqual(end, -1, 'Missing final trigger function terminator: ' + name);
         return migration.slice(start, end + '$function$;'.length);
     };
-    for (const name of [
-        'private.guard_discipleship_adult_mentorship_insert',
-        'private.guard_discipleship_adult_assessment_insert',
-        'private.guard_discipleship_adult_certificate_insert'
-    ]) {
-        const trigger = finalFunctionSection(name);
-        assert.ok(trigger.includes('private.assert_discipleship_user_verified_adult'));
+    const mentorshipTrigger = finalFunctionSection('private.guard_discipleship_adult_mentorship_insert');
+    const assessmentTrigger = finalFunctionSection('private.guard_discipleship_adult_assessment_insert');
+    const certificateTrigger = finalFunctionSection('private.guard_discipleship_adult_certificate_insert');
+
+    assert.ok(mentorshipTrigger.includes('private.assert_discipleship_user_verified_adult'));
+    assert.ok(mentorshipTrigger.includes("NEW.assignment_status IN ('proposed', 'mentor_accepted', 'active')"));
+    assert.ok(assessmentTrigger.includes('private.assert_discipleship_user_verified_adult'));
+    assert.ok(assessmentTrigger.includes("NEW.attempt_status IN ('in_progress', 'submitted')"));
+    assert.ok(certificateTrigger.includes('private.assert_discipleship_user_verified_adult'));
+    assert.ok(certificateTrigger.includes("NEW.certificate_status = 'issued'"));
+
+    assert.ok(migration.includes('BEFORE INSERT OR UPDATE ON private.discipleship_mentor_assignments'));
+    assert.ok(migration.includes('BEFORE INSERT OR UPDATE ON private.discipleship_assessment_attempts'));
+    assert.ok(migration.includes('BEFORE INSERT OR UPDATE ON private.discipleship_certificates'));
+
+    for (const trigger of [mentorshipTrigger, assessmentTrigger, certificateTrigger]) {
         assert.ok(!trigger.includes('private.discipleship_user_is_verified_adult('),
-            'Final trigger must use the row-locking assertion helper: ' + name);
+            'Final trigger must use the row-locking assertion helper.');
     }
 });
