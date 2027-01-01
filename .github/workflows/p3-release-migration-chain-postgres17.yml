@@ -1,6 +1,7 @@
 name: P3 integrated migration chain PostgreSQL 17
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - work/m2-organization-branch-foundation-20261229
