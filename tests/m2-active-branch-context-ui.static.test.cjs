@@ -17,6 +17,7 @@ const groups = read('groups.html');
 const pastoral = read('js/pastoral-care-admin.js');
 const pastoralHtml = read('pastoral-care-admin.html');
 const migration = read('supabase/migrations/20261230080000_m2_active_branch_context_options.sql');
+const pastoralBranchMigration = read('supabase/migrations/20261229240000_m2_pastoral_care_branch_scope.sql');
 const runtime = read('tests/m2-organization-core-postgres17.runtime.sql');
 
 test('shared workspace shell uses server-authorized branch options and revalidates switches', () => {
@@ -58,14 +59,33 @@ test('Attendance and Groups request the selected branch without changing profile
     'the legacy primary church ID may appear only as the one-branch fallback');
 });
 
-test('Pastoral Care authorizes and reads routes against the selected branch', () => {
-  assert.match(pastoral, /can_manage_pastoral_care_configuration/);
+test('Pastoral Care uses selected-branch RPCs and keeps authorization server-side', () => {
+  // The browser must not call the SECURITY DEFINER authorization helper directly.
+  assert.doesNotMatch(pastoral, /can_manage_pastoral_care_configuration/);
+  assert.match(pastoral, /permission helper is intentionally not executable by browser roles/);
   assert.match(pastoral, /state\.branchContext[\s\S]*?state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_route_roster', \{\s*p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_admin_policy'[\s\S]*?p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_routes'[\s\S]*?p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /state\.branchContext && state\.churchId !== profile\.church_id/);
   assert.match(pastoral, /state\.branchScopeMode = 'legacy-primary'/);
+
+  // The branch RPCs enforce the exact selected branch on the server.
+  assert.ok(pastoralBranchMigration.includes(
+    'CREATE OR REPLACE FUNCTION public.can_manage_pastoral_care_configuration(p_church_id uuid)'
+  ));
+  assert.ok(pastoralBranchMigration.includes(
+    'CREATE OR REPLACE FUNCTION public.get_pastoral_care_route_roster(p_church_id uuid)'
+  ));
+  assert.ok(pastoralBranchMigration.includes(
+    'IF p_church_id IS NULL OR NOT public.can_manage_pastoral_care_configuration(p_church_id) THEN'
+  ));
+  assert.ok(pastoralBranchMigration.includes(
+    'CREATE OR REPLACE FUNCTION public.get_pastoral_care_routes(p_church_id uuid)'
+  ));
+  assert.ok(pastoralBranchMigration.includes(
+    'OR NOT public.can_manage_pastoral_care_configuration(p_church_id) THEN'
+  ));
 });
 
 test('all shared branch-context consumer scripts compile without syntax errors', () => {
