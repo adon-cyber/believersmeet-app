@@ -8,10 +8,6 @@
 
 \ir m2-organization-core-postgres17.runtime.sql
 
-CREATE TABLE private.organization_registration_applications (
-    organization_id uuid PRIMARY KEY,
-    application_status text NOT NULL
-);
 
 -- Bring the minimal M2 core fixture profile row shape up to the full existing
 -- application profile contract used by governance directory and invitations.
@@ -99,6 +95,29 @@ CREATE TABLE public.rsvps (
     user_id uuid NOT NULL,
     status text
 );
+
+-- Apply the actual M2 parent-organization and additional-branch migrations
+-- before P3.1. The governance RPCs query the real private application table.
+CREATE OR REPLACE FUNCTION public.submit_church_application(
+    p_name text,
+    p_location text,
+    p_address text,
+    p_logo_url text,
+    p_admin_position text,
+    p_country_code text,
+    p_billing_currency text,
+    p_admin_phone text
+)
+RETURNS TABLE (church_id uuid, join_code text)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT NULL::uuid, NULL::text WHERE false;
+$function$;
+
+\ir ../supabase/migrations/20261231100000_m2_organization_registration_applications.sql
+\ir ../supabase/migrations/20261231110000_m2_additional_branch_onboarding.sql
 
 -- Ordered P3 release migrations: governance, delegation, audit, invitations,
 -- collaboration, then privacy-preserving network and activity intelligence.
