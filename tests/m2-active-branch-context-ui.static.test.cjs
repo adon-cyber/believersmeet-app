@@ -58,13 +58,13 @@ test('Attendance and Groups request the selected branch without changing profile
     'the legacy primary church ID may appear only as the one-branch fallback');
 });
 
-test('Pastoral Care authorizes and reads routes against the selected branch', () => {
-  assert.match(pastoral, /can_manage_pastoral_care_configuration/);
+test('Pastoral Care delegates authorization to server RPCs and reads the selected branch', () => {
+  assert.match(pastoral, /permission helper is intentionally not executable by browser roles/);
   assert.match(pastoral, /state\.branchContext[\s\S]*?state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_route_roster', \{\s*p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_admin_policy'[\s\S]*?p_church_id:\s*state\.churchId/);
   assert.match(pastoral, /get_pastoral_care_routes'[\s\S]*?p_church_id:\s*state\.churchId/);
-  assert.match(pastoral, /state\.branchContext && state\.churchId !== profile\.church_id/);
+  assert.match(pastoral, /state\.branchScopeMode === 'branch' &&[\s\S]*?state\.profile\.role === 'church_admin' &&[\s\S]*?state\.churchId === state\.profile\.church_id/);
   assert.match(pastoral, /state\.branchScopeMode = 'legacy-primary'/);
 });
 
