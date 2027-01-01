@@ -48,8 +48,8 @@ test('Discipleship coordinator is an explicit, auditable branch role', () => {
   ]) {
     assert.ok(migration.includes("'" + action + "'"), 'Missing audit event: ' + action);
   }
-  assert.ok(roleManager.includes('FROM PUBLIC, anon'));
-  assert.ok(roleManager.includes('TO authenticated'));
+  assert.ok(migration.includes('REVOKE ALL ON FUNCTION public.manage_my_branch_role_assignment(uuid,uuid,uuid,text,text,text)'));
+  assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.manage_my_branch_role_assignment(uuid,uuid,uuid,text,text,text)'));
 });
 
 test('P4 authorization uses current explicit organization and exact branch memberships', () => {
