@@ -40,22 +40,22 @@ test('legacy ministry migrations preserve the ordered volunteer archive and grou
   const integration = read('supabase/migrations/20261222160000_platform_ministry_integration_hardening.sql');
   const m2Groups = read('supabase/migrations/20261229260000_m2_branch_scoped_groups_attendance.sql');
 
-  assert.match(roleAccess, /ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false/);
-  assert.match(roleAccess, /ADD COLUMN IF NOT EXISTS archived_at timestamptz/);
-  assert.match(roleAccess, /CREATE OR REPLACE FUNCTION private\\.archive_past_volunteer_slot_before_write\\(\\)/);
-  assert.match(roleAccess, /CREATE TRIGGER trg_archive_past_volunteer_slot_before_write/);
-  assert.match(roleAccess, /CREATE OR REPLACE FUNCTION public\\.archive_past_church_volunteer_slots\\(\\)/);
-  assert.match(roleAccess, /bm-archive-past-volunteer-slots/);
-  assert.match(roleAccess, /AT TIME ZONE 'Africa\\/Kampala'/);
+  assert.ok(roleAccess.includes('ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false'));
+  assert.ok(roleAccess.includes('ADD COLUMN IF NOT EXISTS archived_at timestamptz'));
+  assert.ok(roleAccess.includes('CREATE OR REPLACE FUNCTION private.archive_past_volunteer_slot_before_write()'));
+  assert.ok(roleAccess.includes('CREATE TRIGGER trg_archive_past_volunteer_slot_before_write'));
+  assert.ok(roleAccess.includes('CREATE OR REPLACE FUNCTION public.archive_past_church_volunteer_slots()'));
+  assert.ok(roleAccess.includes('bm-archive-past-volunteer-slots'));
+  assert.ok(roleAccess.includes("AT TIME ZONE 'Africa/Kampala'"));
 
-  assert.match(platformUx, /CREATE OR REPLACE FUNCTION private\\.can_access_group_chat\\(p_group_id uuid\\)/);
-  assert.match(platformUx, /CREATE OR REPLACE FUNCTION private\\.can_reply_to_group_message\\(/);
-  assert.match(platformUx, /reply_to_message_id/);
+  assert.ok(platformUx.includes('CREATE OR REPLACE FUNCTION private.can_access_group_chat(p_group_id uuid)'));
+  assert.ok(platformUx.includes('CREATE OR REPLACE FUNCTION private.can_reply_to_group_message('));
+  assert.ok(platformUx.includes('reply_to_message_id'));
 
-  assert.match(integration, /to_regprocedure\\('private\\.can_access_group_chat\\(uuid\\)'\\)/);
-  assert.match(integration, /to_regprocedure\\('public\\.can_access_group_chat\\(uuid\\)'\\)/);
-  assert.match(integration, /attname = 'is_archived'/);
-  assert.match(integration, /roster\\.is_archived IS FALSE/);
+  assert.ok(integration.includes("to_regprocedure('private.can_access_group_chat(uuid)')"));
+  assert.ok(integration.includes("to_regprocedure('public.can_access_group_chat(uuid)')"));
+  assert.ok(integration.includes("attname = 'is_archived'"));
+  assert.ok(integration.includes('roster.is_archived IS FALSE'));
 
   assert.ok(
     roleAccess.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat')
