@@ -27,10 +27,10 @@ test('Network oversight tools are distinct from operational Administration', () 
     assert.doesNotMatch(adminBlock, /branch-collaborations|organization-intelligence|organization-affiliations/);
 });
 
-test('Governance overview provides local navigation to its major sections and History', () => {
+test('Governance overview provides in-page navigation to its major sections', () => {
     assert.match(governance, /aria-label="Organization Governance sections"/);
-    for (const href of ['#gov-summary', '#gov-branches-section', '#gov-members-section', '#gov-invitations-card', 'governance-audit.html']) {
-        assert.ok(governance.includes('href="' + href + '"'), 'missing Governance navigation destination: ' + href);
+    for (const href of ['#gov-summary', '#gov-branches-section', '#gov-members-section', '#gov-invitations-card']) {
+        assert.ok(governance.includes('href="' + href + '"'), 'missing Governance section anchor: ' + href);
     }
     const summary = governance.indexOf('<div id="gov-summary"');
     const branches = governance.indexOf('<section id="gov-branches-section"');
@@ -39,17 +39,14 @@ test('Governance overview provides local navigation to its major sections and Hi
     assert.ok(summary >= 0 && branches > summary && invitations > branches && members > invitations,
         'Governance sections should read Overview, Branches, Invitations, then People and roles.');
 });
-
-test('Governance History has matching local navigation and returns to Governance Overview', () => {
+test('Governance History uses the shared sidebar and a role-aware return link', () => {
     assert.match(history, /href="organization-governance\.html"[^>]*>\s*<i[^>]*><\/i> Back to Governance/);
-    assert.match(history, /aria-label="Organization Governance sections"/);
-    assert.match(history, /aria-current="page"[^>]*>[\s\S]*?Governance history/);
+    assert.doesNotMatch(history, /aria-label="Organization Governance sections"/);
 });
-
 test('Auditor-only organizations do not show links to the Owner/Administrator Governance Overview', () => {
     assert.match(history, /function syncGovernanceOverviewLinks\(\)/);
     assert.match(history, /roles\.some\(\(role\) => role === 'owner' \|\| role === 'administrator'\)/);
-    assert.match(history, /audit-overview-link'\)\.hidden = !canOpenOverview/);
+    assert.doesNotMatch(history, /audit-overview-link/);
     assert.match(history, /audit-back-link'\)\.hidden = !canOpenOverview/);
 });
 
