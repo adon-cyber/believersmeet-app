@@ -40,8 +40,8 @@ test('P4.3-C is bound to exact P4.0–P4.3-B course, enrolment and assessment fo
   assert.match(migration, /UNIQUE \(organization_id, church_id, id, curriculum_id, course_version_id\)/);
   assert.match(migration, /UNIQUE \(id, assessment_definition_id, enrolment_id, learner_user_id\)/);
   assert.match(migration, /FOREIGN KEY \(\s*enrolment_id,\s*organization_id, church_id, publication_id, learner_user_id\s*\)/);
-  assert.match(migration, /FOREIGN KEY \(organization_id, church_id, publication_id, curriculum_id, course_version_id\)/);
-  assert.match(migration, /FOREIGN KEY \(assessment_attempt_id, assessment_definition_id, enrolment_id, learner_user_id\)/);
+  assert.match(migration, /FOREIGN KEY\s*\(\s*organization_id,\s*church_id,\s*publication_id,\s*curriculum_id,\s*course_version_id\s*\)/);
+  assert.match(migration, /FOREIGN KEY\s*\(\s*assessment_attempt_id,\s*assessment_definition_id,\s*enrolment_id,\s*learner_user_id\s*\)/);
 });
 
 test('certificate issuance is self-only and requires every lesson plus the latest required passing assessment', () => {
