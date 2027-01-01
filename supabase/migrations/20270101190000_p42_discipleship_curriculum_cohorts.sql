@@ -1438,32 +1438,43 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    UPDATE private.discipleship_cohort_enrolments AS link
+    SELECT enrolment.learner_user_id
+      INTO v_learner_user_id
+      FROM private.discipleship_cohort_enrolments AS link
+      JOIN private.discipleship_enrolments AS enrolment
+        ON enrolment.id = link.enrolment_id
+       AND enrolment.organization_id = link.organization_id
+       AND enrolment.church_id = link.church_id
+     WHERE link.cohort_id = p_cohort_id
+       AND link.enrolment_id = p_enrolment_id
+       AND link.organization_id = v_cohort.organization_id
+       AND link.church_id = v_cohort.church_id
+       AND link.membership_status = 'active'
+     FOR UPDATE OF link, enrolment;
+
+    IF NOT FOUND THEN
+        RETURN pg_catalog.jsonb_build_object('status', 'not_enrolled');
+    END IF;
+
+    UPDATE private.discipleship_cohort_enrolments
        SET membership_status = 'removed',
            removed_by = v_actor_id,
            removed_at = pg_catalog.statement_timestamp()
-      FROM private.discipleship_enrolments AS enrolment
-     WHERE link.cohort_id = p_cohort_id
-       AND link.enrolment_id = p_enrolment_id
-       AND link.membership_status = 'active'
-       AND enrolment.id = link.enrolment_id
-    RETURNING enrolment.learner_user_id INTO v_learner_user_id;
+     WHERE cohort_id = p_cohort_id
+       AND enrolment_id = p_enrolment_id
+       AND membership_status = 'active';
 
-    IF v_learner_user_id IS NOT NULL THEN
-        INSERT INTO private.discipleship_audit_events (
-            organization_id, church_id, actor_user_id, target_user_id,
-            publication_id, cohort_id, enrolment_id, action, details
-        )
-        VALUES (
-            v_cohort.organization_id, v_cohort.church_id, v_actor_id,
-            v_learner_user_id, v_cohort.publication_id, p_cohort_id,
-            p_enrolment_id, 'cohort_enrolment_removed', '{}'::jsonb
-        );
-    END IF;
-
-    RETURN pg_catalog.jsonb_build_object(
-        'status', CASE WHEN v_learner_user_id IS NULL THEN 'not_enrolled' ELSE 'removed' END
+    INSERT INTO private.discipleship_audit_events (
+        organization_id, church_id, actor_user_id, target_user_id,
+        publication_id, cohort_id, enrolment_id, action, details
+    )
+    VALUES (
+        v_cohort.organization_id, v_cohort.church_id, v_actor_id,
+        v_learner_user_id, v_cohort.publication_id, p_cohort_id,
+        p_enrolment_id, 'cohort_enrolment_removed', '{}'::jsonb
     );
+
+    RETURN pg_catalog.jsonb_build_object('status', 'removed');
 END;
 $function$;
 
