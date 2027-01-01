@@ -44,7 +44,7 @@ test('approval requires an independent branch decision maker after an eligible a
     assert.ok(migration.includes('v_applicant=auth.uid()'));
     assert.ok(migration.includes("p_decision NOT IN ('approve','decline')"));
     assert.ok(migration.includes('Prepare at least one support award before approving this case.'));
-    assert.ok(migration.includes('case_'||'p_decision'));
+    assert.ok(migration.includes("'case_'||p_decision"));
 });
 
 test('financial awards enforce Accounting currency precision, same-branch fund and Finance permissions', () => {
