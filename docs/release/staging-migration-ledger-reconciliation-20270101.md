@@ -10,7 +10,7 @@
 
 The Staging ledger currently contains **160 rows**, from `20261105180000` (`foundation_v4`) through `20270101160000` (`p31_organization_member_invitations`).
 
-The branch migration directory contains **278 SQL files**. **118 source files are absent from the live Staging ledger**, grouped as follows:
+The branch migration directory contains **280 SQL files**. **118 source files are absent from the live Staging ledger**, grouped as follows:
 
 | Group | Count | Treatment |
 |---|---:|---|
@@ -20,8 +20,8 @@ The branch migration directory contains **278 SQL files**. **118 source files ar
 | M2 branch-scope migrations | 11 | Release migrations, not historical repairs |
 | P3.2/P3.3 | 3 | Release migrations, not historical repairs |
 | P4.0–P4.5 / safeguarding | 10 | Draft-chain release migrations, not historical repairs |
-| New Staging timestamp reconciliation | 1 | New forward migration; not yet deployed |
-| **Total absent** | **118** | No bulk replay or blind history repair |
+| New forward-only Staging reconciliation migrations | 3 | Timestamp, volunteer archive and business-directory status gaps; not yet deployed |
+| **Total absent** | **120** | No bulk replay or blind history repair |
 
 The 118 are not 118 missing features. A number of legacy changes were consolidated into `foundation_v4`, later hardened, or rolled out under different migration versions. The four aliases listed below must not be rerun. Conversely, the archive lifecycle and timestamp-column contract are genuine Staging gaps and have now been isolated into two forward-only migrations for disposable PostgreSQL 17 validation.
 
@@ -40,7 +40,53 @@ The 118 are not 118 missing features. A number of legacy changes were consolidat
 
 1. **Core updated-at contract:** `churches`, `events`, and `prayer_requests` have no `updated_at` column. `business_directory.updated_at` exists but is nullable. The four canonical update triggers are absent. Forward migration: `20270102020000_staging_updated_at_trigger_reconciliation.sql`.
 2. **Volunteer archive lifecycle:** `volunteer_roster` has neither `is_archived` nor `archived_at`; the archive trigger and RPC are absent; cron job `bm-archive-past-volunteer-slots` is absent; the current public view and signup policies do not filter archived slots. Forward migration: `20270102030000_staging_volunteer_archive_reconciliation.sql`. This extracts only the missing volunteer lifecycle from the larger legacy ministry sequence.
-3. **Provisioning authorization table RLS:** `private.organization_branch_provisioning_authorizations` has RLS disabled. Catalog inspection found only the `postgres` owner ACL, no table privileges for `anon` or `authenticated`, and no policies. This is not evidence of direct browser-role table exposure. Review the owning SECURITY DEFINER provisioning path before adding RLS; do not enable it without its required policy/transaction design.
+3. **Business directory status invariant:** `business_directory.status` has a `pending` default and all three current rows have non-null values, but the live column is nullable. The original migration specified `NOT NULL`. Forward migration: `20270102040000_staging_business_directory_status_reconciliation.sql`; it fills only NULL rows (from `is_approved`) and enforces NOT NULL without restoring the obsolete direct-update policy. The current `moderate_business_listing` SECURITY DEFINER RPC and absence of authenticated UPDATE table grants remain the moderation write path.
+4. **Provisioning authorization table RLS:** `private.organization_branch_provisioning_authorizations` has RLS disabled. Catalog inspection found only the `postgres` owner ACL, no table privileges for `anon` or `authenticated`, and no policies. This is not evidence of direct browser-role table exposure. Review the owning SECURITY DEFINER provisioning path before adding RLS; do not enable it without its required policy/transaction design.
+
+
+### Pre-foundation semantic resolution
+
+| Source migration(s) | Expected effect | Live Staging comparison / resolution |
+|---|---|---|
+| `20260728122300_create_initial_tables.sql` | Initial `users`, churches, events and prayer-request tables plus old updated-at triggers | `public.users` is absent; `public.profiles` is the current identity table. Churches/events/prayer_requests exist. Their timestamp columns/triggers were absent and are restored by `20270102020000`. Do not recreate the old `users` table or old triggers. |
+| `20260728122500_setup_rls_policies.sql` | Broad initial RLS for users/churches/events/prayer requests | The old policies are not present; current per-feature RLS/SECURITY DEFINER authorization replaces them. `profiles` has own-profile policies; churches, events and prayer requests have current scoped policies. Never replay the broad policies. |
+| `20260728122700_create_is_admin_function.sql` | `public.is_admin()` reading the obsolete `public.users` table | Neither `public.users` nor this helper exists. Platform admin authority is now `private.platform_admins` + `public.is_super_admin()`; profile-role protection and hardened role RPCs exist. |
+| `20260729000000`–`20260729030000` church logo/code/join-code/address | Church identity/registration columns | All four columns exist on `public.churches`; no repair required. |
+| `20260729040000_make_groups_location_optional.sql` | Nullable group location | `groups.location` exists and is nullable; covered. |
+| `20260729050000_create_group_members.sql` | Group membership table/RLS | `group_members` exists, RLS enabled, with approved membership status and current member/manager policies. Covered by later group model. |
+| `20260729060000_create_messages_table.sql` | Direct/group message table and RLS | `messages` exists with current direct, finance and group policies; writes are scoped by current authorization helpers. Covered/replaced. |
+| `20260729070000_create_prayer_responses.sql`, `20260729080000_add_parent_id_to_prayer_responses.sql` | Prayer responses and threaded parent link | Table, `parent_id` FK and current RLS policies exist. Covered. |
+| `20260730110000_create_giving_settings.sql` | Legacy public `giving_settings` table/RLS | Legacy table exists but has no browser-role table grants. Current giving settings use `church_giving_settings` and authenticated RPCs (`get_church_giving_settings`, `save_church_giving_settings`); do not restore legacy direct grants. |
+| `20260730120000_add_coupon_to_event_registrations.sql`, `20260730130000_add_photo_url_to_event_registrations.sql` | Coupon, payment and photo fields | `coupon_number`, `amount_paid`, `photo_url` exist. Current ticket-order integration and stricter registration RLS supersede the old workflow. |
+| `20260730140000_create_connections_table.sql` | Connection relationship table and direct RLS writes | Table exists. Authenticated users have SELECT only; request/response use secure `request_connection` and `respond_to_connection` RPCs. No replay. |
+| `20260806223500_create_gallery_images.sql` | Gallery table and public/manager access | Table exists, RLS enabled; public access is limited to approved churches and authenticated insert/read is manager-scoped. Covered by current policies. |
+| `20260808221000_add_invited_church_ids_to_events.sql` | Event host church and invited church array | `events.host_church_id` and `invited_church_ids` exist. |
+| `20260808223000_update_event_policies_for_admins.sql` | Direct admin/super-admin event policies/invitation access | Replaced by current `can_create_event`, `can_manage_event`, `can_view_event` and event invitation RPCs/policies. Do not replay broad role checks. |
+| `20260808230000_create_violations_and_announcements.sql`, `20260808235000_add_proof_url_to_violations.sql` | Violations, announcements, profile block flag, proof URL | Both tables and `profiles.is_blocked`, `violations.proof_url` exist. Violations FKs to reporter/reported profile and event exist. Current announcements are scoped/scheduled; violations use restricted insert + platform moderation RPCs. |
+| `20260809060000_super_admin_role_update_fix.sql`, `20260813223000_standardize_super_admin_hyphen.sql` | Legacy profile role policy/helper/RPC | Old permissive policy is absent. `super_admin_update_user_role(uuid,text)` remains with allowlist checks; `is_super_admin()` uses the private allowlist and current active/unblocked profile. No legacy hyphen-policy replay. |
+| `20260809121500_fix_violations_relationships.sql` | Named violations foreign keys | Reporter, reported-user and event foreign keys exist with explicit current names. |
+| `20260814064500_create_worship_songs.sql` | Worship song table and RLS | Table exists, RLS enabled. Old policies remain, but browser roles have no direct table privileges; review any future UI access through a secure RPC. |
+| `20260814070000_create_music_uploads_bucket.sql` | Public `music-uploads` Storage bucket and authenticated upload/delete policies | Bucket is absent and no current-branch source search hit was found. Do not recreate the historical public bucket or unrestricted authenticated upload/delete policies without confirming a current product requirement. |
+| `20260814100000_add_department_to_messages.sql` | Message department field and finance chat | `messages.department` exists. Current direct-message RLS distinguishes general and finance access, with event-finance contact helper. Covered by later finance/chat controls. |
+| `20260814120000_add_coupon_color_to_events.sql` | Event coupon color | `events.coupon_color` exists. |
+| `20260814130000_event_registrations_rls.sql` | Initial registration read/insert/delete RLS | Current policies allow own/managed read/delete and tightly constrained own registration insert; paid/coupon fields are protected by current ticket flow. Replaced. |
+| `20260815120000_create_counseling_appointments.sql` | Counseling appointment table and member/admin actions | Table exists, RLS enabled; browser table grants are read-only and authenticated workflows use `submit_counseling_appointment` and scoped status RPCs/triggers. Replaced by current workflow. |
+| `20260815130000_create_important_documents.sql` | Documents table, bucket and broad public file read | Table and private `documents` bucket exist. Current storage policies use scoped path helpers and church-admin permissions; document reads use eligibility/publish RPCs. Never restore public document access. |
+| `20260815140000_create_notifications_table.sql` | Notifications table and owner access | Table exists with owner-only read and own `is_read` update; inserts are service/RPC driven. Covered. |
+| `20260815150000_create_donations_table.sql`, `20260815190000_update_donations_for_pesapal.sql` | Donations and Pesapal tracking columns | Table and Pesapal fields exist. No direct browser table grants or RLS policies; current giving checkout is mediated by private idempotency/lease workflow RPCs and service processing. Do not restore old direct member INSERT/SELECT grants. |
+| `20260815160000_create_volunteer_roster.sql` | Volunteer roster | Table exists. Archive lifecycle is a genuine gap handled only by `20270102030000`. |
+| `20260815170000_update_sermons_media_schema.sql` | Sermons media/category fields and church-scoped policies | Table and media type, media URL, video/audio/thumbnail and category fields exist. Current policies use approved-public-church reads and manager-authorized inserts. |
+| `20260815200000_add_pesapal_settings_to_churches.sql` | Church-specific Pesapal configuration | Current church Pesapal credentials, IPN ID and environment columns exist. |
+| `20260815210000_update_volunteer_roster_schema.sql` | Legacy `role` and `total_spots` fields and direct member UPDATE policy | Those fields and broad direct update policy are absent. Current roster uses `title` and `max_capacity`; browser members cannot directly update roster rows. No current usage of legacy field names was found, so do not restore them without product confirmation. |
+| `20260815220000_create_business_directory.sql`, `20260816210000_add_status_to_business_directory.sql` | Directory table, review status and trigger | Table exists with `status` and `updated_at`, but `status` is nullable and `updated_at` is nullable; there are zero NULL status rows today. The status NOT NULL invariant is restored by `20270102040000`; timestamp column/trigger contract is restored by `20270102020000`. Current business moderation uses an authorized RPC, not the old direct-update policy. |
+| `20260816170000_create_conversion_requests.sql` | Conversion request table and basic public/member policies | Table exists with category/contact/consent fields. Current approved-church, consent and restricted-column grants replace the old policy. |
+| `20260816180000_add_church_visit_columns_to_profiles.sql` | Sunday/midweek service time, physical address and map embed fields | All four fields exist on `profiles`. The old filename refers to church visit context, but the SQL adds church service/location profile fields, not visit-history columns. |
+| `20260817120000_create_volunteer_signups.sql` | Volunteer signup table and member/manager access | Table exists with owner/manager select, own insert/delete policies; the archive forward migration adds archive-aware signup rejection. |
+| `20260821190000_create_user_reflections.sql`, `20260821193000_create_sermon_notes.sql` | Member-owned reflections and sermon notes | Both tables exist, RLS enabled, current own-row policies. Covered. |
+| `20260821200000_create_community_needs.sql` | Community needs board | Table exists with current own-church/owner-scoped policies. Covered. |
+| `20260824120000_add_live_stream_to_churches.sql` | Live stream configuration | `churches.live_stream_id` and `is_live` exist; current controlled live-stream authorization is the supported write path. |
+
+The `business_directory.status` gap is a constraint mismatch, not missing data: the live table has three approved rows and zero NULL statuses. The new migration preserves all non-null statuses and only backfills NULL values from the approval flag before enforcing NOT NULL.
 
 ## Four historical aliases — never replay these source versions
 
@@ -90,7 +136,7 @@ Do not add these older versions to an automated replay list. A later recorded ve
 
 ## Pre-foundation history: 63 valid timestamped files
 
-These precede the consolidated `foundation_v4` baseline. Their absence as individual ledger rows is not proof of missing schema. The baseline contains the core application tables and later recorded hardening migrations supersede several old names/signatures. **Do not replay these files.** Before any history-only repair, finish a source-to-`foundation_v4` semantic map for constraints, columns, grants, policies, functions and storage effects. Mark an old version applied only where that exact source effect is represented by the baseline or a recorded successor.
+These precede the consolidated `foundation_v4` baseline. Their absence as individual ledger rows is not proof of missing schema. The current audit compared the SQL effects with the live Staging table/column inventory, RLS policies, grants, functions and Storage buckets. **Do not replay these files.** The semantic mapping follows; items identified as gaps are addressed by new forward migrations, not by replaying their historical source versions.
 
 ```text
 20260728122300_create_initial_tables.sql
@@ -227,8 +273,11 @@ All are still Draft/source-controlled work; they are not in the live Staging led
    - Installs the write-time archive trigger and privileged archive RPC.
    - Updates public view, volunteer board policies, signup policy and slot summary RPC to exclude archived/past slots.
    - Replaces the named cron job at 21:00 UTC (00:00 Kampala).
+3. `20270102040000_staging_business_directory_status_reconciliation.sql`
+   - Repairs only NULL `business_directory.status` values using `is_approved`, preserves all non-null statuses, and enforces the original `NOT NULL DEFAULT 'pending'` contract.
+   - Does not introduce a direct-update policy or table grant; the current moderation RPC remains the write path.
 
-Both are forward migrations. They are **not applied to hosted Staging** by this PR. The PG17 runtime test includes both actual migration files twice against a disposable Staging-shaped schema, including archive visibility, signup rejection, summary filtering and cron-job idempotency.
+All three are forward migrations. They are **not applied to hosted Staging** by this PR. The PG17 runtime test applies all three actual migration files twice against disposable Staging-shaped schemas. It checks timestamp refresh, non-null status repair/preservation, archive backfill/visibility, signup rejection, slot-summary filtering and cron-job idempotency.
 
 ## Recommended ledger repair / rollout sequence
 
