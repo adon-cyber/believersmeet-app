@@ -1,0 +1,29 @@
+name: Governance Navigation and History UI
+
+on:
+  push:
+    branches:
+      - work/governance-navigation-history-polish-20270101
+  pull_request:
+    branches:
+      - preview/m2-p3-release-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  governance-navigation-history-ui:
+    name: Governance navigation and history static contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run Governance navigation and History tests
+        run: node --test tests/governance-navigation-history.static.test.cjs
