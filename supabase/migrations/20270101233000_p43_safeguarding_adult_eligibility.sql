@@ -572,6 +572,67 @@ BEGIN
            updated_at = pg_catalog.statement_timestamp()
      WHERE id = p_request_id;
 
+    -- Revoking adult eligibility immediately closes every open mentorship
+    -- involving the member. A later re-verification must never silently
+    -- restore old mentor access; a new proposal and fresh learner consent
+    -- are required.
+    INSERT INTO private.discipleship_mentor_consent_events (
+        organization_id, church_id, assignment_id, actor_user_id,
+        consent_version, event_type, scopes, reason
+    )
+    SELECT assignment.organization_id,
+           assignment.church_id,
+           assignment.id,
+           v_actor_id,
+           1,
+           'revoked',
+           ARRAY[]::text[],
+           'Adult eligibility verification was revoked; a new mentorship proposal and fresh consent are required.'
+      FROM private.discipleship_mentor_assignments AS assignment
+     WHERE assignment.organization_id = v_request.organization_id
+       AND assignment.church_id = v_request.church_id
+       AND (assignment.learner_user_id = v_request.subject_user_id
+            OR assignment.mentor_user_id = v_request.subject_user_id)
+       AND assignment.assignment_status = 'active'
+       AND NOT EXISTS (
+            SELECT 1
+              FROM private.discipleship_mentor_consent_events AS prior_revocation
+             WHERE prior_revocation.assignment_id = assignment.id
+               AND prior_revocation.event_type = 'revoked'
+       );
+
+    UPDATE private.discipleship_mentor_assignments AS assignment
+       SET assignment_status = 'revoked',
+           closed_at = pg_catalog.statement_timestamp(),
+           closed_by = v_actor_id,
+           close_reason = 'Adult eligibility verification was revoked; a new proposal and fresh consent are required.',
+           updated_at = pg_catalog.statement_timestamp()
+     WHERE assignment.organization_id = v_request.organization_id
+       AND assignment.church_id = v_request.church_id
+       AND (assignment.learner_user_id = v_request.subject_user_id
+            OR assignment.mentor_user_id = v_request.subject_user_id)
+       AND assignment.assignment_status IN ('proposed', 'mentor_accepted', 'active');
+
+    INSERT INTO private.discipleship_audit_events (
+        organization_id, church_id, actor_user_id, target_user_id,
+        action, details
+    )
+    SELECT v_request.organization_id,
+           v_request.church_id,
+           v_actor_id,
+           v_request.subject_user_id,
+           'mentor_assignment_ended',
+           pg_catalog.jsonb_build_object(
+               'assignment_id', assignment.id,
+               'reason', 'Adult eligibility verification was revoked; a new proposal and fresh consent are required.'
+           )
+      FROM private.discipleship_mentor_assignments AS assignment
+     WHERE assignment.organization_id = v_request.organization_id
+       AND assignment.church_id = v_request.church_id
+       AND assignment.closed_by = v_actor_id
+       AND assignment.closed_at IS NOT NULL
+       AND assignment.close_reason = 'Adult eligibility verification was revoked; a new proposal and fresh consent are required.';
+
     INSERT INTO private.discipleship_adult_verification_events (
         request_id, organization_id, church_id, subject_user_id,
         actor_user_id, event_type
