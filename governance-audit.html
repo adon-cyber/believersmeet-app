@@ -25,17 +25,22 @@
     <div id="navbar"></div>
     <script src="js/workspace-nav.js?v=20261230-p31-governance-audit"></script>
 
-    <main class="mx-auto max-w-5xl px-4 py-7 sm:px-6 lg:px-8">
+    <main class="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
         <header class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Organization oversight</p>
                 <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Governance History</h1>
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">A secure record of organization and branch role changes, responsibility handovers and the administrative decisions that were recorded.</p>
             </div>
-            <a id="audit-back-link" href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
-                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Dashboard
+            <a id="audit-back-link" href="organization-governance.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Governance
             </a>
         </header>
+
+        <nav aria-label="Organization Governance sections" class="mb-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+            <a href="organization-governance.html" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-700"><i class="fa-solid fa-building-shield" aria-hidden="true"></i> Governance overview</a>
+            <a href="governance-audit.html" aria-current="page" class="inline-flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-sm font-extrabold text-blue-800"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Governance history</a>
+        </nav>
 
         <section id="audit-loading" class="audit-card mb-5 p-5" aria-live="polite">
             <div class="flex items-center gap-3 text-sm font-semibold text-slate-600">
@@ -63,6 +68,23 @@
                 </div>
             </div>
 
+            <section class="audit-card mb-4 grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_260px]">
+                <div>
+                    <label class="audit-label" for="audit-search">Find an activity</label>
+                    <input id="audit-search" class="audit-select mt-2" type="search" autocomplete="off" placeholder="Search people, roles, branches or reasons">
+                    <p class="mt-2 text-xs leading-5 text-slate-500">Search applies to the entries currently loaded. Use “Load more activity” to bring in older entries.</p>
+                </div>
+                <div>
+                    <label class="audit-label" for="audit-type-filter">Activity type</label>
+                    <select id="audit-type-filter" class="audit-select mt-2">
+                        <option value="all">All activity</option>
+                        <option value="roles">Roles &amp; ownership</option>
+                        <option value="invitations">Invitations</option>
+                    </select>
+                    <p class="mt-2 text-xs leading-5 text-slate-500">The filter applies to the loaded entries and does not change your access permissions.</p>
+                </div>
+            </section>
+
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="audit-label">Recorded activity</p>
@@ -77,8 +99,8 @@
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                     <i class="fa-solid fa-clipboard-list text-xl" aria-hidden="true"></i>
                 </div>
-                <h2 class="mt-4 font-extrabold text-slate-900">No governance activity found</h2>
-                <p class="mt-1 text-sm text-slate-500">Recorded organization and branch role changes will appear here.</p>
+                <h2 id="audit-empty-title" class="mt-4 font-extrabold text-slate-900">No governance activity found</h2>
+                <p id="audit-empty-message" class="mt-1 text-sm text-slate-500">Role assignments, ownership transfers and invitation events will appear here.</p>
             </div>
 
             <div class="mt-6 flex justify-center">
@@ -102,6 +124,8 @@
             hasMore: false,
             canViewReasons: false,
             items: [],
+            searchText: '',
+            actionFilter: 'all',
             loading: false
         };
 
@@ -133,9 +157,21 @@
             }).format(date) + ' EAT';
         }
 
+        function eventCategory(item) {
+            const action = String(item.action || '');
+            if (/_invitation_(accepted|revoked|expired)$/.test(action)) return 'Invitations';
+            if (action === 'organization_owner_transferred' || /^(organization|branch)_role_(grant|suspend|reactivate|revoke)$/.test(action)) {
+                return 'Roles & ownership';
+            }
+            return 'Other activity';
+        }
+
         function eventIcon(action) {
             const value = String(action || '');
-            if (value.includes('owner_transferred')) return 'fa-arrow-right-arrow-left';
+            if (value === 'organization_owner_transferred') return 'fa-arrow-right-arrow-left';
+            if (value.endsWith('_invitation_accepted')) return 'fa-envelope-circle-check';
+            if (value.endsWith('_invitation_revoked')) return 'fa-envelope-circle-xmark';
+            if (value.endsWith('_invitation_expired')) return 'fa-clock';
             if (value.includes('revoke')) return 'fa-user-minus';
             if (value.includes('suspend')) return 'fa-user-lock';
             if (value.includes('reactivate')) return 'fa-user-check';
@@ -146,34 +182,120 @@
         function eventTitle(item) {
             const action = String(item.action || '');
             if (action === 'organization_owner_transferred') return 'Organization ownership transferred';
+
+            const invitation = action.match(/^(organization|branch)_invitation_(accepted|revoked|expired)$/);
+            if (invitation) {
+                const scope = invitation[1] === 'branch' ? 'Branch' : 'Organization';
+                return scope + ' invitation ' + humanize(invitation[2]);
+            }
+
             const match = action.match(/^(organization|branch)_role_(grant|suspend|reactivate|revoke)$/);
-            if (!match) return 'Governance activity recorded';
+            if (!match) return 'Other governance activity recorded';
             const scope = match[1] === 'branch' ? 'Branch' : 'Organization';
-            return scope + ' ' + humanize(match[2]) + ' · ' + humanize(item.role_code || 'role');
+            return scope + ' role ' + humanize(match[2]) + ' · ' + humanize(item.role_code || 'role');
+        }
+
+        function dayKey(value) {
+            if (!value || Number.isNaN(new Date(value).getTime())) return 'unknown';
+            return new Intl.DateTimeFormat('en-CA', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                timeZone: 'Africa/Kampala'
+            }).format(new Date(value));
+        }
+
+        function dayHeading(value) {
+            if (!value || Number.isNaN(new Date(value).getTime())) return 'Date unavailable';
+            const key = dayKey(value);
+            if (key === dayKey(Date.now())) return 'Today';
+            if (key === dayKey(Date.now() - 86400000)) return 'Yesterday';
+            return new Intl.DateTimeFormat('en-UG', {
+                dateStyle: 'full',
+                timeZone: 'Africa/Kampala'
+            }).format(new Date(value));
+        }
+
+        function visibleItems() {
+            const query = state.searchText.trim().toLowerCase();
+            return state.items.filter((item) => {
+                const category = eventCategory(item);
+                if (state.actionFilter === 'roles' && category !== 'Roles & ownership') return false;
+                if (state.actionFilter === 'invitations' && category !== 'Invitations') return false;
+                if (!query) return true;
+                const haystack = [
+                    eventTitle(item),
+                    item.actor_name,
+                    item.target_name,
+                    item.branch_name,
+                    humanize(item.role_code || ''),
+                    item.reason
+                ].join(' ').toLowerCase();
+                return haystack.includes(query);
+            });
         }
 
         function renderEvent(item) {
-            const branch = item.branch_name ? '<span class="audit-badge"><i class="fa-solid fa-code-branch mr-1" aria-hidden="true"></i>' + escapeHtml(item.branch_name) + '</span>' : '';
+            const category = '<span class="audit-badge">' + escapeHtml(eventCategory(item)) + '</span>';
+            const branch = item.branch_name
+                ? '<span class="audit-badge"><i class="fa-solid fa-code-branch mr-1" aria-hidden="true"></i>' + escapeHtml(item.branch_name) + '</span>'
+                : '';
             const role = item.role_code ? '<span class="audit-badge">' + escapeHtml(humanize(item.role_code)) + '</span>' : '';
             const reason = state.canViewReasons && item.reason
                 ? '<div class="mt-3"><p class="audit-label mb-1">Recorded reason</p><div class="audit-reason">' + escapeHtml(item.reason) + '</div></div>'
                 : '';
+            const actor = escapeHtml(item.actor_name || 'Unavailable account');
+            const target = item.target_name && item.target_name !== item.actor_name
+                ? ' · For <span class="font-bold text-slate-800">' + escapeHtml(item.target_name) + '</span>'
+                : '';
+            const actorLine = item.action?.endsWith('_invitation_accepted')
+                ? 'Accepted by <span class="font-bold text-slate-800">' + escapeHtml(item.target_name || item.actor_name || 'Unavailable account') + '</span>'
+                : 'Recorded by <span class="font-bold text-slate-800">' + actor + '</span>' + target;
             return '<article class="audit-card p-4 sm:p-5">' +
                 '<div class="flex items-start gap-3">' +
                 '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fa-solid ' + eventIcon(item.action) + '" aria-hidden="true"></i></div>' +
                 '<div class="min-w-0 flex-1">' +
                 '<div class="flex flex-wrap items-start justify-between gap-2"><h2 class="font-extrabold text-slate-950">' + escapeHtml(eventTitle(item)) + '</h2><time class="shrink-0 text-xs font-semibold text-slate-500">' + escapeHtml(formatTime(item.occurred_at)) + '</time></div>' +
-                '<p class="mt-1 text-sm text-slate-600">Recorded by <span class="font-bold text-slate-800">' + escapeHtml(item.actor_name || 'Unavailable account') + '</span>' +
-                (item.target_name ? ' · For <span class="font-bold text-slate-800">' + escapeHtml(item.target_name) + '</span>' : '') + '</p>' +
-                '<div class="mt-3 flex flex-wrap gap-2">' + branch + role + '</div>' +
+                '<p class="mt-1 text-sm text-slate-600">' + actorLine + '</p>' +
+                '<div class="mt-3 flex flex-wrap gap-2">' + category + branch + role + '</div>' +
                 reason +
                 '</div></div></article>';
         }
 
         function renderItems() {
-            el('audit-events').innerHTML = state.items.map(renderEvent).join('');
-            el('audit-result-count').textContent = state.items.length + (state.items.length === 1 ? ' event loaded' : ' events loaded');
-            el('audit-empty').classList.toggle('hidden', state.items.length > 0);
+            const items = visibleItems();
+            const groups = [];
+            const byDay = new Map();
+            items.forEach((item) => {
+                const key = dayKey(item.occurred_at);
+                if (!byDay.has(key)) {
+                    const group = { key, value: item.occurred_at, items: [] };
+                    byDay.set(key, group);
+                    groups.push(group);
+                }
+                byDay.get(key).items.push(item);
+            });
+
+            el('audit-events').innerHTML = groups.map((group) =>
+                '<section class="space-y-3" aria-label="' + escapeHtml(dayHeading(group.value)) + '">' +
+                '<div class="sticky top-2 z-10 flex items-center gap-3 py-1"><h2 class="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-slate-600">' +
+                escapeHtml(dayHeading(group.value)) + '</h2><div class="h-px flex-1 bg-slate-200"></div><span class="text-xs font-semibold text-slate-400">' +
+                group.items.length + (group.items.length === 1 ? ' event' : ' events') + '</span></div>' +
+                group.items.map(renderEvent).join('') +
+                '</section>'
+            ).join('');
+
+            el('audit-result-count').textContent = state.items.length
+                ? items.length + ' matching · ' + state.items.length + ' loaded'
+                : 'No events loaded';
+            el('audit-empty').classList.toggle('hidden', items.length > 0);
+            if (items.length === 0) {
+                const hasLoadedItems = state.items.length > 0;
+                el('audit-empty-title').textContent = hasLoadedItems ? 'No matching activity' : 'No governance activity found';
+                el('audit-empty-message').textContent = hasLoadedItems
+                    ? 'Try another search term or choose a different activity type.'
+                    : 'Role assignments, ownership transfers and invitation events will appear here.';
+            }
             el('audit-load-more').classList.toggle('hidden', !state.hasMore);
         }
 
@@ -252,6 +374,14 @@
                     void loadAuditPage(false);
                 });
                 el('audit-load-more').addEventListener('click', () => void loadAuditPage(true));
+                el('audit-search').addEventListener('input', () => {
+                    state.searchText = el('audit-search').value || '';
+                    renderItems();
+                });
+                el('audit-type-filter').addEventListener('change', () => {
+                    state.actionFilter = el('audit-type-filter').value || 'all';
+                    renderItems();
+                });
                 state.selectedOrganizationId = state.options[0].organization_id;
                 select.value = state.selectedOrganizationId;
                 el('audit-loading').classList.add('hidden');
