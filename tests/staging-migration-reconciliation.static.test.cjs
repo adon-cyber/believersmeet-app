@@ -33,6 +33,47 @@ test('PostgreSQL 17 runtime test verifies behavior and idempotent replay', () =>
   assert.match(sql, /Expected exactly four canonical updated_at triggers/);
 });
 
+
+test('legacy ministry migrations preserve the ordered volunteer archive and group-chat transition', () => {
+  const roleAccess = read('supabase/migrations/20261222140000_role_access_ministry_operations.sql');
+  const platformUx = read('supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql');
+  const integration = read('supabase/migrations/20261222160000_platform_ministry_integration_hardening.sql');
+  const m2Groups = read('supabase/migrations/20261229260000_m2_branch_scoped_groups_attendance.sql');
+
+  assert.match(roleAccess, /ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false/);
+  assert.match(roleAccess, /ADD COLUMN IF NOT EXISTS archived_at timestamptz/);
+  assert.match(roleAccess, /CREATE OR REPLACE FUNCTION private\\.archive_past_volunteer_slot_before_write\\(\\)/);
+  assert.match(roleAccess, /CREATE TRIGGER trg_archive_past_volunteer_slot_before_write/);
+  assert.match(roleAccess, /CREATE OR REPLACE FUNCTION public\\.archive_past_church_volunteer_slots\\(\\)/);
+  assert.match(roleAccess, /bm-archive-past-volunteer-slots/);
+  assert.match(roleAccess, /AT TIME ZONE 'Africa\\/Kampala'/);
+
+  assert.match(platformUx, /CREATE OR REPLACE FUNCTION private\\.can_access_group_chat\\(p_group_id uuid\\)/);
+  assert.match(platformUx, /CREATE OR REPLACE FUNCTION private\\.can_reply_to_group_message\\(/);
+  assert.match(platformUx, /reply_to_message_id/);
+
+  assert.match(integration, /to_regprocedure\\('private\\.can_access_group_chat\\(uuid\\)'\\)/);
+  assert.match(integration, /to_regprocedure\\('public\\.can_access_group_chat\\(uuid\\)'\\)/);
+  assert.match(integration, /attname = 'is_archived'/);
+  assert.match(integration, /roster\\.is_archived IS FALSE/);
+
+  assert.ok(
+    roleAccess.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat')
+      < platformUx.indexOf('CREATE OR REPLACE FUNCTION private.can_access_group_chat'),
+    'the first group-chat policy must precede the private UX authorization layer'
+  );
+  assert.ok(
+    platformUx.indexOf('CREATE OR REPLACE FUNCTION private.can_access_group_chat')
+      < integration.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat'),
+    'the canonical public delegate must be installed after both source functions'
+  );
+  assert.ok(
+    integration.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat')
+      < m2Groups.indexOf('CREATE OR REPLACE FUNCTION public.can_access_group_chat'),
+    'M2 branch-scoped group authorization must replace the legacy church-scoped gate later'
+  );
+});
+
 test('release workflow composes the M2, affiliation, EAT, P3 and P4.5 PG17 gates', () => {
   const workflow = read('.github/workflows/staging-release-migration-validation.yml');
   for (const workflowName of [
