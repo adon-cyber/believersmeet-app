@@ -383,8 +383,20 @@ SELECT public.benevolence_record_distribution(
     NULL,500,'UGX','mobile_money','confirmed',NULL,'Assistance delivered after Accounting journal was posted and linked.'
 );
 
+DO $authenticated_private_denial$
+DECLARE v_denied boolean := false;
+BEGIN
+    BEGIN
+        PERFORM * FROM private.benevolence_cases;
+    EXCEPTION WHEN insufficient_privilege THEN v_denied := true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Direct private case table access was not denied.'; END IF;
+END;
+$authenticated_private_denial$;
+
+RESET ROLE;
 DO $final_assertions$
-DECLARE v_case_status text; v_award_status text; v_count integer; v_denied boolean := false;
+DECLARE v_case_status text; v_award_status text; v_count integer;
 BEGIN
     SELECT status INTO v_case_status FROM private.benevolence_cases
      WHERE id=pg_catalog.current_setting('test.financial_case')::uuid;
@@ -394,24 +406,12 @@ BEGIN
         RAISE EXCEPTION 'Financial case/award should be fulfilled after linked journal and delivery.';
     END IF;
 
-    BEGIN
-        PERFORM * FROM private.benevolence_cases;
-    EXCEPTION WHEN insufficient_privilege THEN v_denied := true;
-    END;
-    IF NOT v_denied THEN RAISE EXCEPTION 'Direct private case table access was not denied.'; END IF;
-END;
-$final_assertions$;
-
-RESET ROLE;
-DO $audit_assertion$
-DECLARE v_count integer;
-BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_count
       FROM private.benevolence_audit_log
      WHERE action IN ('request_submitted','case_assessed','support_award_prepared','case_approve','support_distribution_recorded');
     IF v_count < 8 THEN RAISE EXCEPTION 'Expected append-only Benevolence audit evidence; found %.',v_count; END IF;
 END;
-$audit_assertion$;
+$final_assertions$;
 
 SET ROLE anon;
 DO $anon_denial$
