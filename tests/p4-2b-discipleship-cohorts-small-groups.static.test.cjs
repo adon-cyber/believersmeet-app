@@ -88,6 +88,7 @@ test('facilitators require explicit cohort assignment; group leadership alone do
 
 test('facilitator and branch manager read models expose aggregates, not participant identities', () => {
   const admin = functionSection('public.list_my_discipleship_cohort_admin_workspace');
+  assert.match(admin, /access_current/);
   const facilitator = functionSection('public.list_my_discipleship_facilitated_cohorts');
   for (const section of [admin, facilitator]) {
     assert.match(section, /active_participants/);
