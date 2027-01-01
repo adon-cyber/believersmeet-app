@@ -48,7 +48,7 @@ test('adult verification is branch-scoped, fail-closed and requires two differen
     assert.match(functionSection('private.discipleship_user_is_verified_adult_member'), /request_status = 'verified'/);
     assert.match(functionSection('private.discipleship_user_is_verified_adult_member'), /private\.discipleship_user_is_eligible_branch_member/);
     assert.match(functionSection('public.review_my_discipleship_adult_verification'), /v_request\.first_reviewer_id = v_actor_id/);
-    assert.match(functionSection('public.review_my_discipleship_adult_verification'), /v_actor_id = v_request\\.subject_user_id/);
+    assert.match(functionSection('public.review_my_discipleship_adult_verification'), /v_actor_id = v_request\.subject_user_id/);
     assert.match(functionSection('private.discipleship_user_is_branch_admin'), /role_code = 'branch_admin'/);
 });
 
@@ -93,7 +93,8 @@ test('public verification RPCs use SECURITY DEFINER, empty search_path and authe
         assert.match(section, /SECURITY DEFINER/);
         assert.match(section, /SET search_path = ''/);
         const signature = name + '(' + args + ')';
-        assert.match(migration, new RegExp('REVOKE ALL ON FUNCTION ' + name.replaceAll('.', '\\\\.') + '\\\\(' + args.replaceAll(',', ',') + '\\\\)\\\\s+FROM PUBLIC, anon'));
+        const escapedName = name.replaceAll('.', String.raw`\.`);
+        assert.match(migration, new RegExp(String.raw`REVOKE ALL ON FUNCTION ${escapedName}\(${args}\)\s+FROM PUBLIC, anon`));
         assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION ' + signature + ' TO authenticated'));
     }
     assert.match(functionSection('public.list_my_discipleship_adult_verification_requests'), /private\.discipleship_user_is_branch_admin/);
