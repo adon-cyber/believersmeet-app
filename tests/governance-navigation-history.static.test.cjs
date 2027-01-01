@@ -46,6 +46,13 @@ test('Governance History has matching local navigation and returns to Governance
     assert.match(history, /aria-current="page"[^>]*>[\s\S]*?Governance history/);
 });
 
+test('Auditor-only organizations do not show links to the Owner/Administrator Governance Overview', () => {
+    assert.match(history, /function syncGovernanceOverviewLinks\(\)/);
+    assert.match(history, /roles\.some\(\(role\) => role === 'owner' \|\| role === 'administrator'\)/);
+    assert.match(history, /audit-overview-link'\)\.hidden = !canOpenOverview/);
+    assert.match(history, /audit-back-link'\)\.hidden = !canOpenOverview/);
+});
+
 test('History gives explicit titles and categories to role, ownership and invitation events', () => {
     assert.match(history, /organization_owner_transferred/);
     assert.match(history, /\^\(organization\|branch\)_invitation_\(accepted\|revoked\|expired\)\$/);
