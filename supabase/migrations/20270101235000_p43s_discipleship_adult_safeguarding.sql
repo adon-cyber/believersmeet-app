@@ -341,6 +341,7 @@ DECLARE
     v_actor_id uuid := auth.uid();
     v_organization_id uuid;
     v_eligibility private.discipleship_adult_eligibility%ROWTYPE;
+    v_assignment record;
 BEGIN
     IF v_actor_id IS NULL OR p_church_id IS NULL OR p_user_id IS NULL
        OR p_user_id = v_actor_id
@@ -400,6 +401,28 @@ BEGIN
         v_actor_id, 'verification_revoked',
         pg_catalog.jsonb_build_object('revocation_code', p_revocation_code)
     );
+
+    -- Close every open mentorship involving this member in this exact branch.
+    -- Reuse the existing audited lifecycle RPC so active assignments receive a
+    -- consent-revoked event and all open assignments receive an ended snapshot.
+    FOR v_assignment IN
+        SELECT assignment.id
+          FROM private.discipleship_mentor_assignments AS assignment
+         WHERE assignment.organization_id = v_organization_id
+           AND assignment.church_id = p_church_id
+           AND assignment.assignment_status IN ('proposed', 'mentor_accepted', 'active')
+           AND (
+                assignment.learner_user_id = p_user_id
+                OR assignment.mentor_user_id = p_user_id
+           )
+         ORDER BY assignment.id
+         FOR UPDATE
+    LOOP
+        PERFORM public.end_my_discipleship_mentor_assignment(
+            v_assignment.id,
+            'Adult eligibility verification revoked.'
+        );
+    END LOOP;
 
     RETURN pg_catalog.jsonb_build_object('status', 'revoked');
 END;
@@ -1064,6 +1087,16 @@ BEGIN
                         assignment.organization_id,
                         assignment.church_id
                     )
+                    AND private.discipleship_user_is_verified_adult(
+                        assignment.learner_user_id,
+                        assignment.organization_id,
+                        assignment.church_id
+                    )
+                    AND private.discipleship_user_is_verified_adult(
+                        assignment.mentor_user_id,
+                        assignment.organization_id,
+                        assignment.church_id
+                    )
                     AND private.discipleship_mentor_assignment_has_current_consent(assignment.id)
                 ),
                 'consent_scopes', CASE
@@ -1097,13 +1130,7 @@ BEGIN
         END
      WHERE assignment.church_id = p_church_id
        AND (assignment.learner_user_id = v_actor_id
-            OR assignment.mentor_user_id = v_actor_id)
-       AND private.discipleship_user_is_verified_adult(
-            assignment.learner_user_id, assignment.organization_id, assignment.church_id
-       )
-       AND private.discipleship_user_is_verified_adult(
-            assignment.mentor_user_id, assignment.organization_id, assignment.church_id
-       );
+            OR assignment.mentor_user_id = v_actor_id);
 
     RETURN v_items;
 END;
@@ -1170,6 +1197,12 @@ BEGIN
                     AND private.discipleship_user_is_eligible_branch_member(
                         assignment.mentor_user_id, v_organization_id, p_church_id
                     )
+                    AND private.discipleship_user_is_verified_adult(
+                        assignment.learner_user_id, v_organization_id, p_church_id
+                    )
+                    AND private.discipleship_user_is_verified_adult(
+                        assignment.mentor_user_id, v_organization_id, p_church_id
+                    )
                 )
             )
             ORDER BY assignment.proposed_at DESC, assignment.id
@@ -1189,13 +1222,7 @@ BEGIN
        AND course_version.organization_id = publication.organization_id
        AND course_version.curriculum_id = publication.curriculum_id
      WHERE assignment.organization_id = v_organization_id
-       AND assignment.church_id = p_church_id
-       AND private.discipleship_user_is_verified_adult(
-            assignment.learner_user_id, v_organization_id, p_church_id
-       )
-       AND private.discipleship_user_is_verified_adult(
-            assignment.mentor_user_id, v_organization_id, p_church_id
-       );
+       AND assignment.church_id = p_church_id;
 
     RETURN pg_catalog.jsonb_build_object(
         'organization_id', v_organization_id,
