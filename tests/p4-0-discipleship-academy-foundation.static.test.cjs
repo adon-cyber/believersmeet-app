@@ -17,7 +17,7 @@ test('P4.0 migration requires the explicit M2 membership and P3.1 role foundatio
   assert.match(migration, /branch_memberships/);
   assert.match(migration, /profile_status_snapshot/);
   assert.match(migration, /manage_my_branch_role_assignment\\(uuid,uuid,uuid,text,text,text\\)/);
-  assert.match(migration, /P4\\.0-A requires the M2 organization, membership and P3\\.1 audit\\/role foundations/);
+  assert.ok(migration.includes('P4.0-A requires the M2 organization, membership and P3.1 audit/role foundations.'));
 });
 
 test('Discipleship coordinator is an explicit, auditable branch role', () => {
