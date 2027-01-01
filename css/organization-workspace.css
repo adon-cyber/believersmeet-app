@@ -12,10 +12,6 @@ body.bm-org-workspace main {
   margin-inline: auto;
   padding: 28px clamp(16px, 2.4vw, 36px) 56px;
 }
-body.bm-org-workspace main,
-body.bm-org-workspace main * {
-  font-family: inherit;
-}
 body.bm-org-workspace .bm-gov-card,
 body.bm-org-workspace .audit-card,
 body.bm-org-workspace .bm-collab-card,
