@@ -1256,8 +1256,881 @@ BEGIN
             OR answer.value->>'question_key' IS NULL
             OR answer.value->>'option_key' IS NULL
             OR (answer.value->>'question_key') !~ '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}
+    ) THEN
+        RAISE EXCEPTION 'Each answer must contain only a valid question key and option key.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT pg_catalog.count(*)::integer,
+           pg_catalog.count(DISTINCT answer.value->>'question_key')::integer
+      INTO v_answer_count, v_distinct_answer_count
+      FROM pg_catalog.jsonb_array_elements(p_answers) AS answer(value);
+
+    IF v_answer_count <> v_question_count
+       OR v_distinct_answer_count <> v_question_count THEN
+        RAISE EXCEPTION 'Each assessment question must be answered exactly once.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.jsonb_array_elements(p_answers) AS answer(value)
+         WHERE NOT EXISTS (
+             SELECT 1
+               FROM pg_catalog.jsonb_array_elements(v_questions) AS question(value)
+              WHERE question.value->>'question_key' = answer.value->>'question_key'
+                AND EXISTS (
+                    SELECT 1
+                      FROM pg_catalog.jsonb_array_elements(question.value->'options') AS option(value)
+                     WHERE option.value->>'option_key' = answer.value->>'option_key'
+                )
+         )
+    ) THEN
+        RAISE EXCEPTION 'An answer references an unknown question or option.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT pg_catalog.count(*) FILTER (
+               WHERE answer.value->>'option_key' = question.value->>'correct_option_key'
+           )::integer
+      INTO v_correct_count
+      FROM pg_catalog.jsonb_array_elements(v_questions) AS question(value)
+      JOIN pg_catalog.jsonb_array_elements(p_answers) AS answer(value)
+        ON answer.value->>'question_key' = question.value->>'question_key';
+
+    v_score := pg_catalog.floor((v_correct_count::numeric * 100) / v_question_count)::integer;
+    v_passed := v_score >= v_pass_percentage;
+
+    INSERT INTO private.discipleship_assessment_attempt_answers (
+        attempt_id, question_key, selected_option_key
+    )
+    SELECT p_attempt_id,
+           answer.value->>'question_key',
+           answer.value->>'option_key'
+      FROM pg_catalog.jsonb_array_elements(p_answers) AS answer(value);
+
+    UPDATE private.discipleship_assessment_attempts
+       SET attempt_status = 'submitted',
+           score_percentage = v_score,
+           passed = v_passed,
+           submitted_at = pg_catalog.statement_timestamp()
+     WHERE id = p_attempt_id
+       AND attempt_status = 'in_progress';
+
+    INSERT INTO private.discipleship_audit_events (
+        organization_id, church_id, actor_user_id, target_user_id,
+        curriculum_id, publication_id, enrolment_id, action, details
+    )
+    VALUES (
+        v_attempt.organization_id, v_attempt.church_id,
+        v_actor_id, v_actor_id, v_attempt.curriculum_id,
+        v_attempt.publication_id, v_attempt.enrolment_id,
+        'assessment_attempt_submitted',
+        pg_catalog.jsonb_build_object(
+            'assessment_id', v_attempt.assessment_definition_id,
+            'attempt_id', v_attempt.id,
+            'attempt_number', v_attempt.attempt_number,
+            'score_percentage', v_score,
+            'passed', v_passed
+        )
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'status', 'submitted',
+        'attempt_id', p_attempt_id,
+        'attempt_number', v_attempt.attempt_number,
+        'score_percentage', v_score,
+        'passed', v_passed,
+        'question_count', v_question_count
+    );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_assessment_attempts(
+    p_enrolment_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_enrolment record;
+    v_attempts jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_enrolment_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to view your assessment history.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT enrolment.organization_id, enrolment.church_id, enrolment.id
+      INTO v_enrolment
+      FROM private.discipleship_enrolments AS enrolment
+     WHERE enrolment.id = p_enrolment_id
+       AND enrolment.learner_user_id = v_actor_id;
+
+    IF NOT FOUND OR NOT private.discipleship_user_is_eligible_branch_member(
+        v_actor_id, v_enrolment.organization_id, v_enrolment.church_id
+    )
+       OR NOT private.discipleship_user_is_verified_adult_member(
+            v_actor_id, v_enrolment.organization_id, v_enrolment.church_id
+       ) THEN
+        RAISE EXCEPTION 'This assessment history is unavailable.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'attempt_id', attempt.id,
+                'assessment_id', attempt.assessment_definition_id,
+                'attempt_number', attempt.attempt_number,
+                'attempt_status', attempt.attempt_status,
+                'question_count', attempt.question_count,
+                'score_percentage', attempt.score_percentage,
+                'passed', attempt.passed,
+                'started_at', attempt.started_at,
+                'submitted_at', attempt.submitted_at
+            )
+            ORDER BY attempt.attempt_number DESC
+        ),
+        '[]'::jsonb
+    )
+      INTO v_attempts
+      FROM private.discipleship_assessment_attempts AS attempt
+     WHERE attempt.enrolment_id = p_enrolment_id
+       AND attempt.learner_user_id = v_actor_id;
+
+    RETURN v_attempts;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_my_discipleship_assessment_attempt(p_attempt_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_attempt record;
+    v_answers jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_attempt_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to view your assessment attempt.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT attempt.*,
+           definition.title AS assessment_title,
+           definition.questions
+      INTO v_attempt
+      FROM private.discipleship_assessment_attempts AS attempt
+      JOIN private.discipleship_assessment_definitions AS definition
+        ON definition.id = attempt.assessment_definition_id
+       AND definition.organization_id = attempt.organization_id
+       AND definition.curriculum_id = attempt.curriculum_id
+       AND definition.course_version_id = attempt.course_version_id
+     WHERE attempt.id = p_attempt_id
+       AND attempt.learner_user_id = v_actor_id;
+
+    IF NOT FOUND OR NOT private.discipleship_user_is_eligible_branch_member(
+        v_actor_id, v_attempt.organization_id, v_attempt.church_id
+    )
+       OR NOT private.discipleship_user_is_verified_adult_member(
+            v_actor_id, v_attempt.organization_id, v_attempt.church_id
+       ) THEN
+        RAISE EXCEPTION 'This assessment attempt is unavailable.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'question_key', question.value->>'question_key',
+                'prompt', question.value->>'prompt',
+                'selected_option_key', answer.selected_option_key,
+                'selected_option_label', selected_option.value->>'label'
+            )
+            ORDER BY question.ordinality
+        ),
+        '[]'::jsonb
+    )
+      INTO v_answers
+      FROM pg_catalog.jsonb_array_elements(v_attempt.questions)
+           WITH ORDINALITY AS question(value, ordinality)
+      LEFT JOIN private.discipleship_assessment_attempt_answers AS answer
+        ON answer.attempt_id = v_attempt.id
+       AND answer.question_key = question.value->>'question_key'
+      LEFT JOIN LATERAL pg_catalog.jsonb_array_elements(question.value->'options')
+           AS selected_option(value)
+        ON selected_option.value->>'option_key' = answer.selected_option_key;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'attempt_id', v_attempt.id,
+        'assessment_id', v_attempt.assessment_definition_id,
+        'assessment_title', v_attempt.assessment_title,
+        'attempt_number', v_attempt.attempt_number,
+        'attempt_status', v_attempt.attempt_status,
+        'question_count', v_attempt.question_count,
+        'score_percentage', v_attempt.score_percentage,
+        'passed', v_attempt.passed,
+        'started_at', v_attempt.started_at,
+        'submitted_at', v_attempt.submitted_at,
+        'answers', v_answers
+    );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_mentor_candidates(p_church_id uuid)
+RETURNS TABLE(user_id uuid, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_organization_id uuid;
+BEGIN
+    IF v_actor_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and select an active branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT branch.organization_id
+      INTO v_organization_id
+      FROM public.church_organization_branches AS branch
+      JOIN public.churches AS church ON church.id = branch.church_id
+     WHERE branch.church_id = p_church_id
+       AND branch.branch_status = 'approved'
+       AND church.status = 'approved';
+
+    IF NOT FOUND OR NOT private.discipleship_user_can_manage_branch(
+        v_actor_id, v_organization_id, p_church_id
+    ) THEN
+        RAISE EXCEPTION 'Only an authorized Academy manager may propose mentorship in this branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT profile.id,
+           COALESCE(
+               NULLIF(profile.display_name, ''),
+               NULLIF(profile.full_name, ''),
+               'Member'
+           ) AS display_name
+      FROM public.profiles AS profile
+     WHERE profile.role IS DISTINCT FROM 'super_admin'
+       AND private.discipleship_user_is_eligible_branch_member(
+            profile.id, v_organization_id, p_church_id
+       )
+       AND private.discipleship_user_is_verified_adult_member(
+            profile.id, v_organization_id, p_church_id
+       )
+     ORDER BY display_name, profile.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_mentor_learner_candidates(p_publication_id uuid)
+RETURNS TABLE(user_id uuid, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_publication private.discipleship_branch_publications%ROWTYPE;
+BEGIN
+    SELECT publication.* INTO v_publication
+      FROM private.discipleship_branch_publications AS publication
+     WHERE publication.id = p_publication_id;
+
+    IF NOT FOUND OR v_actor_id IS NULL
+       OR NOT private.discipleship_user_can_manage_branch(
+            v_actor_id, v_publication.organization_id, v_publication.church_id
+       ) THEN
+        RAISE EXCEPTION 'You are not authorized to select mentorship learners for this course.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT DISTINCT learner.id,
+           COALESCE(NULLIF(learner.display_name, ''),
+                    NULLIF(learner.full_name, ''), 'Member') AS display_name
+      FROM private.discipleship_enrolments AS enrolment
+      JOIN public.profiles AS learner ON learner.id = enrolment.learner_user_id
+     WHERE enrolment.organization_id = v_publication.organization_id
+       AND enrolment.church_id = v_publication.church_id
+       AND enrolment.publication_id = p_publication_id
+       AND enrolment.enrolment_status IN ('active', 'completed')
+       AND private.discipleship_user_is_eligible_branch_member(
+            learner.id, v_publication.organization_id, v_publication.church_id
+       )
+       AND private.discipleship_user_is_verified_adult_member(
+            learner.id, v_publication.organization_id, v_publication.church_id
+       )
+     ORDER BY display_name, learner.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_certificate_eligibility(p_church_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_organization_id uuid;
+    v_eligibility jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and select a branch to review certificate eligibility.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT branch.organization_id
+      INTO v_organization_id
+      FROM public.church_organization_branches AS branch
+      JOIN public.churches AS church ON church.id = branch.church_id
+     WHERE branch.church_id = p_church_id
+       AND branch.branch_status = 'approved'
+       AND church.status = 'approved';
+
+    IF NOT FOUND OR NOT private.discipleship_user_is_eligible_branch_member(
+        v_actor_id, v_organization_id, p_church_id
+    )
+       OR NOT private.discipleship_user_is_verified_adult_member(
+            v_actor_id, v_organization_id, p_church_id
+       ) THEN
+        RAISE EXCEPTION 'You are not an eligible member of this branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'enrolment_id', enrolment.id,
+                'publication_id', publication.id,
+                'course_title', version.course_title,
+                'version_number', version.version_number,
+                'enrolment_status', enrolment.enrolment_status,
+                'completed_lessons', (
+                    SELECT pg_catalog.count(*)::integer
+                      FROM private.discipleship_lesson_progress AS progress
+                     WHERE progress.enrolment_id = enrolment.id
+                       AND progress.progress_status = 'completed'
+                ),
+                'total_lessons', private.discipleship_course_lesson_count(version.content),
+                'assessment_required', definition.id IS NOT NULL,
+                'latest_assessment_passed', latest_assessment.passed,
+                'certificate_status', current_certificate.certificate_status,
+                'certificate_id', current_certificate.id,
+                'eligible', (
+                    enrolment.enrolment_status = 'completed'
+                    AND private.discipleship_course_lesson_count(version.content) > 0
+                    AND (
+                        SELECT pg_catalog.count(*)::integer
+                          FROM private.discipleship_lesson_progress AS progress
+                         WHERE progress.enrolment_id = enrolment.id
+                           AND progress.progress_status = 'completed'
+                    ) = private.discipleship_course_lesson_count(version.content)
+                    AND (
+                        definition.id IS NULL
+                        OR latest_assessment.passed IS TRUE
+                    )
+                    AND current_certificate.id IS NULL
+                )
+            )
+            ORDER BY enrolment.completed_at DESC NULLS LAST, version.course_title
+        ),
+        '[]'::jsonb
+    )
+      INTO v_eligibility
+      FROM private.discipleship_enrolments AS enrolment
+      JOIN private.discipleship_branch_publications AS publication
+        ON publication.id = enrolment.publication_id
+       AND publication.organization_id = enrolment.organization_id
+       AND publication.church_id = enrolment.church_id
+      JOIN private.discipleship_course_versions AS version
+        ON version.id = publication.course_version_id
+       AND version.organization_id = publication.organization_id
+       AND version.curriculum_id = publication.curriculum_id
+      LEFT JOIN private.discipleship_assessment_definitions AS definition
+        ON definition.organization_id = version.organization_id
+       AND definition.curriculum_id = version.curriculum_id
+       AND definition.course_version_id = version.id
+      LEFT JOIN LATERAL (
+          SELECT attempt.id, attempt.passed
+            FROM private.discipleship_assessment_attempts AS attempt
+           WHERE attempt.assessment_definition_id = definition.id
+             AND attempt.enrolment_id = enrolment.id
+             AND attempt.attempt_status = 'submitted'
+           ORDER BY attempt.attempt_number DESC, attempt.submitted_at DESC
+           LIMIT 1
+      ) AS latest_assessment ON true
+      LEFT JOIN LATERAL (
+          SELECT certificate.id, certificate.certificate_status
+            FROM private.discipleship_certificates AS certificate
+           WHERE certificate.enrolment_id = enrolment.id
+           ORDER BY certificate.issued_at DESC, certificate.id DESC
+           LIMIT 1
+      ) AS current_certificate ON true
+     WHERE enrolment.organization_id = v_organization_id
+       AND enrolment.church_id = p_church_id
+       AND enrolment.learner_user_id = v_actor_id
+       AND enrolment.enrolment_status = 'completed';
+
+    RETURN v_eligibility;
+END;
+$function$;
+
+COMMIT;
 
             OR (answer.value->>'option_key') !~ '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}
+    ) THEN
+        RAISE EXCEPTION 'Each answer must contain only a valid question key and option key.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT pg_catalog.count(*)::integer,
+           pg_catalog.count(DISTINCT answer.value->>'question_key')::integer
+      INTO v_answer_count, v_distinct_answer_count
+      FROM pg_catalog.jsonb_array_elements(p_answers) AS answer(value);
+
+    IF v_answer_count <> v_question_count
+       OR v_distinct_answer_count <> v_question_count THEN
+        RAISE EXCEPTION 'Each assessment question must be answered exactly once.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.jsonb_array_elements(p_answers) AS answer(value)
+         WHERE NOT EXISTS (
+             SELECT 1
+               FROM pg_catalog.jsonb_array_elements(v_questions) AS question(value)
+              WHERE question.value->>'question_key' = answer.value->>'question_key'
+                AND EXISTS (
+                    SELECT 1
+                      FROM pg_catalog.jsonb_array_elements(question.value->'options') AS option(value)
+                     WHERE option.value->>'option_key' = answer.value->>'option_key'
+                )
+         )
+    ) THEN
+        RAISE EXCEPTION 'An answer references an unknown question or option.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT pg_catalog.count(*) FILTER (
+               WHERE answer.value->>'option_key' = question.value->>'correct_option_key'
+           )::integer
+      INTO v_correct_count
+      FROM pg_catalog.jsonb_array_elements(v_questions) AS question(value)
+      JOIN pg_catalog.jsonb_array_elements(p_answers) AS answer(value)
+        ON answer.value->>'question_key' = question.value->>'question_key';
+
+    v_score := pg_catalog.floor((v_correct_count::numeric * 100) / v_question_count)::integer;
+    v_passed := v_score >= v_pass_percentage;
+
+    INSERT INTO private.discipleship_assessment_attempt_answers (
+        attempt_id, question_key, selected_option_key
+    )
+    SELECT p_attempt_id,
+           answer.value->>'question_key',
+           answer.value->>'option_key'
+      FROM pg_catalog.jsonb_array_elements(p_answers) AS answer(value);
+
+    UPDATE private.discipleship_assessment_attempts
+       SET attempt_status = 'submitted',
+           score_percentage = v_score,
+           passed = v_passed,
+           submitted_at = pg_catalog.statement_timestamp()
+     WHERE id = p_attempt_id
+       AND attempt_status = 'in_progress';
+
+    INSERT INTO private.discipleship_audit_events (
+        organization_id, church_id, actor_user_id, target_user_id,
+        curriculum_id, publication_id, enrolment_id, action, details
+    )
+    VALUES (
+        v_attempt.organization_id, v_attempt.church_id,
+        v_actor_id, v_actor_id, v_attempt.curriculum_id,
+        v_attempt.publication_id, v_attempt.enrolment_id,
+        'assessment_attempt_submitted',
+        pg_catalog.jsonb_build_object(
+            'assessment_id', v_attempt.assessment_definition_id,
+            'attempt_id', v_attempt.id,
+            'attempt_number', v_attempt.attempt_number,
+            'score_percentage', v_score,
+            'passed', v_passed
+        )
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'status', 'submitted',
+        'attempt_id', p_attempt_id,
+        'attempt_number', v_attempt.attempt_number,
+        'score_percentage', v_score,
+        'passed', v_passed,
+        'question_count', v_question_count
+    );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_assessment_attempts(
+    p_enrolment_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_enrolment record;
+    v_attempts jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_enrolment_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to view your assessment history.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT enrolment.organization_id, enrolment.church_id, enrolment.id
+      INTO v_enrolment
+      FROM private.discipleship_enrolments AS enrolment
+     WHERE enrolment.id = p_enrolment_id
+       AND enrolment.learner_user_id = v_actor_id;
+
+    IF NOT FOUND OR NOT private.discipleship_user_is_eligible_branch_member(
+        v_actor_id, v_enrolment.organization_id, v_enrolment.church_id
+    )
+       OR NOT private.discipleship_user_is_verified_adult_member(
+            v_actor_id, v_enrolment.organization_id, v_enrolment.church_id
+       ) THEN
+        RAISE EXCEPTION 'This assessment history is unavailable.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'attempt_id', attempt.id,
+                'assessment_id', attempt.assessment_definition_id,
+                'attempt_number', attempt.attempt_number,
+                'attempt_status', attempt.attempt_status,
+                'question_count', attempt.question_count,
+                'score_percentage', attempt.score_percentage,
+                'passed', attempt.passed,
+                'started_at', attempt.started_at,
+                'submitted_at', attempt.submitted_at
+            )
+            ORDER BY attempt.attempt_number DESC
+        ),
+        '[]'::jsonb
+    )
+      INTO v_attempts
+      FROM private.discipleship_assessment_attempts AS attempt
+     WHERE attempt.enrolment_id = p_enrolment_id
+       AND attempt.learner_user_id = v_actor_id;
+
+    RETURN v_attempts;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_my_discipleship_assessment_attempt(p_attempt_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_attempt record;
+    v_answers jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_attempt_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in to view your assessment attempt.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT attempt.*,
+           definition.title AS assessment_title,
+           definition.questions
+      INTO v_attempt
+      FROM private.discipleship_assessment_attempts AS attempt
+      JOIN private.discipleship_assessment_definitions AS definition
+        ON definition.id = attempt.assessment_definition_id
+       AND definition.organization_id = attempt.organization_id
+       AND definition.curriculum_id = attempt.curriculum_id
+       AND definition.course_version_id = attempt.course_version_id
+     WHERE attempt.id = p_attempt_id
+       AND attempt.learner_user_id = v_actor_id;
+
+    IF NOT FOUND OR NOT private.discipleship_user_is_eligible_branch_member(
+        v_actor_id, v_attempt.organization_id, v_attempt.church_id
+    )
+       OR NOT private.discipleship_user_is_verified_adult_member(
+            v_actor_id, v_attempt.organization_id, v_attempt.church_id
+       ) THEN
+        RAISE EXCEPTION 'This assessment attempt is unavailable.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'question_key', question.value->>'question_key',
+                'prompt', question.value->>'prompt',
+                'selected_option_key', answer.selected_option_key,
+                'selected_option_label', selected_option.value->>'label'
+            )
+            ORDER BY question.ordinality
+        ),
+        '[]'::jsonb
+    )
+      INTO v_answers
+      FROM pg_catalog.jsonb_array_elements(v_attempt.questions)
+           WITH ORDINALITY AS question(value, ordinality)
+      LEFT JOIN private.discipleship_assessment_attempt_answers AS answer
+        ON answer.attempt_id = v_attempt.id
+       AND answer.question_key = question.value->>'question_key'
+      LEFT JOIN LATERAL pg_catalog.jsonb_array_elements(question.value->'options')
+           AS selected_option(value)
+        ON selected_option.value->>'option_key' = answer.selected_option_key;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'attempt_id', v_attempt.id,
+        'assessment_id', v_attempt.assessment_definition_id,
+        'assessment_title', v_attempt.assessment_title,
+        'attempt_number', v_attempt.attempt_number,
+        'attempt_status', v_attempt.attempt_status,
+        'question_count', v_attempt.question_count,
+        'score_percentage', v_attempt.score_percentage,
+        'passed', v_attempt.passed,
+        'started_at', v_attempt.started_at,
+        'submitted_at', v_attempt.submitted_at,
+        'answers', v_answers
+    );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_mentor_candidates(p_church_id uuid)
+RETURNS TABLE(user_id uuid, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_organization_id uuid;
+BEGIN
+    IF v_actor_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and select an active branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT branch.organization_id
+      INTO v_organization_id
+      FROM public.church_organization_branches AS branch
+      JOIN public.churches AS church ON church.id = branch.church_id
+     WHERE branch.church_id = p_church_id
+       AND branch.branch_status = 'approved'
+       AND church.status = 'approved';
+
+    IF NOT FOUND OR NOT private.discipleship_user_can_manage_branch(
+        v_actor_id, v_organization_id, p_church_id
+    ) THEN
+        RAISE EXCEPTION 'Only an authorized Academy manager may propose mentorship in this branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT profile.id,
+           COALESCE(
+               NULLIF(profile.display_name, ''),
+               NULLIF(profile.full_name, ''),
+               'Member'
+           ) AS display_name
+      FROM public.profiles AS profile
+     WHERE profile.role IS DISTINCT FROM 'super_admin'
+       AND private.discipleship_user_is_eligible_branch_member(
+            profile.id, v_organization_id, p_church_id
+       )
+       AND private.discipleship_user_is_verified_adult_member(
+            profile.id, v_organization_id, p_church_id
+       )
+     ORDER BY display_name, profile.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_mentor_learner_candidates(p_publication_id uuid)
+RETURNS TABLE(user_id uuid, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_publication private.discipleship_branch_publications%ROWTYPE;
+BEGIN
+    SELECT publication.* INTO v_publication
+      FROM private.discipleship_branch_publications AS publication
+     WHERE publication.id = p_publication_id;
+
+    IF NOT FOUND OR v_actor_id IS NULL
+       OR NOT private.discipleship_user_can_manage_branch(
+            v_actor_id, v_publication.organization_id, v_publication.church_id
+       ) THEN
+        RAISE EXCEPTION 'You are not authorized to select mentorship learners for this course.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT DISTINCT learner.id,
+           COALESCE(NULLIF(learner.display_name, ''),
+                    NULLIF(learner.full_name, ''), 'Member') AS display_name
+      FROM private.discipleship_enrolments AS enrolment
+      JOIN public.profiles AS learner ON learner.id = enrolment.learner_user_id
+     WHERE enrolment.organization_id = v_publication.organization_id
+       AND enrolment.church_id = v_publication.church_id
+       AND enrolment.publication_id = p_publication_id
+       AND enrolment.enrolment_status IN ('active', 'completed')
+       AND private.discipleship_user_is_eligible_branch_member(
+            learner.id, v_publication.organization_id, v_publication.church_id
+       )
+       AND private.discipleship_user_is_verified_adult_member(
+            learner.id, v_publication.organization_id, v_publication.church_id
+       )
+     ORDER BY display_name, learner.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_my_discipleship_certificate_eligibility(p_church_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_organization_id uuid;
+    v_eligibility jsonb;
+BEGIN
+    IF v_actor_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'Sign in and select a branch to review certificate eligibility.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT branch.organization_id
+      INTO v_organization_id
+      FROM public.church_organization_branches AS branch
+      JOIN public.churches AS church ON church.id = branch.church_id
+     WHERE branch.church_id = p_church_id
+       AND branch.branch_status = 'approved'
+       AND church.status = 'approved';
+
+    IF NOT FOUND OR NOT private.discipleship_user_is_eligible_branch_member(
+        v_actor_id, v_organization_id, p_church_id
+    )
+       OR NOT private.discipleship_user_is_verified_adult_member(
+            v_actor_id, v_organization_id, p_church_id
+       ) THEN
+        RAISE EXCEPTION 'You are not an eligible member of this branch.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(
+        pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'enrolment_id', enrolment.id,
+                'publication_id', publication.id,
+                'course_title', version.course_title,
+                'version_number', version.version_number,
+                'enrolment_status', enrolment.enrolment_status,
+                'completed_lessons', (
+                    SELECT pg_catalog.count(*)::integer
+                      FROM private.discipleship_lesson_progress AS progress
+                     WHERE progress.enrolment_id = enrolment.id
+                       AND progress.progress_status = 'completed'
+                ),
+                'total_lessons', private.discipleship_course_lesson_count(version.content),
+                'assessment_required', definition.id IS NOT NULL,
+                'latest_assessment_passed', latest_assessment.passed,
+                'certificate_status', current_certificate.certificate_status,
+                'certificate_id', current_certificate.id,
+                'eligible', (
+                    enrolment.enrolment_status = 'completed'
+                    AND private.discipleship_course_lesson_count(version.content) > 0
+                    AND (
+                        SELECT pg_catalog.count(*)::integer
+                          FROM private.discipleship_lesson_progress AS progress
+                         WHERE progress.enrolment_id = enrolment.id
+                           AND progress.progress_status = 'completed'
+                    ) = private.discipleship_course_lesson_count(version.content)
+                    AND (
+                        definition.id IS NULL
+                        OR latest_assessment.passed IS TRUE
+                    )
+                    AND current_certificate.id IS NULL
+                )
+            )
+            ORDER BY enrolment.completed_at DESC NULLS LAST, version.course_title
+        ),
+        '[]'::jsonb
+    )
+      INTO v_eligibility
+      FROM private.discipleship_enrolments AS enrolment
+      JOIN private.discipleship_branch_publications AS publication
+        ON publication.id = enrolment.publication_id
+       AND publication.organization_id = enrolment.organization_id
+       AND publication.church_id = enrolment.church_id
+      JOIN private.discipleship_course_versions AS version
+        ON version.id = publication.course_version_id
+       AND version.organization_id = publication.organization_id
+       AND version.curriculum_id = publication.curriculum_id
+      LEFT JOIN private.discipleship_assessment_definitions AS definition
+        ON definition.organization_id = version.organization_id
+       AND definition.curriculum_id = version.curriculum_id
+       AND definition.course_version_id = version.id
+      LEFT JOIN LATERAL (
+          SELECT attempt.id, attempt.passed
+            FROM private.discipleship_assessment_attempts AS attempt
+           WHERE attempt.assessment_definition_id = definition.id
+             AND attempt.enrolment_id = enrolment.id
+             AND attempt.attempt_status = 'submitted'
+           ORDER BY attempt.attempt_number DESC, attempt.submitted_at DESC
+           LIMIT 1
+      ) AS latest_assessment ON true
+      LEFT JOIN LATERAL (
+          SELECT certificate.id, certificate.certificate_status
+            FROM private.discipleship_certificates AS certificate
+           WHERE certificate.enrolment_id = enrolment.id
+           ORDER BY certificate.issued_at DESC, certificate.id DESC
+           LIMIT 1
+      ) AS current_certificate ON true
+     WHERE enrolment.organization_id = v_organization_id
+       AND enrolment.church_id = p_church_id
+       AND enrolment.learner_user_id = v_actor_id
+       AND enrolment.enrolment_status = 'completed';
+
+    RETURN v_eligibility;
+END;
+$function$;
+
+COMMIT;
+
 
     ) THEN
         RAISE EXCEPTION 'Each answer must contain only a valid question key and option key.'
