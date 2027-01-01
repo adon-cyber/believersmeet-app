@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Learning Cohorts | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .bm-p42b-card { border: 1px solid #e2e8f0; border-radius: 1.15rem; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,.045); }
+        .bm-p42b-field { width: 100%; border: 1px solid #cbd5e1; border-radius: .8rem; background: #fff; padding: .7rem .85rem; color: #0f172a; font-size: .875rem; }
+        .bm-p42b-field:focus { outline: 3px solid rgba(59,130,246,.18); border-color: #2563eb; }
+        .bm-p42b-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900" data-bm-active-branch-workspace="true">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20270101-p42b-cohorts-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <a href="discipleship-academy.html" class="bm-p42b-button inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Member Academy
+            </a>
+            <span id="cohort-branch-label" class="text-xs font-bold uppercase tracking-wide text-slate-500">Loading branch…</span>
+        </div>
+
+        <section class="relative overflow-hidden rounded-3xl border border-blue-900/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-7 text-white shadow-xl sm:p-9">
+            <div class="pointer-events-none absolute -right-10 -top-12 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl"></div>
+            <div class="relative z-10 max-w-3xl space-y-3">
+                <span class="inline-flex items-center gap-2 rounded-full border border-blue-200/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-100">
+                    <i class="fa-solid fa-people-group" aria-hidden="true"></i> Learn together
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Learning Cohorts</h1>
+                <p class="max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">
+                    Join a voluntary learning circle connected to an Academy course. When a cohort is linked to a Small Group, its existing approved membership remains the source of access.
+                </p>
+            </div>
+        </section>
+
+        <div id="cohort-page-status" role="status" aria-live="polite" class="mt-6 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+        <section id="cohort-member-section" class="mt-8 space-y-4">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Member learning</p>
+                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">Cohorts available to you</h2>
+                    <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Cohort participation is optional. Enrol in the published course first, then join a cohort. Your personal lesson progress stays private.</p>
+                </div>
+                <button id="cohort-refresh" type="button" class="bm-p42b-button rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                    <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Refresh
+                </button>
+            </div>
+            <div id="cohort-member-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div class="bm-p42b-card p-5 text-sm text-slate-500">Loading available cohorts…</div>
+            </div>
+        </section>
+
+        <section id="cohort-my-participation-section" class="mt-8 space-y-4">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Your activity</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Your cohort participation history</h2>
+                <p class="mt-1 text-sm leading-6 text-slate-600">This shows only your own participation. It also lets you leave a linked cohort if your Small Group membership has changed.</p>
+            </div>
+            <div id="cohort-my-participation-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div class="bm-p42b-card p-5 text-sm text-slate-500">Loading your cohort activity…</div>
+            </div>
+        </section>
+
+        <section id="cohort-facilitator-section" class="mt-8 hidden space-y-4">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Facilitator workspace</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Cohorts assigned to you</h2>
+                <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Facilitators see cohort logistics and aggregate learning activity only. Individual learner identities, lesson histories and private reflections are not included.</p>
+            </div>
+            <div id="cohort-facilitator-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+        </section>
+
+        <section id="cohort-admin-section" class="mt-10 hidden space-y-6">
+            <div class="border-t border-slate-200 pt-8">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Church administration</p>
+                <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Manage learning cohorts</h2>
+                <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Create a cohort from a published branch course, optionally link an existing Small Group, and explicitly assign facilitators. Group leaders do not receive Academy access unless assigned.</p>
+            </div>
+
+            <section class="bm-p42b-card p-5 sm:p-7">
+                <div class="mb-5">
+                    <h3 class="text-lg font-extrabold text-slate-900">Create a cohort</h3>
+                    <p class="mt-1 text-sm leading-6 text-slate-600">A Small Group link is optional. If linked, only members with current approved group membership can discover or join the cohort.</p>
+                </div>
+                <form id="cohort-create-form" class="grid gap-4 lg:grid-cols-2">
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Published Academy course</span>
+                        <select id="cohort-publication" class="bm-p42b-field" required></select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Link to an existing Small Group (optional)</span>
+                        <select id="cohort-group" class="bm-p42b-field"></select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Cohort title</span>
+                        <input id="cohort-title" class="bm-p42b-field" minlength="2" maxlength="160" required placeholder="Foundations Learning Circle">
+                    </label>
+                    <label class="block lg:col-span-2">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Description</span>
+                        <textarea id="cohort-description" class="bm-p42b-field" rows="3" maxlength="2000" placeholder="Describe the purpose and how this learning circle will meet."></textarea>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Starts (optional)</span>
+                        <input id="cohort-starts-at" type="datetime-local" class="bm-p42b-field">
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-sm font-bold text-slate-700">Ends (optional)</span>
+                        <input id="cohort-ends-at" type="datetime-local" class="bm-p42b-field">
+                    </label>
+                    <div class="lg:col-span-2 flex flex-wrap items-center gap-3">
+                        <button id="cohort-create-submit" type="submit" class="bm-p42b-button rounded-xl bg-blue-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-blue-800">
+                            <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i> Create cohort
+                        </button>
+                        <span class="text-xs leading-5 text-slate-500">The course is not automatically enrolled. Members choose their own course and cohort participation.</span>
+                    </div>
+                </form>
+            </section>
+
+            <section class="space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Branch cohorts</h3>
+                    <p class="mt-1 text-sm text-slate-600">Manage facilitator assignments and close cohorts. Reports show aggregate counts, not learner rosters.</p>
+                </div>
+                <div id="cohort-admin-list" class="space-y-4">
+                    <div class="bm-p42b-card p-5 text-sm text-slate-500">Loading branch cohorts…</div>
+                </div>
+            </section>
+        </section>
+
+        <p class="mt-10 text-center text-xs leading-5 text-slate-500">
+            Learning cohorts do not duplicate Small Group membership or Attendance. Learners own their course enrolments and progress; facilitators receive only explicitly assigned, branch-scoped access.
+        </p>
+    </main>
+
+    <script src="js/discipleship-cohorts.js?v=20270101-p42b-cohorts-v1"></script>
+</body>
+</html>
