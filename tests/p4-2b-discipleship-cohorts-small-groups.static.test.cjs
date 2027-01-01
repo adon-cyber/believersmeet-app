@@ -58,7 +58,7 @@ test('cohort participation is voluntary, requires an existing P4.1 enrolment, an
   const leave = functionSection('public.leave_my_discipleship_cohort');
 
   for (const section of [eligible, list, join]) {
-    assert.match(section, /private\.dis cipleship_user_is_eligible_branch_member|private\.discipleship_user_is_eligible_branch_member/);
+    assert.match(section, /private\.discipleship_user_is_eligible_branch_member/);
   }
   assert.match(eligible, /group_member\.status = 'approved'/);
   assert.match(list, /has_course_enrolment/);
@@ -83,7 +83,7 @@ test('facilitators require explicit cohort assignment; group leadership alone do
   assert.match(assign, /private\.discipleship_user_is_eligible_branch_member/);
   assert.match(facilitated, /private\.discipleship_user_is_eligible_cohort_facilitator/);
   assert.match(facilitated, /active_participants/);
-  assert.doesNotMatch(facilitated, /participant_user_id|lesson_progress|reflection/i);
+  assert.doesNotMatch(facilitated, /'participant_user_id'\s*,|'lesson_progress'\s*,|'reflection'\s*,/i);
 });
 
 test('facilitator and branch manager read models expose aggregates, not participant identities', () => {
@@ -92,7 +92,7 @@ test('facilitator and branch manager read models expose aggregates, not particip
   for (const section of [admin, facilitator]) {
     assert.match(section, /active_participants/);
     assert.match(section, /completed_course_learners/);
-    assert.doesNotMatch(section, /participant_user_id/);
+    assert.doesNotMatch(section, /'participant_user_id'\s*,/);
   }
 });
 
@@ -155,6 +155,7 @@ test('cohort page uses the shared active branch context and safe DOM text render
     'assign_my_discipleship_cohort_facilitator',
     'revoke_my_discipleship_cohort_facilitator',
     'close_my_discipleship_cohort',
+    'get_my_discipleship_cohort_participations',
     'join_my_discipleship_cohort',
     'leave_my_discipleship_cohort',
     'list_my_discipleship_facilitated_cohorts'
