@@ -30,6 +30,7 @@ test('all Benevolence records are private, RLS forced and direct API table acces
 test('case details are restricted to the applicant, explicit assignees and branch managers', () => {
     assert.ok(migration.includes('private.benevolence_can_work_case'));
     assert.ok(migration.includes('private.benevolence_can_view_case'));
+    assert.ok(migration.includes('private.church_has_subscription_entitlement(p_church_id, pg_catalog.statement_timestamp())'));
     assert.ok(migration.includes('assignment.worker_profile_id = p_user_id'));
     assert.ok(migration.includes('case_record.applicant_profile_id = p_user_id'));
     assert.ok(migration.includes('case_record.beneficiary_profile_id = p_user_id'));
