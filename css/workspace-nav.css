@@ -30,7 +30,17 @@ body.bm-workspace-shell *,
 body.bm-workspace-shell *::before,
 body.bm-workspace-shell *::after { box-sizing: border-box; }
 
-#navbar { position: static; z-index: 1200; }
+#navbar { position: relative; z-index: 2000; }
+#navbar > .bm-workspace-topbar {
+    position: fixed !important;
+    z-index: 2000 !important;
+    inset: 0 0 auto 0 !important;
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 100% !important;
+    height: var(--bm-workspace-topbar-height) !important;
+}
 
 .bm-workspace-topbar {
     position: fixed;
