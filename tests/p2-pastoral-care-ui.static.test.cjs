@@ -69,7 +69,9 @@ test('Church Admin setup uses dedicated Church Admin-only RPCs and never reads p
         'set_pastoral_care_routes'
     ]) assert.ok(adminJs.includes("rpc('" + rpc + "'"), 'missing admin RPC ' + rpc);
 
-    assert.match(adminJs, /profile\.role !== 'church_admin'/);
+    assert.match(adminJs, /state\.branchScopeMode = state\.branchContext \? 'branch' : 'legacy-primary'/);
+    assert.doesNotMatch(adminJs, /rpc\(\s*'can_manage_pastoral_care_configuration'/);
+    assert.match(adminJs, /state\.profile\.role === 'church_admin'/);
     assert.match(adminJs, /profile\.status !== 'active'/);
     assert.match(adminJs, /profile\.is_blocked === true/);
     assert.match(adminJs, /if \(!state\.routes\.length\)/);
